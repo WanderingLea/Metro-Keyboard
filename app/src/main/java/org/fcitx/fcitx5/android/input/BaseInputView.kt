@@ -112,8 +112,11 @@ abstract class BaseInputView(
 
     private val navbarBackground by ThemeManager.prefs.navbarBackground
 
+    protected val shouldStripBottomInset: Boolean
+        get() = ignoreSystemWindowInsets || AppPrefs.getInstance().keyboard.wpRemoveBottomInset.getValue()
+
     protected fun getNavBarBottomInset(windowInsets: WindowInsets): Int {
-        if (navbarBackground != ThemePrefs.NavbarBackground.Full) {
+        if (shouldStripBottomInset || navbarBackground != ThemePrefs.NavbarBackground.Full) {
             return 0
         }
         val insets = WindowInsetsCompat.toWindowInsetsCompat(windowInsets)
@@ -137,7 +140,7 @@ abstract class BaseInputView(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (ignoreSystemWindowInsets) {
+        if (shouldStripBottomInset) {
             // suppress view's own onApplyWindowInsets
             setOnApplyWindowInsetsListener { _, insets -> insets }
         } else {

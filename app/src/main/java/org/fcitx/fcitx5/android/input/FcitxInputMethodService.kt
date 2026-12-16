@@ -142,6 +142,28 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     private val recreateInputViewPrefs: Array<ManagedPreference<*>> = arrayOf(
         prefs.keyboard.expandKeypressArea,
+        prefs.keyboard.wpCaretJoystick,
+        prefs.keyboard.wpJoystickColor,
+        prefs.keyboard.wpJoystickScalePortrait,
+        prefs.keyboard.wpJoystickScaleLandscape,
+        prefs.keyboard.wpJoystickHaloRadius,
+        prefs.keyboard.wpJoystickDotRadius,
+        prefs.keyboard.wpJoystickTouchRadius,
+        prefs.keyboard.wpJoystickArrowDistance,
+        prefs.keyboard.wpJoystickArrowSize,
+        prefs.keyboard.wpJoystickArrowStroke,
+        prefs.keyboard.wpJoystickArrowCornerRadius,
+        prefs.keyboard.wpJoystickArrowOutline,
+        prefs.keyboard.wpJoystickStage2Extra,
+        prefs.keyboard.wpJoystickAnimMode,
+        prefs.keyboard.wpJoystickAnimDuration,
+        prefs.keyboard.wpHighlightEnterKey,
+        prefs.keyboard.wpRemoveBottomInset,
+        prefs.keyboard.wpCustomFontEnabled,
+        prefs.internal.wpCustomFontVersion,
+        prefs.internal.wpJoystickCustomColor,
+        prefs.internal.wpJoystickAnchorX,
+        prefs.internal.wpJoystickAnchorY,
         prefs.advanced.disableAnimation,
         prefs.advanced.ignoreSystemWindowInsets,
     )
@@ -535,6 +557,95 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         currentInputConnection?.setSelection(end, end)
     }
 
+    /**
+     * Moves cursor horizontally from the W10M pointing stick.
+     * Returns actual steps moved so the stick stops vibrating against text boundaries.
+     */
+    fun moveCursorByJoystickHorizontal(steps: Int): Int {
+        if (steps == 0) return 0
+        val ic = currentInputConnection ?: return 0
+        // If pinyin preedit is active, steer preedit cursor via fcitx arrow keys
+        if (composing.isNotEmpty() || composingText.isNotEmpty()) {
+            val sym = if (steps > 0) FcitxKeyMapping.FcitxKey_Right else FcitxKeyMapping.FcitxKey_Left
+            val count = kotlin.math.abs(steps)
+            postFcitxJob {
+                repeat(count) { sendKey(KeySym(sym), KeyStates.Virtual) }
+            }
+            return steps
+        }
+        val type = currentInputEditorInfo.inputType and InputType.TYPE_MASK_CLASS
+        val variation = currentInputEditorInfo.inputType and InputType.TYPE_MASK_VARIATION
+        if (type == InputType.TYPE_NULL ||
+            (type == InputType.TYPE_CLASS_TEXT && variation == InputType.TYPE_TEXT_VARIATION_URI)
+        ) {
+            val code = if (steps > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
+            repeat(kotlin.math.abs(steps)) { sendDownUpKeyEvents(code) }
+            return steps
+        }
+        val (selStart, selEnd) = currentInputSelection
+        val from = if (steps > 0) maxOf(selStart, selEnd) else minOf(selStart, selEnd)
+        val target = if (steps < 0) {
+            maxOf(0, from + steps)
+        } else {
+            val room = runCatching { ic.getTextAfterCursor(steps, 0)?.length }.getOrNull()
+            if (room != null) from + minOf(steps, room) else from + steps
+        }
+        if (target == from && selStart == selEnd) return 0
+        selection.predict(target)
+        ic.setSelection(target, target)
+        return target - from
+    }
+
+    /**
+     * Moves cursor vertically across lines from the W10M pointing stick.
+     * Uses DPAD_UP/DOWN so soft-wrapped lines in chat/notes work naturally,
+     * with newline-based fallback if the field ignores DPAD events.
+     */
+    fun moveCursorByJoystickVertical(lines: Int): Int {
+        if (lines == 0) return 0
+        val ic = currentInputConnection ?: return 0
+        if (composing.isNotEmpty() || composingText.isNotEmpty()) {
+            postFcitxJob { reset() }
+            finishComposing()
+        }
+        val beforeSel = currentInputSelection
+        val code = if (lines < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN
+        val count = kotlin.math.abs(lines)
+
+        // Check boundary quickly so we don't buzz against top/bottom of text
+        val hasRoom = if (lines < 0) {
+            runCatching { ic.getTextBeforeCursor(1, 0)?.isNotEmpty() == true }.getOrDefault(true)
+        } else {
+            runCatching { ic.getTextAfterCursor(1, 0)?.isNotEmpty() == true }.getOrDefault(true)
+        }
+        if (!hasRoom && beforeSel.isEmpty()) return 0
+
+        repeat(count) {
+            sendDownUpKeyEvents(code)
+        }
+        return lines
+    }
+
+    /**
+     * Selects all text in the active input box when the user quickly double-taps the W10M dot.
+     */
+    fun selectAllByJoystick() {
+        val ic = currentInputConnection ?: return
+        if (composing.isNotEmpty() || composingText.isNotEmpty()) {
+            postFcitxJob { reset() }
+            finishComposing()
+        }
+        val handled = runCatching {
+            ic.performContextMenuAction(android.R.id.selectAll)
+        }.getOrDefault(false)
+        if (!handled) {
+            runCatching {
+                val len = ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)?.text?.length ?: 0
+                if (len > 0) ic.setSelection(0, len)
+            }
+        }
+    }
+
     private lateinit var lastKnownConfig: Configuration
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -580,11 +691,12 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         super.setInputView(view)
         // input method layout has not changed in 11 years:
         // https://android.googlesource.com/platform/frameworks/base/+/ae3349e1c34f7aceddc526cd11d9ac44951e97b6/core/res/res/layout/input_method.xml
-        // expand inputArea to fullscreen
-        contentView.findViewById<FrameLayout>(android.R.id.inputArea)
-            .updateLayoutParams<ViewGroup.LayoutParams> {
-                height = ViewGroup.LayoutParams.MATCH_PARENT
-            }
+        // expand inputArea to fullscreen and strip any SoftInputWindow / NavigationBarFrame bottom chin
+        val inputArea = contentView.findViewById<FrameLayout>(android.R.id.inputArea)
+        inputArea.updateLayoutParams<ViewGroup.LayoutParams> {
+            height = ViewGroup.LayoutParams.MATCH_PARENT
+        }
+        applyStripBottomChinIfNeeded()
         /**
          * expand InputView to fullscreen, since [android.inputmethodservice.InputMethodService.setInputView]
          * would set InputView's height to [ViewGroup.LayoutParams.WRAP_CONTENT]
@@ -594,8 +706,89 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         }
     }
 
+    private fun shouldStripBottomChin(): Boolean =
+        prefs.keyboard.wpRemoveBottomInset.getValue() || prefs.advanced.ignoreSystemWindowInsets.getValue()
+
+    private fun applyStripBottomChinIfNeeded() {
+        if (!::decorView.isInitialized || !::contentView.isInitialized) return
+        val win = window?.window ?: return
+        val inputArea = contentView.findViewById<FrameLayout>(android.R.id.inputArea) ?: return
+        if (!shouldStripBottomChin()) {
+            decorView.setOnApplyWindowInsetsListener(null)
+            return
+        }
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(win, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching {
+                val lp = win.attributes
+                val stripMask = android.view.WindowInsets.Type.navigationBars() or
+                    android.view.WindowInsets.Type.systemGestures() or
+                    android.view.WindowInsets.Type.mandatorySystemGestures() or
+                    android.view.WindowInsets.Type.tappableElement()
+                val newTypes = lp.fitInsetsTypes and stripMask.inv()
+                if (lp.fitInsetsTypes != newTypes) {
+                    lp.fitInsetsTypes = newTypes
+                    win.attributes = lp
+                }
+            }
+        }
+        fun zeroChinHierarchy() {
+            // Walk every ancestor from inputArea up through mRootView, contentView, screen_simple, to decorView
+            var cur: View? = inputArea
+            while (cur != null) {
+                if (cur.paddingBottom != 0) {
+                    cur.setPadding(cur.paddingLeft, cur.paddingTop, cur.paddingRight, 0)
+                }
+                val lp = cur.layoutParams
+                if (lp is ViewGroup.MarginLayoutParams && lp.bottomMargin != 0) {
+                    lp.bottomMargin = 0
+                    cur.layoutParams = lp
+                }
+                cur = cur.parent as? View
+            }
+            // Collapse Android 13-16 InputMethodService NavigationBarFrame / navigationBarBackground inside DecorView
+            val dg = decorView as? ViewGroup ?: return
+            for (i in 0 until dg.childCount) {
+                val child = dg.getChildAt(i)
+                val cls = child.javaClass.name
+                if (child.id == android.R.id.navigationBarBackground ||
+                    cls.contains("NavigationBarFrame", ignoreCase = true) ||
+                    cls.contains("NavigationBarView", ignoreCase = true)
+                ) {
+                    if (child.visibility != View.GONE) child.visibility = View.GONE
+                    val clp = child.layoutParams
+                    if (clp != null && clp.height != 0) {
+                        clp.height = 0
+                        child.layoutParams = clp
+                    }
+                }
+            }
+        }
+        zeroChinHierarchy()
+        decorView.setOnApplyWindowInsetsListener { v, insets ->
+            val stripped = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                runCatching {
+                    android.view.WindowInsets.Builder(insets)
+                        .setInsets(android.view.WindowInsets.Type.navigationBars(), android.graphics.Insets.NONE)
+                        .setInsetsIgnoringVisibility(android.view.WindowInsets.Type.navigationBars(), android.graphics.Insets.NONE)
+                        .setInsets(android.view.WindowInsets.Type.systemGestures(), android.graphics.Insets.NONE)
+                        .setInsets(android.view.WindowInsets.Type.mandatorySystemGestures(), android.graphics.Insets.NONE)
+                        .setInsets(android.view.WindowInsets.Type.tappableElement(), android.graphics.Insets.NONE)
+                        .build()
+                }.getOrDefault(insets)
+            } else {
+                insets
+            }
+            val result = v.onApplyWindowInsets(stripped)
+            zeroChinHierarchy()
+            result
+        }
+        decorView.post { zeroChinHierarchy() }
+    }
+
     override fun onConfigureWindow(win: Window, isFullscreen: Boolean, isCandidatesOnly: Boolean) {
         win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        applyStripBottomChinIfNeeded()
     }
 
     private var inputViewLocation = intArrayOf(0, 0)
@@ -766,6 +959,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         if (inputDeviceMgr.evaluateOnStartInputView(info, this)) {
             // because onStartInputView will always be called after onStartInput,
             // editorInfo and capFlags should be up-to-date
+            applyStripBottomChinIfNeeded()
             inputView?.startInput(info, capabilityFlags, restarting)
         } else {
             if (currentInputConnection?.monitorCursorAnchor() != true) {

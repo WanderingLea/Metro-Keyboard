@@ -154,6 +154,46 @@ class QuickPhraseKey : KeyDef(
     )
 )
 
+class EmojiPickerKey(
+    percentWidth: Float = 0.1f,
+    variant: Variant = Variant.Alternative,
+) : KeyDef(
+    Appearance.Image(
+        src = R.drawable.ic_baseline_tag_faces_24,
+        percentWidth = percentWidth,
+        variant = variant
+    ),
+    setOf(
+        Behavior.Press(KeyAction.PickerSwitchAction())
+    ),
+    arrayOf(
+        Popup.Menu(
+            arrayOf(
+                Popup.Menu.Item(
+                    "Emoji",
+                    R.drawable.ic_baseline_tag_faces_24,
+                    KeyAction.PickerSwitchAction(PickerWindow.Key.Emoji)
+                ),
+                Popup.Menu.Item(
+                    "Emoticon",
+                    R.drawable.ic_baseline_tag_faces_24,
+                    KeyAction.PickerSwitchAction(PickerWindow.Key.Emoticon)
+                ),
+                Popup.Menu.Item(
+                    "QuickPhrase",
+                    R.drawable.ic_baseline_format_quote_24,
+                    KeyAction.QuickPhraseAction
+                ),
+                Popup.Menu.Item(
+                    "Unicode",
+                    R.drawable.ic_logo_unicode,
+                    KeyAction.UnicodeAction
+                )
+            )
+        )
+    )
+)
+
 class CommaKey(
     percentWidth: Float,
     variant: Variant,

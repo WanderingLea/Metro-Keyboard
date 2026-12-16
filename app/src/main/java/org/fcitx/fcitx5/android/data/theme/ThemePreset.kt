@@ -6,6 +6,68 @@ package org.fcitx.fcitx5.android.data.theme
 
 object ThemePreset {
 
+    val WindowsPhoneDark = Theme.Builtin(
+        name = "WindowsPhoneDark",
+        isDark = true,
+        backgroundColor = 0xff1a1a1a,
+        barColor = 0xff121212,
+        keyboardColor = 0xff1a1a1a,
+        keyBackgroundColor = 0xff383838,
+        keyTextColor = 0xffffffff,
+        candidateTextColor = 0xffffffff,
+        candidateLabelColor = 0xffffffff,
+        candidateCommentColor = 0xffa6a6a6,
+        altKeyBackgroundColor = 0xff262626,
+        altKeyTextColor = 0xffb8b8b8,
+        accentKeyBackgroundColor = 0xff1ba1e2,
+        accentKeyTextColor = 0xffffffff,
+        keyPressHighlightColor = 0xff1ba1e2,
+        keyShadowColor = 0x00000000,
+        popupBackgroundColor = 0xff1ba1e2,
+        popupTextColor = 0xffffffff,
+        spaceBarColor = 0xff383838,
+        dividerColor = 0x22ffffff,
+        clipboardEntryColor = 0xff2b2b2b,
+        genericActiveBackgroundColor = 0xff1ba1e2,
+        genericActiveForegroundColor = 0xffffffff
+    )
+
+    val WindowsPhoneLight = Theme.Builtin(
+        name = "WindowsPhoneLight",
+        isDark = false,
+        backgroundColor = 0xffdcdcdc,
+        barColor = 0xffefefef,
+        keyboardColor = 0xffdcdcdc,
+        keyBackgroundColor = 0xffffffff,
+        keyTextColor = 0xff000000,
+        candidateTextColor = 0xff000000,
+        candidateLabelColor = 0xff000000,
+        candidateCommentColor = 0xff666666,
+        altKeyBackgroundColor = 0xffc6c6c6,
+        altKeyTextColor = 0xff333333,
+        accentKeyBackgroundColor = 0xff1ba1e2,
+        accentKeyTextColor = 0xffffffff,
+        keyPressHighlightColor = 0xff1ba1e2,
+        keyShadowColor = 0x00000000,
+        popupBackgroundColor = 0xff1ba1e2,
+        popupTextColor = 0xffffffff,
+        spaceBarColor = 0xffffffff,
+        dividerColor = 0x22000000,
+        clipboardEntryColor = 0xffffffff,
+        genericActiveBackgroundColor = 0xff1ba1e2,
+        genericActiveForegroundColor = 0xffffffff
+    )
+
+    fun withWpAccent(theme: Theme, accentColor: Int): Theme {
+        if (!theme.isWindowsPhone || theme !is Theme.Builtin) return theme
+        return theme.copy(
+            accentKeyBackgroundColor = accentColor,
+            keyPressHighlightColor = accentColor,
+            popupBackgroundColor = accentColor,
+            genericActiveBackgroundColor = accentColor
+        )
+    }
+
     val MaterialLight = Theme.Builtin(
         name = "MaterialLight",
         isDark = false,

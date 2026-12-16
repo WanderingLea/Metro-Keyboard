@@ -14,6 +14,7 @@ import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceCategory
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceEnum
+import org.fcitx.fcitx5.android.input.wp.WpAccent
 
 class ThemePrefs(sharedPreferences: SharedPreferences) :
     ManagedPreferenceCategory(R.string.theme, sharedPreferences) {
@@ -34,7 +35,13 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
         return pref
     }
 
-    val keyBorder = switch(R.string.key_border, "key_border", false)
+    val wpAccent = enumList(
+        R.string.wp_accent_color,
+        "wp_accent_color",
+        WpAccent.Cyan
+    )
+
+    val keyBorder = switch(R.string.key_border, "key_border", true)
 
     val keyBorderStroke = switch(
         R.string.key_border_stroke, "key_border_stroke", false,
@@ -51,10 +58,10 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
             R.string.key_horizontal_margin,
             R.string.portrait,
             "key_horizontal_margin",
-            3,
+            2,
             R.string.landscape,
             "key_horizontal_margin_landscape",
-            3,
+            2,
             0,
             24,
             "dp"
@@ -71,10 +78,10 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
             R.string.key_vertical_margin,
             R.string.portrait,
             "key_vertical_margin",
-            7,
+            3,
             R.string.landscape,
             "key_vertical_margin_landscape",
-            4,
+            2,
             0,
             24,
             "dp"
@@ -83,7 +90,7 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
         keyVerticalMarginLandscape = secondary
     }
 
-    val keyRadius = int(R.string.key_radius, "key_radius", 4, 0, 48, "dp")
+    val keyRadius = int(R.string.key_radius, "key_radius", 0, 0, 48, "dp")
 
     val textEditingButtonRadius =
         int(R.string.text_editing_button_radius, "text_editing_button_radius", 8, 0, 48, "dp")
@@ -143,7 +150,7 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
     val lightModeTheme = themePreference(
         R.string.light_mode_theme,
         "light_mode_theme",
-        if (BuildConfig.DEBUG) ThemePreset.MaterialLight else ThemePreset.PixelLight,
+        ThemePreset.WindowsPhoneLight,
         enableUiOn = {
             followSystemDayNightTheme.getValue()
         })
@@ -151,7 +158,7 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
     val darkModeTheme = themePreference(
         R.string.dark_mode_theme,
         "dark_mode_theme",
-        if (BuildConfig.DEBUG) ThemePreset.MaterialDark else ThemePreset.PixelDark,
+        ThemePreset.WindowsPhoneDark,
         enableUiOn = {
             followSystemDayNightTheme.getValue()
         })
@@ -159,6 +166,7 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
     val dayNightModePrefNames = setOf(
         followSystemDayNightTheme.key,
         lightModeTheme.key,
-        darkModeTheme.key
+        darkModeTheme.key,
+        wpAccent.key
     )
 }

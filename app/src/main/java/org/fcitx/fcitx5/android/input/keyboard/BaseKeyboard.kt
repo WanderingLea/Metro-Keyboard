@@ -22,8 +22,11 @@ import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.input.keyboard.CustomGestureView.GestureType
 import org.fcitx.fcitx5.android.input.keyboard.CustomGestureView.OnGestureListener
+import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.input.popup.PopupAction
 import org.fcitx.fcitx5.android.input.popup.PopupActionListener
+import org.fcitx.fcitx5.android.input.wp.KeyBox
+import org.fcitx.fcitx5.android.input.wp.TouchCalibrationManager
 import splitties.dimensions.dp
 import splitties.views.dsl.constraintlayout.above
 import splitties.views.dsl.constraintlayout.below
@@ -64,18 +67,23 @@ abstract class BaseKeyboard(
     }
 
     private val vivoKeypressWorkaround by prefs.advanced.vivoKeypressWorkaround
+    private val wpTouchCalibration by prefs.keyboard.wpTouchCalibration
+
+    protected open val supportsTouchCalibration: Boolean = false
+
+    protected open fun isTouchClaimedByOverlay(ev: MotionEvent): Boolean = false
 
     private val hapticOnRepeat by prefs.keyboard.hapticOnRepeat
 
     var popupActionListener: PopupActionListener? = null
 
     private val selectionSwipeThreshold = dp(10f)
-    private val inputSwipeThreshold = dp(36f)
+    private val inputSwipeThreshold = dp(24f)
 
     // a rather large threshold effectively disables swipe of the direction
     private val disabledSwipeThreshold = dp(800f)
 
-    private val keyRows: List<ConstraintLayout>
+    protected val keyRows: List<ConstraintLayout>
 
     init {
         isMotionEventSplittingEnabled = true
@@ -358,9 +366,53 @@ abstract class BaseKeyboard(
         touchTargets.clear()
     }
 
+    private fun shouldInterceptTouchDispatch(): Boolean =
+        vivoKeypressWorkaround || (supportsTouchCalibration && wpTouchCalibration)
+
+    private fun extractLetterChar(view: KeyView): Char? {
+        val def = view.def
+        if (def is KeyDef.Appearance.AltText && def.displayText.length == 1) {
+            val c = def.displayText[0]
+            if (c in 'A'..'Z' || c in 'a'..'z') return c.lowercaseChar()
+        }
+        return null
+    }
+
+    private fun collectLetterKeyBoxes(): Pair<List<KeyBox>, Map<Char, TouchTarget>> {
+        val boxes = ArrayList<KeyBox>(26)
+        val map = HashMap<Char, TouchTarget>(26)
+        val rowRect = Rect()
+        val keyRect = Rect()
+        for (row in keyRows) {
+            row.getHitRect(rowRect)
+            for (child in row.children) {
+                if (child !is KeyView) continue
+                val ch = extractLetterChar(child) ?: continue
+                child.getHitRect(keyRect)
+                val absRect = Rect(
+                    keyRect.left + rowRect.left,
+                    keyRect.top + rowRect.top,
+                    keyRect.right + rowRect.left,
+                    keyRect.bottom + rowRect.top
+                )
+                boxes += KeyBox(
+                    ch,
+                    absRect.left.toFloat(),
+                    absRect.top.toFloat(),
+                    absRect.right.toFloat(),
+                    absRect.bottom.toFloat()
+                )
+                map[ch] = TouchTarget(child, absRect)
+            }
+        }
+        return boxes to map
+    }
+
     private fun findTouchTarget(event: MotionEvent, pointerIndex: Int): TouchTarget? {
-        val x0 = event.getX(pointerIndex).roundToInt()
-        val y0 = event.getY(pointerIndex).roundToInt()
+        val rawX = event.getX(pointerIndex)
+        val rawY = event.getY(pointerIndex)
+        val x0 = rawX.roundToInt()
+        val y0 = rawY.roundToInt()
         val rowHitRect = Rect()
         val row = keyRows.find {
             it.getHitRect(rowHitRect)
@@ -374,7 +426,25 @@ abstract class BaseKeyboard(
             keyHitRect.contains(x1, y1)
         } ?: return null
         keyHitRect.offset(rowHitRect.left, rowHitRect.top)
-        return TouchTarget(key, keyHitRect)
+        var target = TouchTarget(key, keyHitRect)
+
+        if (supportsTouchCalibration && wpTouchCalibration) {
+            if (key.id == R.id.button_backspace) {
+                TouchCalibrationManager.recordBackspace()
+            } else if (extractLetterChar(key) != null) {
+                val (boxes, targetMap) = collectLetterKeyBoxes()
+                val resolved = TouchCalibrationManager.resolveLetterKey(rawX, rawY, width, height, boxes)
+                if (resolved != null) {
+                    targetMap[resolved.ch]?.let { target = it }
+                }
+                val finalCh = extractLetterChar(target.view)
+                val finalBox = boxes.firstOrNull { it.ch == finalCh }
+                if (finalBox != null) {
+                    TouchCalibrationManager.recordLetterTap(rawX, rawY, width, height, finalBox, boxes)
+                }
+            }
+        }
+        return target
     }
 
     private fun dispatchMotionEventToTarget(
@@ -383,8 +453,18 @@ abstract class BaseKeyboard(
         pointerIndex: Int,
         target: TouchTarget
     ) {
-        val childX = event.getX(pointerIndex) - target.hitRect.left
-        val childY = event.getY(pointerIndex) - target.hitRect.top
+        val rawChildX = event.getX(pointerIndex) - target.hitRect.left
+        val rawChildY = event.getY(pointerIndex) - target.hitRect.top
+        val childX = if (action == MotionEvent.ACTION_DOWN) {
+            rawChildX.coerceIn(1f, (target.hitRect.width() - 1).coerceAtLeast(1).toFloat())
+        } else {
+            rawChildX
+        }
+        val childY = if (action == MotionEvent.ACTION_DOWN) {
+            rawChildY.coerceIn(1f, (target.hitRect.height() - 1).coerceAtLeast(1).toFloat())
+        } else {
+            rawChildY
+        }
         val e = MotionEvent.obtain(
             event.downTime, event.eventTime, action,
             childX, childY, event.getPressure(pointerIndex), event.getSize(pointerIndex),
@@ -392,16 +472,18 @@ abstract class BaseKeyboard(
             event.deviceId, event.edgeFlags
         )
         target.view.dispatchTouchEvent(e)
+        e.recycle()
     }
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+        if (isTouchClaimedByOverlay(ev)) return false
         // intercept ACTION_DOWN and all following events will go to parent's onTouchEvent
-        return if (vivoKeypressWorkaround && ev.actionMasked == MotionEvent.ACTION_DOWN) true
+        return if (shouldInterceptTouchDispatch() && ev.actionMasked == MotionEvent.ACTION_DOWN) true
         else super.onInterceptTouchEvent(ev)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (vivoKeypressWorkaround) {
+        if (shouldInterceptTouchDispatch()) {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     releaseAllTouchTargets()

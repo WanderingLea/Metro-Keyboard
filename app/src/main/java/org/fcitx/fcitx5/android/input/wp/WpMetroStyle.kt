@@ -1,0 +1,168 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * Windows Phone 8.1 / Windows 10 Mobile Metro UI styling helpers:
+ * - Authentic sharp rectangular WP ToggleSwitch drawables (accent filled when ON, bordered black when OFF)
+ * - AMOLED pure-black preference row flat press highlight + subtle Metro Tilt feedback
+ */
+package org.fcitx.fcitx5.android.input.wp
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.StateListDrawable
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Switch
+import android.widget.TextView
+import androidx.annotation.ColorInt
+import androidx.appcompat.widget.SwitchCompat
+import androidx.core.graphics.ColorUtils
+import org.fcitx.fcitx5.android.data.theme.ThemeManager
+import kotlin.math.roundToInt
+
+object WpMetroStyle {
+
+    @ColorInt
+    fun currentAccent(): Int = ThemeManager.prefs.wpAccent.getValue().color
+
+    fun stylePreferenceRow(itemView: View) {
+        val accent = currentAccent()
+        itemView.background = StateListDrawable().apply {
+            addState(
+                intArrayOf(android.R.attr.state_pressed),
+                ColorDrawable(ColorUtils.setAlphaComponent(accent, 55))
+            )
+            addState(intArrayOf(), ColorDrawable(Color.BLACK))
+        }
+
+        val titleView = itemView.findViewById<TextView?>(android.R.id.title)
+        val summaryView = itemView.findViewById<TextView?>(android.R.id.summary)
+        val widgetFrame = itemView.findViewById<ViewGroup?>(android.R.id.widget_frame)
+
+        // PreferenceCategory rows have no icon/widget and are non-clickable section headers
+        val isCategoryHeader = !itemView.isClickable && titleView != null
+        if (isCategoryHeader) {
+            titleView?.setTextColor(accent)
+            titleView?.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            titleView?.textSize = 15f
+        } else {
+            WpMetroTilt.attach(itemView, maxTiltDeg = 3.0f, pressScale = 0.985f)
+            titleView?.setTextColor(Color.WHITE)
+            summaryView?.setTextColor(0xFF9A9A9A.toInt())
+        }
+
+        if (widgetFrame != null) {
+            styleSwitchesRecursively(widgetFrame, accent)
+        }
+    }
+
+    private fun styleSwitchesRecursively(group: ViewGroup, @ColorInt accent: Int) {
+        for (i in 0 until group.childCount) {
+            when (val child = group.getChildAt(i)) {
+                is SwitchCompat -> applyMetroSwitchCompat(child, accent)
+                is Switch -> applyMetroPlatformSwitch(child, accent)
+                is ViewGroup -> styleSwitchesRecursively(child, accent)
+            }
+        }
+    }
+
+    private class WpToggleTrackDrawable(
+        context: Context,
+        @ColorInt private val accent: Int
+    ) : Drawable() {
+        private val density = context.resources.displayMetrics.density
+        private val strokePx = 2f * density
+        private val w = (48f * density).roundToInt()
+        private val h = (22f * density).roundToInt()
+        private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = strokePx
+        }
+        private val rect = RectF()
+        private var checked = false
+
+        override fun isStateful(): Boolean = true
+
+        override fun onStateChange(state: IntArray): Boolean {
+            val nowChecked = android.R.attr.state_checked in state
+            if (nowChecked != checked) {
+                checked = nowChecked
+                invalidateSelf()
+                return true
+            }
+            return false
+        }
+
+        override fun getIntrinsicWidth(): Int = w
+        override fun getIntrinsicHeight(): Int = h
+
+        override fun draw(canvas: Canvas) {
+            val b = bounds
+            val inset = strokePx * 0.5f
+            rect.set(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset)
+            if (checked) {
+                fillPaint.color = accent
+                strokePaint.color = accent
+            } else {
+                fillPaint.color = Color.BLACK
+                strokePaint.color = 0xFFB8B8B8.toInt()
+            }
+            canvas.drawRect(rect, fillPaint)
+            canvas.drawRect(rect, strokePaint)
+        }
+
+        override fun setAlpha(alpha: Int) {
+            fillPaint.alpha = alpha
+            strokePaint.alpha = alpha
+        }
+
+        override fun setColorFilter(colorFilter: ColorFilter?) {
+            fillPaint.colorFilter = colorFilter
+            strokePaint.colorFilter = colorFilter
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = PixelFormat.OPAQUE
+    }
+
+    private fun buildSwitchThumb(context: Context): LayerDrawable {
+        val d = context.resources.displayMetrics.density
+        fun dp(v: Float) = (v * d).roundToInt()
+        val thumb = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 0f
+            setColor(Color.WHITE)
+            setStroke(dp(1.5f), Color.BLACK)
+            setSize(dp(14f), dp(22f))
+        }
+        return LayerDrawable(arrayOf(thumb))
+    }
+
+    fun applyMetroSwitchCompat(sw: SwitchCompat, @ColorInt accent: Int = currentAccent()) {
+        sw.trackTintList = null
+        sw.thumbTintList = null
+        sw.trackDrawable = WpToggleTrackDrawable(sw.context, accent)
+        sw.thumbDrawable = buildSwitchThumb(sw.context)
+        sw.showText = false
+        sw.refreshDrawableState()
+    }
+
+    fun applyMetroPlatformSwitch(sw: Switch, @ColorInt accent: Int = currentAccent()) {
+        sw.trackTintList = null
+        sw.thumbTintList = null
+        sw.trackDrawable = WpToggleTrackDrawable(sw.context, accent)
+        sw.thumbDrawable = buildSwitchThumb(sw.context)
+        sw.showText = false
+        sw.refreshDrawableState()
+    }
+}

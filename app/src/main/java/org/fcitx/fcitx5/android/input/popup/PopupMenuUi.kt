@@ -8,7 +8,7 @@ import android.content.Context
 import android.graphics.Rect
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.ShapeDrawable
-import android.graphics.drawable.shapes.OvalShape
+import android.graphics.drawable.shapes.RectShape
 import android.widget.ImageView
 import androidx.core.graphics.ColorUtils
 import org.fcitx.fcitx5.android.data.theme.Theme
@@ -34,20 +34,17 @@ class PopupMenuUi(
     private val keySize = ctx.dp(48)
 
     private val inactiveBackground = InsetDrawable(
-        ShapeDrawable(OvalShape()).apply {
-            paint.color = theme.accentKeyBackgroundColor
+        ShapeDrawable(RectShape()).apply {
+            paint.color = theme.keyBackgroundColor
         },
-        (keySize - ctx.dp(33)) / 2
+        (keySize - ctx.dp(36)) / 2
     )
 
     private val activeBackground = InsetDrawable(
-        ShapeDrawable(OvalShape()).apply {
-            paint.color = ColorUtils.compositeColors(
-                theme.keyPressHighlightColor,
-                theme.accentKeyBackgroundColor
-            )
+        ShapeDrawable(RectShape()).apply {
+            paint.color = theme.accentKeyBackgroundColor
         },
-        (keySize - ctx.dp(34)) / 2
+        (keySize - ctx.dp(38)) / 2
     )
 
     private val columnCount = items.size

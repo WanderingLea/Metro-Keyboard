@@ -7,8 +7,10 @@ package org.fcitx.fcitx5.android.input.clipboard
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.StateListDrawable
 import android.text.TextUtils
 import android.view.View
 import org.fcitx.fcitx5.android.R
@@ -62,15 +64,25 @@ class ClipboardEntryUi(override val ctx: Context, private val theme: Theme, radi
     override val root = CustomGestureView(ctx).apply {
         isClickable = true
         minimumHeight = dp(30)
-        foreground = RippleDrawable(
-            ColorStateList.valueOf(theme.keyPressHighlightColor), null,
-            GradientDrawable().apply {
-                cornerRadius = radius
-                setColor(Color.WHITE)
+        val r = if (theme.isWindowsPhone) 0f else radius
+        foreground = if (theme.isWindowsPhone) {
+            StateListDrawable().apply {
+                addState(
+                    intArrayOf(android.R.attr.state_pressed),
+                    ColorDrawable(theme.accentKeyBackgroundColor and 0x55FFFFFF)
+                )
             }
-        )
+        } else {
+            RippleDrawable(
+                ColorStateList.valueOf(theme.keyPressHighlightColor), null,
+                GradientDrawable().apply {
+                    cornerRadius = r
+                    setColor(Color.WHITE)
+                }
+            )
+        }
         background = GradientDrawable().apply {
-            cornerRadius = radius
+            cornerRadius = r
             setColor(theme.clipboardEntryColor)
         }
         add(layout, lParams(matchParent, matchParent))

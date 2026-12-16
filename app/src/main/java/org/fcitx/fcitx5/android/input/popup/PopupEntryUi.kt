@@ -32,12 +32,13 @@ class PopupEntryUi(override val ctx: Context, theme: Theme, keyHeight: Int, radi
     }
 
     override val root = constraintLayout {
+        val wp = theme.isWindowsPhone
         background = GradientDrawable().apply {
-            cornerRadius = radius
-            setColor(theme.popupBackgroundColor)
+            cornerRadius = if (wp) 0f else radius
+            setColor(if (wp) theme.accentKeyBackgroundColor else theme.popupBackgroundColor)
         }
         outlineProvider = ViewOutlineProvider.BACKGROUND
-        elevation = dp(2f)
+        elevation = if (wp) 0f else dp(2f)
         add(textView, lParams(matchParent, keyHeight) {
             topOfParent()
             centerHorizontally()

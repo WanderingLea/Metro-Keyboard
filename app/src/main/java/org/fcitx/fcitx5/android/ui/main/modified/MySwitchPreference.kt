@@ -9,10 +9,12 @@ import androidx.appcompat.app.AlertDialog
 import androidx.preference.PreferenceViewHolder
 import androidx.preference.SwitchPreference
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.input.wp.WpMetroStyle
 
 class MySwitchPreference(context: Context) : SwitchPreference(context) {
     override fun onBindViewHolder(holder: PreferenceViewHolder) {
         super.onBindViewHolder(holder)
+        WpMetroStyle.stylePreferenceRow(holder.itemView)
         holder.itemView.setOnLongClickListener {
             AlertDialog.Builder(context)
                 .setTitle(title ?: "Preference")

@@ -67,7 +67,11 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
 
     private val keyboards: HashMap<String, BaseKeyboard> by lazy {
         hashMapOf(
-            TextKeyboard.Name to TextKeyboard(context, theme),
+            TextKeyboard.Name to TextKeyboard(context, theme).apply {
+                joystickHorizontalHandler = service::moveCursorByJoystickHorizontal
+                joystickVerticalHandler = service::moveCursorByJoystickVertical
+                joystickDoubleTapHandler = service::selectAllByJoystick
+            },
             NumberKeyboard.Name to NumberKeyboard(context, theme)
         )
     }

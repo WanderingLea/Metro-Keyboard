@@ -24,10 +24,10 @@ class NavigationBarManager {
     private var shouldUpdateNavbarBackground = false
 
     private fun Window.useSystemNavbarBackground(enabled: Boolean) {
-        // 35+ enforces edge to edge and we must draw behind navbar
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-            WindowCompat.setDecorFitsSystemWindows(this, enabled)
-        }
+        // Always apply setDecorFitsSystemWindows even on API 35+: SoftInputWindow (Dialog) does not
+        // automatically opt into edge-to-edge the way Activities do, so skipping this leaves a
+        // system-padded blank chin under the keyboard on Android 15 OEM ROMs (e.g. Nubia MyOS 15).
+        WindowCompat.setDecorFitsSystemWindows(this, enabled)
     }
 
     private fun Window.setNavbarBackgroundColor(@ColorInt color: Int) {

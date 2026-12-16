@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:ordering="together">
+    <objectAnimator
+        android:duration="230"
+        android:interpolator="@android:interpolator/decelerate_cubic"
+        android:propertyName="translationX"
+        android:valueFrom="85f"
+        android:valueTo="0f"
+        android:valueType="floatType" />
+    <objectAnimator
+        android:duration="230"
+        android:interpolator="@android:interpolator/decelerate_cubic"
+        android:propertyName="rotationY"
+        android:valueFrom="14f"
+        android:valueTo="0f"
+        android:valueType="floatType" />
+    <objectAnimator
+        android:duration="180"
+        android:interpolator="@android:interpolator/decelerate_quad"
+        android:propertyName="alpha"
+        android:valueFrom="0f"
+        android:valueTo="1f"
+        android:valueType="floatType" />
+</set>

@@ -4,6 +4,7 @@
  */
 package org.fcitx.fcitx5.android.input.picker
 
+import android.content.Intent
 import androidx.core.content.ContextCompat
 import androidx.transition.Transition
 import androidx.viewpager2.widget.ViewPager2
@@ -21,6 +22,8 @@ import org.fcitx.fcitx5.android.input.popup.PopupComponent
 import org.fcitx.fcitx5.android.input.wm.EssentialWindow
 import org.fcitx.fcitx5.android.input.wm.InputWindow
 import org.fcitx.fcitx5.android.input.wm.InputWindowManager
+import org.fcitx.fcitx5.android.input.wp.WpCustomPickerActivity
+import org.fcitx.fcitx5.android.input.wp.WpCustomPickerStore
 import org.mechdancer.dependency.manager.must
 
 class PickerWindow(
@@ -75,6 +78,21 @@ class PickerWindow(
 
             else -> {
                 if (it is KeyAction.CommitAction) {
+                    if (it.text == PickerPagesAdapter.ADD_CUSTOM_TOKEN &&
+                        (key == Key.Emoji || key == Key.Emoticon)
+                    ) {
+                        val mode = if (key == Key.Emoji) {
+                            WpCustomPickerActivity.MODE_EMOJI
+                        } else {
+                            WpCustomPickerActivity.MODE_KAOMOJI
+                        }
+                        val intent = Intent(context, WpCustomPickerActivity::class.java).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            putExtra(WpCustomPickerActivity.EXTRA_MODE, mode)
+                        }
+                        context.startActivity(intent)
+                        return@KeyActionListener
+                    }
                     pickerPagesAdapter.insertRecent(it.text)
                 }
                 commonKeyActionListener.listener.onKeyAction(it, source)
@@ -105,9 +123,14 @@ class PickerWindow(
     override fun onCreateView() = PickerLayout(context, theme, switchKey).apply {
         pickerLayout = this
         val bordered = followKeyBorder && keyBorder
+        val customProvider: (() -> List<String>)? = when (key) {
+            Key.Emoji -> { { WpCustomPickerStore.getCustomEmojis(context) } }
+            Key.Emoticon -> { { WpCustomPickerStore.getCustomKaomoji(context) } }
+            else -> null
+        }
         pickerPagesAdapter = PickerPagesAdapter(
             theme, keyActionListener, popupActionListener, data,
-            density, key.name, bordered, policy
+            density, key.name, bordered, policy, customProvider
         )
         tabsUi.apply {
             setTabs(pickerPagesAdapter.getCategoryList())
@@ -117,12 +140,13 @@ class PickerWindow(
         }
         pager.apply {
             adapter = pickerPagesAdapter
-            // show first symbol category by default, rather than recently used
-            val range = pickerPagesAdapter.getRangeOfCategoryIndex(1)
+            // show first content category by default (A-island for Emoticon, Smileys for Emoji)
+            val defaultCat = pickerPagesAdapter.defaultCategoryIndex.coerceAtMost(
+                (pickerPagesAdapter.getCategoryList().size - 1).coerceAtLeast(0)
+            )
+            val range = pickerPagesAdapter.getRangeOfCategoryIndex(defaultCat)
             setCurrentItem(range.first, false)
-            // update initial tab and page manually to avoid
-            // "Adding or removing callbacks during dispatch to callbacks"
-            tabsUi.activateTab(1)
+            tabsUi.activateTab(defaultCat)
             paginationUi.updatePageCount(range.run { last - first + 1 })
             registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
                 override fun onPageScrolled(
@@ -147,7 +171,12 @@ class PickerWindow(
 
     override fun onAttached() {
         pickerLayout.embeddedKeyboard.also {
-            pickerPagesAdapter.refreshIfNeeded()
+            if (pickerPagesAdapter.refreshIfNeeded()) {
+                pickerLayout.tabsUi.setTabs(pickerPagesAdapter.getCategoryList())
+                val curCat = pickerPagesAdapter.getCategoryIndexOfPage(pickerLayout.pager.currentItem)
+                    .coerceIn(0, (pickerPagesAdapter.getCategoryList().size - 1).coerceAtLeast(0))
+                pickerLayout.tabsUi.activateTab(curCat)
+            }
             it.onReturnDrawableUpdate(returnKeyDrawable.resourceId)
             it.keyActionListener = keyActionListener
         }

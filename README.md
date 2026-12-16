@@ -1,162 +1,62 @@
-# fcitx5-android
+# Metro Keyboard
 
-[Fcitx5](https://github.com/fcitx/fcitx5) input method framework and engines ported to Android.
+> **Windows Phone / Windows 10 Mobile 风格的 Android 中文拼音输入法（Pre-release / Beta）**
+>
+> 基于开源输入法引擎 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 二次开发，复刻经典 Windows 10 Mobile 的虚拟光标小红点摇杆、AMOLED 纯黑 Metro 界面语言、直爽利落的实录敲击声效与全功能中文拼音输入体验。
 
-## Download
+- **当前版本**：`0.1.0-beta.1`（Pre-release / Beta）
+- **应用包名**：`org.metrokeyboard.android`（调试版 `org.metrokeyboard.android.debug`，可与原版 Fcitx5 独立共存）
+- **开发者**：鲤愚、谷同光（Google Gemini 4 Neon）
 
-[<img src="https://github.com/rubenpgrady/get-it-on-github/raw/refs/heads/main/get-it-on-github.png" alt="Git it on GitHub" width="207" height="80">](https://github.com/fcitx5-android/fcitx5-android/releases/latest)
-[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid" width="207" height="80">](https://f-droid.org/packages/org.fcitx.fcitx5.android)
-[<img alt="Get it on Google Play" src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" width="207" height="80">](https://play.google.com/store/apps/details?id=org.fcitx.fcitx5.android)
+---
 
-You can also download the **latest CI build** on our Jeninks server: [![build status](https://img.shields.io/jenkins/build.svg?jobUrl=https://jenkins.fcitx-im.org/job/android/job/fcitx5-android/)](https://jenkins.fcitx-im.org/job/android/job/fcitx5-android/)
+## 核心特性
 
-> [!NOTE]
-> APKs downloaded from GitHub Release/F-Droid/Jenkins have the same signature, which means they're compatible when upgrading, but Google Play's do not.
-> <details>
-> <summary>(click here for detailed signature info)</summary>
-> <ul>
-> <li>Package Name: <code>org.fcitx.fcitx5.android</code></li>
-> <li>Certificate SHA-256 fingerprint:</li>
-> <ul>
-> <li>GitHub Release/Jenkins/F-Droid</li>
-> <code>E4:DB:1E:9E:DF:F1:36:29:D0:7D:E4:BB:F8:16:5F:E9:BD:85:57:AB:55:09:26:72:DA:8E:40:DB:E4:84:EC:D7</code>
-> <li>Google Play</li>
-> <code>06:53:6F:F6:E8:76:C0:14:E1:4B:44:6F:61:FA:2B:80:9E:06:67:39:A1:D1:17:0D:0A:7A:89:88:4C:48:00:33</code>
-> </ul>
-> </ul>
-> </details>
+### 1. Windows 10 Mobile 虚拟光标小红点（Pointing Stick）
+- **原地四向箭头 + 外侧双箭头二段加速**：按住小红点后四向箭头从圆心径向呼出并固定在原地；轻拖贴近单箭头进入慢速逐格移动，越过单箭头外侧阈值后外侧浮现第二层箭头，切入快速连移。
+- **连线实时变色 + 可选描边**：拖拽连线与激活箭头纯平强调色显示，无多余发光；箭头尺寸、线宽、圆角、弹出距离、动画时长、二段触发阈值、触发半径与锚点位置（支持按键边角吸附）均可**可视化实时调节**。
+- **快速双击全选**：快速双击小红点一键全选输入框内全部文本。
+- **分级线性马达振动**：按住待命、慢速逐格、切入二段双箭头加速均配独立振动波形（默认开启），长按选符默认振动，普通打字振动可选开启。
+- **多模式配色**：支持跟随系统动态取色、ThinkPad 经典红、跟随 WP 强调色及自定义调色盘。
 
-In case you want Fcitx5 on other platforms: [macOS](https://github.com/fcitx-contrib/fcitx5-macos), [iOS](https://github.com/fcitx-contrib/fcitx5-ios), [HarmonyOS](https://github.com/fcitx-contrib/fcitx5-harmony), [ChromeOS](https://github.com/fcitx-contrib/fcitx5-chrome), [Windows](https://github.com/fcitx-contrib/fcitx5-windows); or [try Fcitx5 in the browser](https://fcitx-contrib.github.io/online/index.html)
+### 2. 纯正 Metro / Windows 10 Mobile 交互与布局
+- **经典 W10M 底栏布局**：`[&123] [☺] [,] [ < 拼音 > ] [。] [↵]`，表情与逗号独立成键，**长按空格直接切换中英文语言**（不弹系统输入法切换框）。
+- **上滑快速输入数字 / 符号**：字母键上滑直接输入键帽标注的数字与常用符号。
+- **手指落点自动校准**：内置中文拼音引导校准流程，自动学习并补偿手指击键偏移。
+- **Android 15/16 底部去垫高**：消除系统手势栏强行预留的空白下巴，让键盘紧贴屏幕底边；回车键高亮默认关闭可按需开启。
+- **AMOLED 纯黑 Metro 设置与 38 枚纯白线框图标**：纯黑背景、锐利直角磁贴、Tilt 压感阻尼、全套致敬 Segoe MDL2 风格的纯白单线直角矢量图标与无外框 3D Fluent 键盘桌面图标。
 
-## Project status
+### 3. 全量 Emoji、A岛颜文字与实用效率工具
+- **中文拼音 / 双拼 / 自定义短语 / 剪贴板历史**：完整继承 Fcitx5 + libime + OpenCC 的离线中文输入、词库导入与剪贴板历史能力。
+- **全量标准 Emoji + 10 情感分类 A岛颜文字**：内置 `Paint.hasGlyph()` 防豆腐块过滤，并支持自定义收藏「★ 我的」颜文字与 Emoji。
 
-### Supported Languages
+### 4. 100% 开源合规的字体与音效体系（支持外部自定义导入）
+- **开源字体 + 本地导入开关**：默认内置微软官方开源 **[Selawik](https://github.com/microsoft/Selawik)**（`SIL OFL 1.1`），并在「字体设置」中提供**自定义输入法字体开关**，支持随时导入本地 `.ttf` / `.otf` 字体文件并实时预览。
+- **6 套开源实录机械轴音效 + `.zip` 音效包导入**：内置 6 套 44.1kHz 16-bit 真实录制音效（Minimal Tick、NK Cream、Kailh Box White、Cherry MX Brown/Red PBT、Tealios V2，零电子合成音），并支持一键导入外部 `.zip` 多音效包（含普通键、空格、功能键、长按选符与 6 枚四向/二段摇杆音效）或单个 `.wav / .ogg / .mp3` 音频。
 
-- English (with spell check)
-- Chinese
-  - Pinyin, Shuangpin, Wubi, Cangjie and custom tables (built-in, powered by [fcitx5-chinese-addons](https://github.com/fcitx/fcitx5-chinese-addons))
-  - Zhuyin/Bopomofo (via [Chewing Plugin](./plugin/chewing))
-  - Jyutping (via [Jyutping Plugin](./plugin/jyutping/), powered by [libime-jyutping](https://github.com/fcitx/libime-jyutping))
-- Vietnamese (via [UniKey Plugin](./plugin/unikey), supports Telex, VNI and VIQR)
-- Japanese (via [Anthy Plugin](./plugin/anthy))
-- Korean (via [Hangul Plugin](./plugin/hangul))
-- Sinhala (via [Sayura Plugin](./plugin/sayura))
-- Thai (via [Thai Plugin](./plugin/thai))
-- Generic (via [RIME Plugin](./plugin/rime), supports importing custom schemas)
+---
 
-### Implemented Features
+## 安装与启用
 
-- Virtual Keyboard (layout not customizable yet)
-- Expandable candidate view
-- Clipboard management (plain text only)
-- Theming (custom color scheme, background image and dynamic color aka monet color after Android 12)
-- Popup preview on key press
-- Long press popup keyboard for convenient symbol input
-- Symbol and Emoji picker
-- Plugin System for loading addons from other installed apk
-- Floating candidates panel when using physical keyboard
+1. 下载对应架构的 APK（绝大多数现代 Android 手机请选择 `arm64-v8a`）。
+2. 安装后打开 **系统设置 → 系统 → 语言与输入法 → 屏幕键盘管理**，勾选启用 **Metro Keyboard**。
+3. 在输入法切换列表中选择 **Metro Keyboard** 即可使用。
 
-### Planned Features
+### 导入外部音效包（`.zip`）说明
+进入 **Metro Keyboard → 声音与触感 → 导入外部音效包 (.zip) 或单文件**，选择一个包含 `.wav` / `.ogg` / `.mp3` 文件的 `.zip` 压缩包即可自动识别映射：
+- 按键音：`KbdKeyTap` / `standard`（普通键）、`KbdSpacebar` / `space`（空格）、`KbdFunction` / `delete`（退格/功能键）、`return` / `enter`（回车）
+- 摇杆与选符音：`KbdCaretJoystickLR/Up/Down`（慢速）、`KbdCaretFlickLR/Up/Down`（二段快速）、`KbdAccentPicker`（长按选符）
 
-- Customizable keyboard layout
-- More input methods (via plugin)
+### 导入自定义字体（`.ttf` / `.otf`）说明
+进入 **Metro Keyboard → 字体设置**，点击「导入本地字体文件 (.ttf / .otf)」并打开「启用自定义字体文件」开关，键盘按键、候选词与设置页将即时生效；关闭开关即可随时切回内置开源 Selawik 字体。
 
-## Screenshots
+---
 
-|拼音, Material Light theme, key border enabled|自然码双拼, Pixel Dark theme, key border disabled|
-|:-:|:-:|
-|<img src="https://github.com/fcitx5-android/fcitx5-android/assets/13914967/bd429247-62d9-4c78-bab8-70ef3ce47588" width="360px">|<img src="https://github.com/fcitx5-android/fcitx5-android/assets/13914967/3ae969c1-7ed0-4f92-a5df-19dc8c90a8c3" width="360px">|
+## 开源许可与致谢
 
-|Emoji picker, Pixel Light theme, key border enabled|Symbol picker, Material Dark theme, key border disabled|
-|:-:|:-:|
-|<img src="https://user-images.githubusercontent.com/13914967/202181845-6a5f6bb2-a877-468c-851a-fd7e66e64ed4.png" width="360px">|<img src="https://user-images.githubusercontent.com/13914967/202181861-dd253439-1d5e-4f5f-9535-934f28796a6b.png" width="360px">|
+- 核心输入法代码基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android)，遵循 **LGPL-2.1-or-later**。
+- 内置字体 **Microsoft Selawik** 遵循 **SIL OFL 1.1**。
+- 内置机械轴音效源自 [dusklinux/wayclick_soundpacks](https://github.com/dusklinux/wayclick_soundpacks)（其中 `Tealios V2` 遵循 **GPL-3.0**）。
+- 完整上游项目、资产来源与许可证清单请参阅 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 或应用内 **设置 → 关于 Metro Keyboard**。
 
-## Get involved
-
-Trello kanban: https://trello.com/b/gftk6ZdV/kanban
-
-Matrix Room: https://matrix.to/#/#fcitx5-android:mozilla.org
-
-Discuss on Telegram: [@fcitx5_android_group](https://t.me/fcitx5_android_group) ([@fcitx5_android](https://t.me/fcitx5_android) originally)
-
-## Build
-
-### Dependencies
-
-- Android SDK Platform & Build-Tools 35.
-- Android NDK (Side by side) 25 & CMake 3.22.1, they can be installed using SDK Manager in Android Studio or `sdkmanager` command line.
-- [KDE/extra-cmake-modules](https://github.com/KDE/extra-cmake-modules)
-- GNU Gettext >= 0.20 (for `msgfmt` binary; or install `appstream` if you really have to use gettext <= 0.19.)
-
-### How to set up development environment
-
-<details>
-<summary>Prerequisites for Windows</summary>
-
-- Enable [Developer Mode](https://learn.microsoft.com/en-us/windows/apps/get-started/enable-your-device-for-development) so that symlinks can be created without administrator privilege.
-
-- Enable symlink support for `git`:
-
-    ```shell
-    git config --global core.symlinks true
-    ```
-
-</details>
-
-First, clone this repository and fetch all submodules:
-
-```shell
-git clone git@github.com:fcitx5-android/fcitx5-android.git
-git submodule update --init --recursive
-```
-
-Install `extra-cmake-modules` and `gettext` with your system package manager:
-
-```shell
-# For Arch Linux (Arch has gettext in it's base meta package)
-sudo pacman -S extra-cmake-modules
-
-# For Debian/Ubuntu
-sudo apt install extra-cmake-modules gettext
-
-# For macOS
-brew install extra-cmake-modules gettext
-
-# For Windows, install MSYS2 and execute in its shell (UCRT64)
-pacman -S mingw-w64-ucrt-x86_64-extra-cmake-modules mingw-w64-ucrt-x86_64-gettext
-# then add C:\msys64\ucrt64\bin to PATH
-```
-
-Install Android SDK Platform, Android SDK Build-Tools, Android NDK and cmake via SDK Manager in Android Studio:
-
-<details>
-<summary>Detailed steps (screenshots)</summary>
-
-**Note:** These screenshots are for references and the versions in them may be out of date.
-The current recommended versions are recorded in [Versions.kt](build-logic/convention/src/main/kotlin/Versions.kt) file.
-
-![Open SDK Manager](https://user-images.githubusercontent.com/13914967/202184493-3ee1546b-0a83-4cc9-9e41-d20b0904a0cf.png)
-
-![Install SDK Platform](https://user-images.githubusercontent.com/13914967/202184534-340a9e7c-7c42-49bd-9cf5-1ec9dcafcf32.png)
-
-![Install SDK Build-Tools](https://user-images.githubusercontent.com/13914967/202185945-0c7a9f39-1fcc-4018-9c81-b3d2bf1c2d3f.png)
-
-![Install NDK](https://user-images.githubusercontent.com/13914967/202185601-0cf877ea-e148-4b88-bd2f-70533189b3d4.png)
-
-![Install CMake](https://user-images.githubusercontent.com/13914967/202184655-3c1ab47c-432f-4bd7-a508-92096482de50.png)
-
-</details>
-
-### Trouble-shooting
-
-- Android Studio indexing takes forever to complete and cosumes a lot of memory.
-
-    Switch to "Project" view in the "Project" tool window (namely the file tree side bar), right click `lib/fcitx5/src/main/cpp/prebuilt` directory, then select "Mark Directory as > Excluded". You may also need to restart the IDE to interrupt ongoing indexing process.
-
-- Gradle error: "No variants found for ':app'. Check build files to ensure at least one variant exists." or "[CXX1210] <whatever>/CMakeLists.txt debug|arm64-v8a : No compatible library found"
-
-    Examine if there are environment variables set such as `_JAVA_OPTIONS` or `JAVA_TOOL_OPTIONS`. You might want to clear them (maybe in the startup script `studio.sh` of Android Studio), as some gradle plugin treats anything in stderr as errors and aborts.
-
-## Nix
-
-Appropriate Android SDK with NDK is available in the development shell.  The `gradlew` should work out-of-the-box, so you can install the app to your phone with `./gradlew installDebug` after applying the patch mentioned above. For development, you may want to install the unstable version of Android Studio, and point the project SDK path to `$ANDROID_SDK_ROOT` defined in the shell. Notice that Android Studio may generate wrong `local.properties` which sets the SDK location to `~/Android/SDK` (installed by SDK Manager). In such case, you need specify `sdk.dir` as the project SDK in that file manually, in case Android Studio sticks to the wrong global SDK.
+> **免责与商标声明**：本仓库不包含任何微软受版权保护的专有系统音效或专有字体文件。Windows、Windows Phone 与 Segoe 相关商标归 Microsoft Corporation 所有，本项目为非商业开源项目，与微软公司无隶属关系。

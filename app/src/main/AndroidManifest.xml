@@ -66,6 +66,31 @@
             android:name=".ui.main.CropImageActivity"
             android:exported="false" />
         <activity
+            android:name=".input.wp.TouchCalibrationActivity"
+            android:exported="false"
+            android:label="@string/wp_run_calibration"
+            android:screenOrientation="portrait" />
+        <activity
+            android:name=".input.wp.JoystickTuningActivity"
+            android:exported="false"
+            android:label="@string/wp_joystick_visual_tuning" />
+        <activity
+            android:name=".input.wp.WpCustomPickerActivity"
+            android:exported="false"
+            android:label="@string/wp_custom_picker_title" />
+        <activity
+            android:name=".input.wp.WpSoundHapticActivity"
+            android:exported="false"
+            android:label="声音与触感" />
+        <activity
+            android:name=".input.wp.WpJoystickSettingsActivity"
+            android:exported="false"
+            android:label="光标小红点" />
+        <activity
+            android:name=".input.wp.WpFontSettingsActivity"
+            android:exported="false"
+            android:label="字体设置" />
+        <activity
             android:name=".ui.main.MainActivity"
             android:exported="true"
             android:launchMode="singleTask">

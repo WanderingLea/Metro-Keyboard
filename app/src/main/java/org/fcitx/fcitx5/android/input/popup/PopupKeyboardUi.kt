@@ -6,8 +6,10 @@ package org.fcitx.fcitx5.android.input.popup
 
 import android.content.Context
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.ViewOutlineProvider
+import org.fcitx.fcitx5.android.data.InputFeedbacks
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.input.AutoScaleTextView
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction
@@ -72,15 +74,26 @@ class PopupKeyboardUi(
         }
     }
 
+    private val isWp = theme.isWindowsPhone
+    private val effectiveRadius = if (isWp) 0f else radius
+
     private val inactiveBackground = GradientDrawable().apply {
-        cornerRadius = radius
-        setColor(theme.popupBackgroundColor)
+        cornerRadius = effectiveRadius
+        if (isWp) {
+            setColor(theme.keyBackgroundColor)
+            setStroke(ctx.dp(1), if (theme.isDark) 0xFF5A5A5A.toInt() else 0xFFB0B0B0.toInt())
+        } else {
+            setColor(theme.popupBackgroundColor)
+        }
     }
 
     private val focusBackground = GradientDrawable().apply {
-        cornerRadius = radius
-        setColor(theme.genericActiveBackgroundColor)
+        cornerRadius = effectiveRadius
+        setColor(if (isWp) theme.accentKeyBackgroundColor else theme.genericActiveBackgroundColor)
     }
+
+    private val inactiveTextColor = if (isWp) theme.keyTextColor else theme.popupTextColor
+    private val focusedTextColor = if (isWp) theme.accentKeyTextColor else theme.genericActiveForegroundColor
 
     private val rowCount: Int
     private val columnCount: Int
@@ -152,7 +165,9 @@ class PopupKeyboardUi(
     private var focusedIndex = keyOrders[focusRow][focusColumn]
 
     private val keyUis = labels.map {
-        PopupKeyUi(ctx, theme, it)
+        PopupKeyUi(ctx, theme, it).apply {
+            textView.setTextColor(inactiveTextColor)
+        }
     }
 
     init {
@@ -185,14 +200,16 @@ class PopupKeyboardUi(
     private fun markFocus(index: Int) {
         keyUis.getOrNull(index)?.apply {
             root.background = focusBackground
-            textView.setTextColor(theme.genericActiveForegroundColor)
+            textView.setTextColor(focusedTextColor)
+            textView.typeface = if (isWp) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         }
     }
 
     private fun markInactive(index: Int) {
         keyUis.getOrNull(index)?.apply {
             root.background = null
-            textView.setTextColor(theme.popupTextColor)
+            textView.setTextColor(inactiveTextColor)
+            textView.typeface = Typeface.DEFAULT
         }
     }
 
@@ -209,10 +226,16 @@ class PopupKeyboardUi(
         newRow = limitIndex(newRow, rowCount)
         newColumn = limitIndex(newColumn, columnCount)
         val newFocus = keyOrders[newRow][newColumn]
-        if (newFocus < keyUis.size) {
+        if (newFocus < keyUis.size && newFocus != focusedIndex) {
             markInactive(focusedIndex)
             markFocus(newFocus)
             focusedIndex = newFocus
+            InputFeedbacks.caretDetentFeedback(
+                root,
+                kind = InputFeedbacks.CaretHapticKind.HoldActivate,
+                vertical = false,
+                direction = 0
+            )
         }
         return false
     }

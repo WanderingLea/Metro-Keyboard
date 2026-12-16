@@ -23,8 +23,10 @@ import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
 import androidx.annotation.FloatRange
 import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.updateLayoutParams
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.data.theme.ThemePrefs.PunctuationPosition
@@ -109,6 +111,13 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
         isDuplicateParentStateEnabled = true
     }
 
+    protected val effectiveVariant: Variant =
+        if (theme.isWindowsPhone && def.variant == Variant.Accent && !AppPrefs.getInstance().keyboard.wpHighlightEnterKey.getValue()) {
+            Variant.Alternative
+        } else {
+            def.variant
+        }
+
     init {
         // trigger setEnabled(true)
         isEnabled = true
@@ -118,7 +127,30 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
             id = def.viewId
         }
         // key border
-        if ((bordered && def.border != Border.Off) || def.border == Border.On) {
+        if (theme.isWindowsPhone) {
+            val bkgColor = when (effectiveVariant) {
+                Variant.Normal, Variant.AltForeground -> theme.keyBackgroundColor
+                Variant.Alternative -> theme.altKeyBackgroundColor
+                Variant.Accent -> theme.accentKeyBackgroundColor
+            }
+            val pressedColor = if (effectiveVariant == Variant.Accent) {
+                ColorUtils.blendARGB(theme.accentKeyBackgroundColor, theme.backgroundColor, 0.28f)
+            } else {
+                theme.accentKeyBackgroundColor
+            }
+            val wpRadius = 0f
+            appearanceView.background = StateListDrawable().apply {
+                addState(
+                    intArrayOf(android.R.attr.state_pressed),
+                    insetRadiusDrawable(hMargin, vMargin, wpRadius, pressedColor)
+                )
+                addState(
+                    intArrayOf(),
+                    insetRadiusDrawable(hMargin, vMargin, wpRadius, bkgColor)
+                )
+            }
+            appearanceView.foreground = null
+        } else if ((bordered && def.border != Border.Off) || def.border == Border.On) {
             val bkgColor = when (def.variant) {
                 Variant.Normal, Variant.AltForeground -> theme.keyBackgroundColor
                 Variant.Alternative -> theme.altKeyBackgroundColor
@@ -144,6 +176,21 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
         }
         add(appearanceView, lParams(matchParent, matchParent))
     }
+
+    private var lastWpPressed = false
+
+    override fun drawableStateChanged() {
+        super.drawableStateChanged()
+        if (theme.isWindowsPhone) {
+            val pressed = isPressed
+            if (pressed != lastWpPressed) {
+                lastWpPressed = pressed
+                onWpPressedChanged(pressed)
+            }
+        }
+    }
+
+    protected open fun onWpPressedChanged(pressed: Boolean) {}
 
     private fun setupPressHighlight(mask: Drawable? = null) {
         appearanceView.foreground = if (rippled) {
@@ -210,7 +257,7 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        if (bordered) return
+        if (bordered || theme.isWindowsPhone) return
         when (def.viewId) {
             R.id.button_space -> {
                 val bkgRadius = dp(3f)
@@ -258,10 +305,9 @@ open class TextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Text) 
         text = def.displayText
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, def.textSize)
         textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
-        // keep original typeface, apply textStyle only
-        setTypeface(typeface, def.textStyle)
+        setTypeface(org.fcitx.fcitx5.android.input.wp.WpMetroFonts.keyboardTypeface(ctx), def.textStyle)
         setTextColor(
-            when (def.variant) {
+            when (effectiveVariant) {
                 Variant.Normal -> theme.keyTextColor
                 Variant.AltForeground, Variant.Alternative -> theme.altKeyTextColor
                 Variant.Accent -> theme.accentKeyTextColor
@@ -276,6 +322,16 @@ open class TextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Text) 
             })
         }
     }
+
+    private val normalMainTextColor: Int = when (effectiveVariant) {
+        Variant.Normal -> theme.keyTextColor
+        Variant.AltForeground, Variant.Alternative -> theme.altKeyTextColor
+        Variant.Accent -> theme.accentKeyTextColor
+    }
+
+    override fun onWpPressedChanged(pressed: Boolean) {
+        mainText.setTextColor(if (pressed) theme.accentKeyTextColor else normalMainTextColor)
+    }
 }
 
 @SuppressLint("ViewConstructor")
@@ -286,11 +342,11 @@ class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText)
         isFocusable = false
         // TODO hardcoded alt text size
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.666667f)
-        setTypeface(typeface, Typeface.BOLD)
+        setTypeface(org.fcitx.fcitx5.android.input.wp.WpMetroFonts.keyboardTypeface(ctx), Typeface.BOLD)
         text = def.altText
         textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
         setTextColor(
-            when (def.variant) {
+            when (effectiveVariant) {
                 Variant.Normal, Variant.AltForeground, Variant.Alternative -> theme.altKeyTextColor
                 Variant.Accent -> theme.accentKeyTextColor
             }
@@ -367,6 +423,16 @@ class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText)
         }
     }
 
+    private val normalAltTextColor: Int = when (effectiveVariant) {
+        Variant.Normal, Variant.AltForeground, Variant.Alternative -> theme.altKeyTextColor
+        Variant.Accent -> theme.accentKeyTextColor
+    }
+
+    override fun onWpPressedChanged(pressed: Boolean) {
+        super.onWpPressedChanged(pressed)
+        altText.setTextColor(if (pressed) theme.accentKeyTextColor else normalAltTextColor)
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         if (ThemeManager.prefs.punctuationPosition.getValue() == PunctuationPosition.TopRight) {
             return
@@ -378,13 +444,29 @@ class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText)
 @SuppressLint("ViewConstructor")
 class ImageKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Image) :
     KeyView(ctx, theme, def) {
-    val img = imageView { configure(theme, def.src, def.variant) }
+    val img = imageView { configure(theme, def.src, effectiveVariant) }
 
     init {
         appearanceView.apply {
             add(img, lParams(wrapContent, wrapContent) {
                 centerInParent()
             })
+        }
+    }
+
+    private val normalImgTint: ColorStateList = ColorStateList.valueOf(
+        when (effectiveVariant) {
+            Variant.Normal -> theme.keyTextColor
+            Variant.AltForeground, Variant.Alternative -> theme.altKeyTextColor
+            Variant.Accent -> theme.accentKeyTextColor
+        }
+    )
+
+    override fun onWpPressedChanged(pressed: Boolean) {
+        img.imageTintList = if (pressed) {
+            ColorStateList.valueOf(theme.accentKeyTextColor)
+        } else {
+            normalImgTint
         }
     }
 }
@@ -406,22 +488,24 @@ private fun ImageView.configure(theme: Theme, @DrawableRes src: Int, variant: Va
 class ImageTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.ImageText) :
     TextKeyView(ctx, theme, def) {
     val img = imageView {
-        configure(theme, def.src, def.variant)
+        configure(theme, def.src, effectiveVariant)
     }
 
     init {
         appearanceView.apply {
-            add(img, lParams(dp(13), dp(13)))
+            add(img, lParams(dp(15), dp(15)))
         }
-        mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            centerHorizontally()
-            bottomToBottom = parentId
-            bottomMargin = vMargin + dp(4)
-            topToTop = unset
-        }
+        // Pack smiley icon tightly above the comma symbol so there is no hollow gap between them
         img.updateLayoutParams<ConstraintLayout.LayoutParams> {
             centerHorizontally()
             topToTop = parentId
+            bottomToTop = mainText.id
+            verticalChainStyle = ConstraintLayout.LayoutParams.CHAIN_PACKED
+        }
+        mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
+            centerHorizontally()
+            topToBottom = img.id
+            bottomToBottom = parentId
         }
         updateMargins(resources.configuration.orientation)
     }
@@ -429,21 +513,42 @@ class ImageTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.ImageT
     private fun updateMargins(orientation: Int) {
         when (orientation) {
             Configuration.ORIENTATION_LANDSCAPE -> {
-                mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-                    bottomMargin = vMargin + dp(2)
-                }
                 img.updateLayoutParams<ConstraintLayout.LayoutParams> {
-                    topMargin = vMargin + dp(4)
+                    bottomMargin = dp(0)
+                    topMargin = dp(1)
+                }
+                mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
+                    topMargin = dp(-6)
+                    bottomMargin = dp(1)
                 }
             }
             else -> {
-                mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-                    bottomMargin = vMargin + dp(4)
-                }
                 img.updateLayoutParams<ConstraintLayout.LayoutParams> {
-                    topMargin = vMargin + dp(8)
+                    bottomMargin = dp(0)
+                    topMargin = dp(2)
+                }
+                mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
+                    topMargin = dp(-5)
+                    bottomMargin = dp(2)
                 }
             }
+        }
+    }
+
+    private val normalIconTint: ColorStateList = ColorStateList.valueOf(
+        when (effectiveVariant) {
+            Variant.Normal -> theme.keyTextColor
+            Variant.AltForeground, Variant.Alternative -> theme.altKeyTextColor
+            Variant.Accent -> theme.accentKeyTextColor
+        }
+    )
+
+    override fun onWpPressedChanged(pressed: Boolean) {
+        super.onWpPressedChanged(pressed)
+        img.imageTintList = if (pressed) {
+            ColorStateList.valueOf(theme.accentKeyTextColor)
+        } else {
+            normalIconTint
         }
     }
 

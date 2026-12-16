@@ -22,6 +22,9 @@ import org.fcitx.fcitx5.android.input.keyboard.SpaceLongPressBehavior
 import org.fcitx.fcitx5.android.input.keyboard.SwipeSymbolDirection
 import org.fcitx.fcitx5.android.input.picker.PickerWindow
 import org.fcitx.fcitx5.android.input.popup.EmojiModifier
+import org.fcitx.fcitx5.android.input.wp.WpJoystickAnimMode
+import org.fcitx.fcitx5.android.input.wp.WpJoystickColorMode
+import org.fcitx.fcitx5.android.input.wp.WpSoundProfile
 import org.fcitx.fcitx5.android.utils.DeviceUtil
 import org.fcitx.fcitx5.android.utils.appContext
 import org.fcitx.fcitx5.android.utils.vibrator
@@ -36,6 +39,14 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val pid = int("pid", 0)
         val editorInfoInspector = bool("editor_info_inspector", false)
         val needNotifications = bool("need_notifications", true)
+        val wpTouchBias = string("wp_touch_bias", "")
+        val wpLiveCalibration = string("wp_live_calibration", "")
+        val wpJoystickCustomColor = int("wp_joystick_custom_color", WpJoystickColorMode.THINKPAD_RED)
+        // Stored as thousandths (0..1000); default (250, 750) = intersection of Z / X / Comma / Globe
+        val wpJoystickAnchorX = int("wp_joystick_anchor_x_x1000", 250)
+        val wpJoystickAnchorY = int("wp_joystick_anchor_y_x1000", 750)
+        val wpCustomFontName = string("wp_custom_font_name", "")
+        val wpCustomFontVersion = int("wp_custom_font_version", 0)
     }
 
     inner class Advanced : ManagedPreferenceCategory(R.string.advanced, sharedPreferences) {
@@ -49,7 +60,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE && DeviceUtil.isVivoOriginOS
         )
         val ignoreSystemWindowInsets = switch(
-            R.string.ignore_system_window_insets, "ignore_system_window_insets", false
+            R.string.ignore_system_window_insets, "ignore_system_window_insets", true
         )
         val keyboardHeightPercentBase = enumList(
             R.string.keyboard_height_percent_base,
@@ -63,8 +74,14 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             enumList(
                 R.string.button_haptic_feedback,
                 "haptic_on_keypress",
-                InputFeedbackMode.FollowingSystem
+                InputFeedbackMode.Disabled
             )
+        val hapticOnLongPress = switch(
+            R.string.haptic_on_long_press,
+            "haptic_on_long_press",
+            true,
+            summary = R.string.haptic_on_long_press_summary
+        )
         val hapticOnKeyUp = switch(
             R.string.button_up_haptic_feedback,
             "haptic_on_keyup",
@@ -88,7 +105,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
                 100,
                 "ms",
                 defaultLabel = R.string.system_default
-            ) { hapticOnKeyPress.getValue() != InputFeedbackMode.Disabled }
+            ) { hapticOnKeyPress.getValue() != InputFeedbackMode.Disabled || hapticOnLongPress.getValue() }
             buttonPressVibrationMilliseconds = primary
             buttonLongPressVibrationMilliseconds = secondary
         }
@@ -109,7 +126,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
                 255,
                 defaultLabel = R.string.system_default
             ) {
-                (hapticOnKeyPress.getValue() != InputFeedbackMode.Disabled)
+                (hapticOnKeyPress.getValue() != InputFeedbackMode.Disabled || hapticOnLongPress.getValue())
                         // hide this if using default duration
                         && (buttonPressVibrationMilliseconds.getValue() != 0 || buttonLongPressVibrationMilliseconds.getValue() != 0)
                         && (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && appContext.vibrator.hasAmplitudeControl())
@@ -121,12 +138,19 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val soundOnKeyPress = enumList(
             R.string.button_sound,
             "sound_on_keypress",
-            InputFeedbackMode.FollowingSystem
+            InputFeedbackMode.Enabled
         )
+        val wpSoundProfile = enumList(
+            R.string.wp_sound_profile,
+            "wp_sound_profile",
+            WpSoundProfile.MinimalTick
+        ) {
+            soundOnKeyPress.getValue() != InputFeedbackMode.Disabled
+        }
         val soundOnKeyPressVolume = int(
             R.string.button_sound_volume,
             "button_sound_volume",
-            0,
+            75,
             0,
             100,
             "%",
@@ -134,6 +158,167 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         ) {
             soundOnKeyPress.getValue() != InputFeedbackMode.Disabled
         }
+        val wpCaretJoystick = switch(
+            R.string.wp_caret_joystick,
+            "wp_caret_joystick",
+            true,
+            summary = R.string.wp_caret_joystick_summary
+        )
+        val wpJoystickHaptic = switch(
+            R.string.wp_joystick_haptic,
+            "wp_joystick_haptic",
+            true,
+            summary = R.string.wp_joystick_haptic_summary
+        ) { wpCaretJoystick.getValue() }
+        val wpJoystickColor = enumList(
+            R.string.wp_joystick_color,
+            "wp_joystick_color",
+            WpJoystickColorMode.DynamicSystem
+        ) { wpCaretJoystick.getValue() }
+
+        val wpJoystickScalePortrait: ManagedPreference.PInt
+        val wpJoystickScaleLandscape: ManagedPreference.PInt
+
+        init {
+            val (primary, secondary) = twinInt(
+                R.string.wp_joystick_size,
+                R.string.portrait,
+                "wp_joystick_scale_portrait",
+                100,
+                R.string.landscape,
+                "wp_joystick_scale_landscape",
+                68,
+                50,
+                150,
+                "%",
+                5
+            ) { wpCaretJoystick.getValue() }
+            wpJoystickScalePortrait = primary
+            wpJoystickScaleLandscape = secondary
+        }
+
+        val wpJoystickHaloRadius = int(
+            R.string.wp_joystick_halo_radius,
+            "wp_joystick_halo_radius",
+            36,
+            22,
+            48,
+            "%",
+            1
+        ) { wpCaretJoystick.getValue() }
+
+        val wpJoystickDotRadius = int(
+            R.string.wp_joystick_dot_radius,
+            "wp_joystick_dot_radius",
+            11,
+            7,
+            20,
+            "%",
+            1
+        ) { wpCaretJoystick.getValue() }
+
+        val wpJoystickTouchRadius = int(
+            R.string.wp_joystick_touch_radius,
+            "wp_joystick_touch_radius",
+            48,
+            25,
+            75,
+            "%",
+            1
+        ) { wpCaretJoystick.getValue() }
+        val wpJoystickArrowDistance = int(
+            R.string.wp_joystick_arrow_distance,
+            "wp_joystick_arrow_distance",
+            40,
+            24,
+            80,
+            "dp",
+            2
+        ) { wpCaretJoystick.getValue() }
+        val wpJoystickArrowSize = int(
+            R.string.wp_joystick_arrow_size,
+            "wp_joystick_arrow_size",
+            12,
+            6,
+            24,
+            "dp",
+            1
+        ) { wpCaretJoystick.getValue() }
+        // Stored in tenths of dp (10..60 => 1.0..6.0 dp)
+        val wpJoystickArrowStroke = int(
+            R.string.wp_joystick_arrow_stroke,
+            "wp_joystick_arrow_stroke",
+            29,
+            10,
+            60,
+            "",
+            1
+        ) { wpCaretJoystick.getValue() }
+        // Stored in tenths of dp (0..40 => 0.0..4.0 dp; 0 = razor-sharp WP angle)
+        val wpJoystickArrowCornerRadius = int(
+            R.string.wp_joystick_arrow_corner_radius,
+            "wp_joystick_arrow_corner_radius",
+            12,
+            0,
+            40,
+            "",
+            1
+        ) { wpCaretJoystick.getValue() }
+        val wpJoystickArrowOutline = switch(
+            R.string.wp_joystick_arrow_outline,
+            "wp_joystick_arrow_outline",
+            false,
+            summary = R.string.wp_joystick_arrow_outline_summary
+        ) { wpCaretJoystick.getValue() }
+        // Extra drag distance BEYOND the stationary single arrow before Stage-2 double arrow triggers
+        val wpJoystickStage2Extra = int(
+            R.string.wp_joystick_stage2_extra,
+            "wp_joystick_stage2_extra",
+            18,
+            4,
+            44,
+            "dp",
+            2
+        ) { wpCaretJoystick.getValue() }
+        val wpJoystickAnimMode = enumList(
+            R.string.wp_joystick_anim_mode,
+            "wp_joystick_anim_mode",
+            WpJoystickAnimMode.Default
+        ) { wpCaretJoystick.getValue() }
+        val wpJoystickAnimDuration = int(
+            R.string.wp_joystick_anim_duration,
+            "wp_joystick_anim_duration",
+            165,
+            0,
+            500,
+            "ms",
+            10
+        ) { wpCaretJoystick.getValue() && wpJoystickAnimMode.getValue() == WpJoystickAnimMode.Custom }
+
+        val wpHighlightEnterKey = switch(
+            R.string.wp_highlight_enter_key,
+            "wp_highlight_enter_key",
+            false,
+            summary = R.string.wp_highlight_enter_key_summary
+        )
+        val wpRemoveBottomInset = switch(
+            R.string.wp_remove_bottom_inset,
+            "wp_remove_bottom_inset",
+            true,
+            summary = R.string.wp_remove_bottom_inset_summary
+        )
+        val wpCustomFontEnabled = switch(
+            R.string.wp_custom_font_enabled,
+            "wp_custom_font_enabled",
+            false,
+            summary = R.string.wp_custom_font_enabled_summary
+        )
+        val wpTouchCalibration = switch(
+            R.string.wp_touch_calibration,
+            "wp_touch_calibration",
+            true,
+            summary = R.string.wp_touch_calibration_summary
+        )
         val focusChangeResetKeyboard =
             switch(R.string.reset_keyboard_on_focus_change, "reset_keyboard_on_focus_change", true)
         val expandToolbarByDefault =
@@ -159,7 +344,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val swipeSymbolDirection = enumList(
             R.string.swipe_symbol_behavior,
             "swipe_symbol_behavior",
-            SwipeSymbolDirection.Down
+            SwipeSymbolDirection.Up
         )
         val longPressDelay = int(
             R.string.keyboard_long_press_delay,
@@ -173,12 +358,12 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val spaceKeyLongPressBehavior = enumList(
             R.string.space_long_press_behavior,
             "space_long_press_behavior",
-            SpaceLongPressBehavior.None
+            SpaceLongPressBehavior.Enumerate
         )
         val spaceSwipeMoveCursor =
             switch(R.string.space_swipe_move_cursor, "space_swipe_move_cursor", true)
         val showLangSwitchKey =
-            switch(R.string.show_lang_switch_key, "show_lang_switch_key", true)
+            switch(R.string.show_lang_switch_key, "show_lang_switch_key", false)
         val langSwitchKeyBehavior = enumList(
             R.string.lang_switch_key_behavior,
             "lang_switch_key_behavior",
@@ -409,6 +594,11 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             listOf(
                 internal.verboseLog,
                 internal.editorInfoInspector,
+                internal.wpTouchBias,
+                internal.wpLiveCalibration,
+                internal.wpJoystickCustomColor,
+                internal.wpJoystickAnchorX,
+                internal.wpJoystickAnchorY,
                 advanced.ignoreSystemCursor,
                 advanced.disableAnimation,
                 advanced.vivoKeypressWorkaround
@@ -436,6 +626,24 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         fun init(sharedPreferences: SharedPreferences) {
             if (instance != null)
                 return
+            // One-time migrations for overwrite-installs from earlier builds
+            val migVer = sharedPreferences.getInt("wp_prefs_migration_version", 0)
+            if (migVer < 2) {
+                sharedPreferences.edit {
+                    if (migVer < 1) {
+                        if (sharedPreferences.getString("swipe_symbol_behavior", null) == "Down") {
+                            putString("swipe_symbol_behavior", SwipeSymbolDirection.Up.name)
+                        }
+                        if (sharedPreferences.getString("space_long_press_behavior", null) == "None") {
+                            putString("space_long_press_behavior", SpaceLongPressBehavior.Enumerate.name)
+                        }
+                    }
+                    if (sharedPreferences.getString("wp_sound_profile", null) == "WpOriginal") {
+                        putString("wp_sound_profile", WpSoundProfile.MinimalTick.name)
+                    }
+                    putInt("wp_prefs_migration_version", 2)
+                }
+            }
             instance = AppPrefs(sharedPreferences)
             sharedPreferences.registerOnSharedPreferenceChangeListener(getInstance().onSharedPreferenceChangeListener)
         }

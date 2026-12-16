@@ -28,6 +28,7 @@ class CandidateItemUi(override val ctx: Context, val theme: Theme) : Ui {
         textSize = 20f // sp
         isSingleLine = true
         gravity = gravityCenter
+        typeface = org.fcitx.fcitx5.android.input.wp.WpMetroFonts.keyboardTypeface(ctx)
         setTextColor(theme.candidateTextColor)
     }
 

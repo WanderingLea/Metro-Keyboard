@@ -6,17 +6,21 @@ package org.fcitx.fcitx5.android.input.status
 
 import android.content.Context
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.ShapeDrawable
-import android.graphics.drawable.shapes.OvalShape
+import android.graphics.drawable.StateListDrawable
+import android.graphics.drawable.shapes.RectShape
 import android.icu.text.BreakIterator
 import android.os.Build
 import android.util.TypedValue
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.input.AutoScaleTextView
 import org.fcitx.fcitx5.android.input.keyboard.CustomGestureView
+import org.fcitx.fcitx5.android.input.wp.WpMetroTilt
 import splitties.dimensions.dp
 import splitties.resources.drawable
 import splitties.views.dsl.constraintlayout.above
@@ -40,10 +44,17 @@ import splitties.views.imageDrawable
 
 class StatusAreaEntryUi(override val ctx: Context, private val theme: Theme) : Ui {
 
-    private val bkgDrawable = ShapeDrawable(OvalShape())
+    // Sharp flat Windows Phone Metro square tile (no circular pill)
+    private val bkgDrawable = ShapeDrawable(RectShape())
 
     val bkg = frameLayout {
         background = bkgDrawable
+        foreground = StateListDrawable().apply {
+            addState(
+                intArrayOf(android.R.attr.state_pressed),
+                ColorDrawable(theme.accentKeyBackgroundColor)
+            )
+        }
     }
 
     val icon = imageView {
@@ -52,9 +63,7 @@ class StatusAreaEntryUi(override val ctx: Context, private val theme: Theme) : U
 
     val textIcon = view(::AutoScaleTextView) {
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20f)
-        // keep original typeface, apply textStyle only
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            // 600 = Semi Bold, 700 = Bold which is too heavy
             typeface = Typeface.create(typeface, 600, false)
         } else {
             setTypeface(typeface, Typeface.BOLD)
@@ -69,7 +78,7 @@ class StatusAreaEntryUi(override val ctx: Context, private val theme: Theme) : U
 
     override val root = object : CustomGestureView(ctx) {
         val content = constraintLayout {
-            add(bkg, lParams(dp(48), dp(48)) {
+            add(bkg, lParams(dp(50), dp(50)) {
                 topOfParent(dp(4))
                 centerHorizontally()
                 above(label)
@@ -90,6 +99,11 @@ class StatusAreaEntryUi(override val ctx: Context, private val theme: Theme) : U
             add(content, lParams(matchParent, matchParent))
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(96))
         }
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            WpMetroTilt.applyTouch(content, event, maxTiltDeg = 6.5f, pressScale = 0.95f)
+            return super.onTouchEvent(event)
+        }
     }
 
     fun setEntry(entry: StatusAreaEntry) {
@@ -108,7 +122,7 @@ class StatusAreaEntryUi(override val ctx: Context, private val theme: Theme) : U
             textIcon.setTextColor(contentColor)
         }
         bkgDrawable.paint.color =
-            if (entry.active) theme.genericActiveBackgroundColor else theme.keyBackgroundColor
+            if (entry.active) theme.accentKeyBackgroundColor else theme.keyBackgroundColor
         label.text = entry.label
     }
 

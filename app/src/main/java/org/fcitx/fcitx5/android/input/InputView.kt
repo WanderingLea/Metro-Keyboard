@@ -284,8 +284,26 @@ class InputView(
         windowManager.view.updateLayoutParams {
             height = keyboardHeightPx
         }
-        bottomPaddingSpace.updateLayoutParams {
-            height = keyboardBottomPaddingPx
+        val bp = keyboardBottomPaddingPx
+        val stripBottom = shouldStripBottomInset
+        bottomPaddingSpace.updateLayoutParams<LayoutParams> {
+            height = bp
+            if (stripBottom) {
+                bottomMargin = 0
+            }
+        }
+        if (bp == 0 && stripBottom) {
+            bottomPaddingSpace.visibility = GONE
+            windowManager.view.updateLayoutParams<LayoutParams> {
+                bottomToTop = unset
+                bottomOfParent()
+            }
+        } else {
+            bottomPaddingSpace.visibility = VISIBLE
+            windowManager.view.updateLayoutParams<LayoutParams> {
+                bottomToBottom = unset
+                above(bottomPaddingSpace)
+            }
         }
         val sidePadding = keyboardSidePaddingPx
         if (sidePadding == 0) {

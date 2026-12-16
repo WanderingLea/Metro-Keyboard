@@ -11,6 +11,7 @@ object PickerData {
     data class Category(val label: String = "", val icon: Int = 0)
 
     val RecentlyUsedCategory = Category("⟳", R.drawable.ic_baseline_access_time_24)
+    val CustomCategory = Category("★")
 
     val Symbol: List<Pair<Category, Array<String>>> = listOf(
         Category("1?#", R.drawable.symbol_number_punctuation) to arrayOf(
@@ -260,6 +261,55 @@ object PickerData {
     )
 
     val Emoticon: List<Pair<Category, Array<String>>> = listOf(
+        // A-Island / X-Island anonymous board official kaomoji archive categorized by emotion
+        Category("哈·开心") to arrayOf(
+            "( ﾟ∀ﾟ)", "( ´∀`)", "(*´∀`)", "(*ﾟ∇ﾟ)",
+            "(*ﾟ∀ﾟ*)", "( ﾟ∀。)", "( ﾟ∀。)7\"", "( ﾟ∀。)b",
+            "\\( ﾟ∀。)/", "(〃∀〃)", "(ゝ∀･)", "ﾟ ∀ﾟ)ノ",
+            "(ノﾟ∀ﾟ)ノ", "ᕕ( ᐛ )ᕗ", "ᕕ( ﾟ∀。)ᕗ", "(`ヮ´ )",
+            "σ`∀´)", " ﾟ∀ﾟ)σ", "(σﾟ∀ﾟ)σ", "(＾o＾)ﾉ",
+            "･ﾟ( ﾉヮ´ )", "(;´ヮ`)7\"", "=͟͟͞͞( 'ヮ' 三 'ヮ' =͟͟͞͞)", "(｡◕∀◕｡)",
+            "/( ◕‿‿◕ )\\", "(￣∇￣)", "(￣︶￣)", "(*´ω`*)"
+        ),
+        Category("惊·震惊") to arrayOf(
+            "( ﾟдﾟ)", "( ;ﾟдﾟ)", "Σ( ﾟдﾟ)", "(´ﾟДﾟ`)",
+            "(|||ﾟдﾟ)", "(|||ﾟДﾟ)", "(　д ) ﾟ ﾟ", "(つд⊂)",
+            "(((　ﾟдﾟ)))", "(ﾟДﾟ≡ﾟДﾟ)", "( ☉д⊙)", "(σﾟдﾟ)σ",
+            "ﾟÅﾟ )　"
+        ),
+        Category("怒·生气") to arrayOf(
+            "( `д´)", "m9( `д´)", "(╬ﾟдﾟ)", "( ｣ﾟДﾟ)｣＜",
+            "( ` ・´)", "( `ー´)", "( `_っ´)", "(￣皿￣)",
+            "(￣︿￣)", "(｀･ω･)", "(`・ω・´)"
+        ),
+        Category("悲·哭泣") to arrayOf(
+            "(>д<)", "( ´д`)", "(;´Д`)", "( ;´д`)",
+            "(*´д`)", "( TдT)", "ﾟ(つд`ﾟ)", "･ﾟ( ﾉд`ﾟ)",
+            "(´・ω・`)", "( ´・ω)", "( -д-)"
+        ),
+        Category("無·无奈") to arrayOf(
+            "( ・_ゝ・)", "( ´_ゝ`)", "( ´_ゝ`)旦", "( ´ー`)",
+            "(*ﾟーﾟ)", "(・ー・)", "(￣ｰ￣)", "(￣ . ￣)",
+            "(￣艸￣)", "( ´_っ`)", "(・ω・)", "( ﾟωﾟ)",
+            "(oﾟωﾟo)", "(=ﾟωﾟ)=", "(｀・ω)"
+        ),
+        Category("躲·观察") to arrayOf(
+            "|∀ﾟ", "|∀` )", "|дﾟ )", "|д` )",
+            "|ー` )", "|-` )", "| ω・´)", "┃電柱┃"
+        ),
+        Category("呵·阴阳") to arrayOf(
+            "(・∀・)", "(　^ω^)", "(　ﾟ 3ﾟ)", "(￣3￣)"
+        ),
+        Category("亲·撒娇") to arrayOf(
+            "(`ε´ )", "ヾ(´ε`ヾ)", "( ´ρ`)", "σ( ᑒ )",
+            "ヾ(´ωﾟ｀)"
+        ),
+        Category("拳·被打") to arrayOf(
+            "⊂彡☆))д´)", "⊂彡☆))д`)", "⊂彡☆))∀`)", "(´∀((☆ミつ"
+        ),
+        Category("其他") to arrayOf(
+            "ᐕ)b", "ᐕ)⁾⁾", "( ﾟπ。)", "( ﾟᯅ 。)"
+        ),
         Category("(^_^)") to arrayOf(
             ":D", ":)", ";)", ":-)",
             "^_^", "(^^)", "(^^♪", "ʕ•ٹ•ʔ",

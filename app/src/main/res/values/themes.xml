@@ -1,18 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
 
-    <style name="Theme.FcitxAppTheme" parent="Theme.AppCompat.Light.NoActionBar">
+    <!-- Default AMOLED Pure-Black Windows Phone Metro Theme -->
+    <style name="Theme.FcitxAppTheme" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">#FF000000</item>
+        <item name="android:colorBackground">#FF000000</item>
+        <item name="colorPrimary">#FF000000</item>
+        <item name="colorPrimaryDark">#FF000000</item>
+        <item name="colorAccent">#FF1BA1E2</item>
+        <item name="colorControlActivated">#FF1BA1E2</item>
+        <item name="colorControlHighlight">#331BA1E2</item>
+        <item name="android:statusBarColor">#FF000000</item>
+        <item name="android:navigationBarColor">#FF000000</item>
+        <item name="android:textColorPrimary">#FFFFFFFF</item>
+        <item name="android:textColorSecondary">#FF9A9A9A</item>
+        <item name="alertDialogTheme">@style/Theme.WpMetroDialog</item>
+        <item name="android:alertDialogTheme">@style/Theme.WpMetroDialog</item>
         <item name="colorLogFatal">@color/red_A700</item>
         <item name="colorLogError">@color/red_400</item>
-        <item name="colorLogWarning">@color/yellow_800</item>
+        <item name="colorLogWarning">@color/yellow_500</item>
         <item name="colorLogInfo">@color/blue_500</item>
-        <item name="colorLogDebug">@color/grey_700</item>
-        <item name="colorLogVerbose">@color/grey_700</item>
+        <item name="colorLogDebug">@color/grey_400</item>
+        <item name="colorLogVerbose">@color/grey_400</item>
+    </style>
+
+    <style name="Theme.WpMetroDialog" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/wp_metro_dialog_bg</item>
+        <item name="colorAccent">#FF1BA1E2</item>
+        <item name="android:textColorPrimary">#FFFFFFFF</item>
+        <item name="android:textColorSecondary">#FFBBBBBB</item>
     </style>
 
     <style name="Theme.InputViewTheme" parent="@android:style/Theme.DeviceDefault.Settings" />
 
-    <style name="Theme.DialogTheme" parent="@android:style/Theme.DeviceDefault.Light.Dialog" />
+    <style name="Theme.DialogTheme" parent="@style/Theme.WpMetroDialog" />
 
-    <style name="InputViewSnackbarTheme" parent="Theme.MaterialComponents.Light.NoActionBar" />
+    <style name="InputViewSnackbarTheme" parent="Theme.MaterialComponents.DayNight.NoActionBar" />
 </resources>

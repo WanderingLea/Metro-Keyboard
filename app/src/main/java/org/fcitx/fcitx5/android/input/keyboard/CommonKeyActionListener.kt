@@ -174,7 +174,11 @@ class CommonKeyActionListener :
                     when (spaceKeyLongPressBehavior) {
                         SpaceLongPressBehavior.None -> {}
                         SpaceLongPressBehavior.Enumerate -> service.postFcitxJob {
-                            enumerateIme()
+                            if (enabledIme().size < 2) {
+                                toggleIme()
+                            } else {
+                                enumerateIme()
+                            }
                         }
                         SpaceLongPressBehavior.ToggleActivate -> service.postFcitxJob {
                             toggleIme()

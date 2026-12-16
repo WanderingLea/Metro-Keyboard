@@ -6,6 +6,8 @@ package org.fcitx.fcitx5.android.input.keyboard
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.Configuration
+import android.view.MotionEvent
 import android.view.View
 import androidx.annotation.Keep
 import androidx.core.view.allViews
@@ -17,7 +19,13 @@ import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.input.popup.PopupAction
+import org.fcitx.fcitx5.android.input.wp.CaretArrowOverlayView
+import org.fcitx.fcitx5.android.input.wp.CaretJoystickView
+import org.fcitx.fcitx5.android.input.wp.WpJoystickAnimMode
+import org.fcitx.fcitx5.android.input.wp.WpJoystickColorMode
+import splitties.dimensions.dp
 import splitties.views.imageResource
+import kotlin.math.roundToInt
 
 @SuppressLint("ViewConstructor")
 class TextKeyboard(
@@ -66,11 +74,11 @@ class TextKeyboard(
                 BackspaceKey()
             ),
             listOf(
-                LayoutSwitchKey("?123", ""),
-                CommaKey(0.1f, KeyDef.Appearance.Variant.Alternative),
-                LanguageKey(),
+                LayoutSwitchKey("&123", ""),
+                EmojiPickerKey(0.1f, KeyDef.Appearance.Variant.Alternative),
+                SymbolKey(",", 0.1f, KeyDef.Appearance.Variant.Normal),
                 SpaceKey(),
-                SymbolKey(".", 0.1f, KeyDef.Appearance.Variant.Alternative),
+                SymbolKey(".", 0.1f, KeyDef.Appearance.Variant.Normal),
                 ReturnKey()
             )
         )
@@ -79,7 +87,7 @@ class TextKeyboard(
     val caps: ImageKeyView by lazy { findViewById(R.id.button_caps) }
     val backspace: ImageKeyView by lazy { findViewById(R.id.button_backspace) }
     val quickphrase: ImageKeyView by lazy { findViewById(R.id.button_quickphrase) }
-    val lang: ImageKeyView by lazy { findViewById(R.id.button_lang) }
+    val lang: ImageKeyView? by lazy { findViewById(R.id.button_lang) }
     val space: TextKeyView by lazy { findViewById(R.id.button_space) }
     val `return`: ImageKeyView by lazy { findViewById(R.id.button_return) }
 
@@ -91,10 +99,181 @@ class TextKeyboard(
     }
 
     private val keepLettersUppercase by AppPrefs.getInstance().keyboard.keepLettersUppercase
+    private val wpCaretJoystickEnabled by AppPrefs.getInstance().keyboard.wpCaretJoystick
+    private val wpJoystickColorMode by AppPrefs.getInstance().keyboard.wpJoystickColor
+    private val wpJoystickCustomColor by AppPrefs.getInstance().internal.wpJoystickCustomColor
+    private val wpJoystickScalePortrait by AppPrefs.getInstance().keyboard.wpJoystickScalePortrait
+    private val wpJoystickScaleLandscape by AppPrefs.getInstance().keyboard.wpJoystickScaleLandscape
+    private val wpJoystickHaloRadius by AppPrefs.getInstance().keyboard.wpJoystickHaloRadius
+    private val wpJoystickDotRadius by AppPrefs.getInstance().keyboard.wpJoystickDotRadius
+    private val wpJoystickTouchRadius by AppPrefs.getInstance().keyboard.wpJoystickTouchRadius
+    private val wpJoystickArrowDistance by AppPrefs.getInstance().keyboard.wpJoystickArrowDistance
+    private val wpJoystickArrowSize by AppPrefs.getInstance().keyboard.wpJoystickArrowSize
+    private val wpJoystickArrowStroke by AppPrefs.getInstance().keyboard.wpJoystickArrowStroke
+    private val wpJoystickArrowCornerRadius by AppPrefs.getInstance().keyboard.wpJoystickArrowCornerRadius
+    private val wpJoystickArrowOutline by AppPrefs.getInstance().keyboard.wpJoystickArrowOutline
+    private val wpJoystickStage2Extra by AppPrefs.getInstance().keyboard.wpJoystickStage2Extra
+    private val wpJoystickAnimMode by AppPrefs.getInstance().keyboard.wpJoystickAnimMode
+    private val wpJoystickAnimDuration by AppPrefs.getInstance().keyboard.wpJoystickAnimDuration
+    private val wpJoystickAnchorX by AppPrefs.getInstance().internal.wpJoystickAnchorX
+    private val wpJoystickAnchorY by AppPrefs.getInstance().internal.wpJoystickAnchorY
+
+    override val supportsTouchCalibration: Boolean = true
+
+    var joystickHorizontalHandler: ((Int) -> Int)? = null
+        set(value) {
+            field = value
+            caretJoystick.onDragHorizontal = value
+        }
+
+    var joystickVerticalHandler: ((Int) -> Int)? = null
+        set(value) {
+            field = value
+            caretJoystick.onDragVertical = value
+        }
+
+    var joystickDoubleTapHandler: (() -> Unit)? = null
+        set(value) {
+            field = value
+            caretJoystick.onDoubleTap = value
+        }
+
+    private fun currentJoystickDotColor(): Int =
+        WpJoystickColorMode.resolveDotColor(theme, wpJoystickColorMode, wpJoystickCustomColor)
+
+    private var joystickCenterX = 0f
+    private var joystickCenterY = 0f
+    private var joystickHaloPx = 0f
+
+    private fun currentArrowAnimDurationMs(): Long = when (wpJoystickAnimMode) {
+        WpJoystickAnimMode.Default -> CaretArrowOverlayView.DEFAULT_APPEAR_DURATION_MS
+        WpJoystickAnimMode.Custom -> wpJoystickAnimDuration.toLong()
+    }
+
+    private val caretArrowOverlay: CaretArrowOverlayView = CaretArrowOverlayView(context).apply {
+        elevation = dp(6f)
+        setThemeStyle(currentJoystickDotColor(), theme.isDark)
+        setArrowGeometry(wpJoystickArrowDistance.toFloat(), currentArrowAnimDurationMs())
+    }
+
+    private val caretJoystick: CaretJoystickView = CaretJoystickView(
+        context,
+        groundColor = theme.keyboardColor,
+        faceColor = theme.keyBackgroundColor,
+        dotColor = currentJoystickDotColor()
+    ).apply {
+        elevation = dp(4f)
+        visibility = if (AppPrefs.getInstance().keyboard.wpCaretJoystick.getValue()) View.VISIBLE else View.GONE
+        onIndicatorUpdate = { held, engaged, haloPx, dotPx, offsetX, offsetY, vertical, direction, tier, tierProgress ->
+            caretArrowOverlay.updateIndicator(
+                isHeld = held,
+                isEngaged = engaged,
+                cx = joystickCenterX,
+                cy = joystickCenterY,
+                haloPx = haloPx,
+                dotPx = dotPx,
+                dxPx = offsetX,
+                dyPx = offsetY,
+                vertical = vertical,
+                direction = direction,
+                activeTier = tier,
+                progressToNext = tierProgress
+            )
+        }
+        onStepMoved = { stepSign, strong ->
+            caretArrowOverlay.pulseDetent(stepSign, strong)
+        }
+        singleArrowRingPxProvider = {
+            caretArrowOverlay.computeEffectiveRingPx(joystickCenterX, joystickCenterY, joystickHaloPx)
+        }
+    }
 
     init {
         updateLangSwitchKey(showLangSwitchKey.getValue())
         showLangSwitchKey.registerOnChangeListener(showLangSwitchKeyListener)
+        addView(caretJoystick, LayoutParams(0, 0))
+        addView(caretArrowOverlay, LayoutParams(0, 0))
+    }
+
+    override fun isTouchClaimedByOverlay(ev: MotionEvent): Boolean {
+        if (!wpCaretJoystickEnabled || caretJoystick.visibility != View.VISIBLE) return false
+        val lx = ev.x - caretJoystick.left
+        val ly = ev.y - caretJoystick.top
+        return caretJoystick.isPointInsideTouchCircle(lx, ly)
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        val w = right - left
+        val h = bottom - top
+        if (w <= 0 || h <= 0) return
+
+        caretArrowOverlay.measure(
+            MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY)
+        )
+        caretArrowOverlay.layout(0, 0, w, h)
+
+        if (!wpCaretJoystickEnabled || keyRows.size < 4) {
+            caretJoystick.visibility = View.GONE
+            caretArrowOverlay.clear()
+            return
+        }
+
+        val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val rowH = keyRows[2].height.toFloat().coerceAtLeast(h / 4f)
+        val scalePct = (if (isLandscape) wpJoystickScaleLandscape else wpJoystickScalePortrait).coerceIn(50, 150)
+        val baseMetric = if (isLandscape) {
+            minOf(w / 10f, rowH * 0.86f)
+        } else {
+            minOf(w / 10f, rowH * 0.92f)
+        }
+        val metric = baseMetric * (scalePct / 100f)
+        val haloFrac = wpJoystickHaloRadius / 100f
+        val dotFrac = wpJoystickDotRadius / 100f
+        val touchFrac = wpJoystickTouchRadius / 100f
+        caretJoystick.setGeometry(metric, haloFrac, dotFrac, touchFrac)
+        caretJoystick.setStage2ExtraDp(wpJoystickStage2Extra.toFloat())
+        joystickHaloPx = metric * haloFrac
+
+        val dotColor = currentJoystickDotColor()
+        caretJoystick.setColors(
+            ground = theme.keyboardColor,
+            face = theme.keyBackgroundColor,
+            dot = dotColor
+        )
+        caretArrowOverlay.setThemeStyle(dotColor, theme.isDark)
+        caretArrowOverlay.setArrowGeometry(
+            ringDistanceDp = wpJoystickArrowDistance.toFloat(),
+            popOutDurationMs = currentArrowAnimDurationMs(),
+            sizeDp = wpJoystickArrowSize.toFloat(),
+            strokeDp = wpJoystickArrowStroke / 10f,
+            cornerRadiusDp = wpJoystickArrowCornerRadius / 10f,
+            outlineEnabled = wpJoystickArrowOutline
+        )
+        caretJoystick.visibility = View.VISIBLE
+
+        val side = caretJoystick.desiredSidePx()
+        val half = side / 2
+        val anchorX = (wpJoystickAnchorX / 1000f).coerceIn(0.05f, 0.95f)
+        val anchorY = (wpJoystickAnchorY / 1000f).coerceIn(0.08f, 0.94f)
+        val cx = (w * anchorX).roundToInt()
+        val cy = if (wpJoystickAnchorY == 750) keyRows[2].bottom else (h * anchorY).roundToInt()
+        joystickCenterX = cx.toFloat()
+        joystickCenterY = cy.toFloat()
+        caretJoystick.measure(
+            MeasureSpec.makeMeasureSpec(side, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(side, MeasureSpec.EXACTLY)
+        )
+        caretJoystick.layout(cx - half, cy - half, cx + half, cy + half)
+        caretJoystick.bringToFront()
+        caretArrowOverlay.bringToFront()
+    }
+
+    override fun onDetach() {
+        caretJoystick.cancelActiveGesture()
+        caretArrowOverlay.clear()
+        super.onDetach()
     }
 
     private val textKeys: List<TextKeyView> by lazy {
@@ -165,10 +344,11 @@ class TextKeyboard(
     }
 
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
-        space.mainText.text = buildString {
+        val label = buildString {
             append(ime.displayName)
             ime.subMode.run { label.ifEmpty { name.ifEmpty { null } } }?.let { append(" ($it)") }
         }
+        space.mainText.text = if (theme.isWindowsPhone) "< $label >" else label
         if (capsState != CapsState.None) {
             switchCapsState()
         }
@@ -230,7 +410,7 @@ class TextKeyboard(
     }
 
     private fun updateLangSwitchKey(visible: Boolean) {
-        lang.visibility = if (visible) View.VISIBLE else View.GONE
+        lang?.visibility = if (visible) View.VISIBLE else View.GONE
     }
 
     private fun updateAlphabetKeys() {

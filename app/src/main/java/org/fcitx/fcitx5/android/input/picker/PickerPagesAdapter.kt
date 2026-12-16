@@ -20,7 +20,8 @@ class PickerPagesAdapter(
     private val density: PickerPageUi.Density,
     recentlyUsedFileName: String,
     private val bordered: Boolean,
-    private val policy: PickerPolicy
+    private val policy: PickerPolicy,
+    private val customItemsProvider: (() -> List<String>)? = null
 ) : RecyclerView.Adapter<PickerPagesAdapter.ViewHolder>() {
 
     class ViewHolder(val ui: PickerPageUi) : RecyclerView.ViewHolder(ui.root)
@@ -37,9 +38,22 @@ class PickerPagesAdapter(
      */
     private val pages: MutableList<List<String>> = mutableListOf(listOf())
 
+    val defaultCategoryIndex: Int
+        get() = if (customItemsProvider != null) 2 else 1
+
     private fun buildCategories(data: List<Pair<PickerData.Category, Array<String>>>) {
+        if (customItemsProvider != null) {
+            val customList = buildList {
+                addAll(customItemsProvider.invoke())
+                add(ADD_CUSTOM_TOKEN)
+            }
+            val chunks = customList.chunked(density.pageSize).ifEmpty { listOf(listOf(ADD_CUSTOM_TOKEN)) }
+            categories.add(PickerData.CustomCategory to IntRange(pages.size, pages.size + chunks.size - 1))
+            pages.addAll(chunks)
+        }
         data.forEach { (cat, arr) ->
             val list = arr.filter(policy::filter)
+            if (list.isEmpty()) return@forEach
             val chunks = list.chunked(density.pageSize)
             categories.add(cat to IntRange(pages.size, pages.size + chunks.size - 1))
             pages.addAll(chunks)
@@ -63,13 +77,15 @@ class PickerPagesAdapter(
     private var lastInvalidateKey = policy.invalidateKey()
 
     @SuppressLint("NotifyDataSetChanged")
-    fun refreshIfNeeded() {
+    fun refreshIfNeeded(): Boolean {
         val newKey = policy.invalidateKey()
         if (lastInvalidateKey != newKey) {
             lastInvalidateKey = newKey
             rebuildCategories()
             notifyDataSetChanged()
+            return true
         }
+        return false
     }
 
     private val recentlyUsed = RecentlyUsed(recentlyUsedFileName, density.pageSize)
@@ -102,9 +118,12 @@ class PickerPagesAdapter(
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+        val customRange = if (customItemsProvider != null && categories.size > 1) categories[1].second else null
         if (position == 0) {
             // RecentlyUsed content should be displayed as-is, without popups
             holder.ui.setItems(recentlyUsed.items)
+        } else if (customRange != null && position in customRange) {
+            holder.ui.setItems(pages[position])
         } else {
             holder.ui.setItems(pages[position], policy)
         }
@@ -112,8 +131,10 @@ class PickerPagesAdapter(
 
     override fun onViewAttachedToWindow(holder: ViewHolder) {
         holder.ui.keyActionListener = keyActionListener
-        holder.ui.popupActionListener = if (holder.bindingAdapterPosition == 0) {
-            // prevent popup on RecentlyUsed page
+        val pos = holder.bindingAdapterPosition
+        val customRange = if (customItemsProvider != null && categories.size > 1) categories[1].second else null
+        holder.ui.popupActionListener = if (pos == 0 || (customRange != null && pos in customRange)) {
+            // prevent popup on RecentlyUsed and Custom pages
             null
         } else {
             popupActionListener
@@ -126,6 +147,7 @@ class PickerPagesAdapter(
     }
 
     companion object {
+        const val ADD_CUSTOM_TOKEN = "+ 添加"
         private val Digit = IntRange('0'.code, '9'.code)
         private val FullWidthDigit = IntRange('０'.code, '９'.code)
     }

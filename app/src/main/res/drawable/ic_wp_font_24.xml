@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Windows 10 Segoe MDL2 sharp pure-white 'A' font wireframe icon -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="square"
+        android:strokeLineJoin="miter"
+        android:pathData="M3.5,19.5 L9.5,4.5 L15.5,19.5 M5.6,14.5 H13.4" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.4"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter"
+        android:pathData="M16.5,12.2 C16.5,11.1 17.5,10.5 18.8,10.5 C20.1,10.5 21,11.2 21,12.6 V19.5 M21,15 H18.2 C17,15 16.2,15.8 16.2,17.1 C16.2,18.4 17.1,19.3 18.4,19.3 C19.8,19.3 20.6,18.5 21,17.6" />
+</vector>

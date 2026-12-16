@@ -8,6 +8,7 @@ package org.fcitx.fcitx5.android.input.picker
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.input.keyboard.KeyDef
 import org.fcitx.fcitx5.android.input.popup.EmojiModifier
+import org.fcitx.fcitx5.android.input.wp.WpCustomPickerStore
 
 interface PickerPolicy {
     /**
@@ -40,7 +41,7 @@ class DefaultPickerPolicy : PickerPolicy {
     override fun popup(raw: String) =
         KeyDef.Popup.Keyboard.Preset(label = raw, transformPunctuation = false)
 
-    override fun invalidateKey() = Unit
+    override fun invalidateKey(): Any = WpCustomPickerStore.version
 }
 
 /**
@@ -49,14 +50,15 @@ class DefaultPickerPolicy : PickerPolicy {
 class EmojiPickerPolicy : PickerPolicy {
     data class Prefs(
         val hideUnsupportedEmojis: Boolean,
-        val defaultSkinTone: EmojiModifier.SkinTone
+        val defaultSkinTone: EmojiModifier.SkinTone,
+        val customStoreVersion: Int
     )
 
     private val symbolPrefs = AppPrefs.getInstance().symbols
     private val hideUnsupportedEmojis by symbolPrefs.hideUnsupportedEmojis
     private val defaultSkinTone by symbolPrefs.defaultEmojiSkinTone
 
-    private val prefs get() = Prefs(hideUnsupportedEmojis, defaultSkinTone)
+    private val prefs get() = Prefs(hideUnsupportedEmojis, defaultSkinTone, WpCustomPickerStore.version)
 
     override fun filter(raw: String): Boolean {
         return if (hideUnsupportedEmojis) EmojiModifier.isValidEmoji(raw) else true

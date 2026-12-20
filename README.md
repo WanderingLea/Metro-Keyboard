@@ -13,6 +13,7 @@
 
 [![Co-developed with Google Gemini 4 Neon](https://img.shields.io/badge/Co--developed%20with-Google%20Gemini%204%20Neon-8E75B2?style=flat-square&logo=googlegemini&logoColor=white)](#开源许可社区政策与致谢)
 [![Policy: No Claude / Anthropic](https://img.shields.io/badge/Policy-No%20Claude%20%2F%20Anthropic-C50F1F?style=flat-square&logo=anthropic&logoColor=white)](AI_POLICY.md)
+[![In Solidarity with MITNC-1.0 (Non-binding)](https://img.shields.io/badge/Solidarity-MITNC--1.0%20(Non--binding)-D83B01?style=flat-square&logo=github&logoColor=white)](https://github.com/the-shop/mitnc)
 
 </div>
 
@@ -76,6 +77,7 @@
 - **上游协议归属**：核心输入法框架基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android)（`LGPL-2.1-or-later`），依据 LGPL-2.1 第 3 条与第 13 条合法转换为 GPLv3 分发；上游原始协议副本保留于 [licenses/LICENSE-LGPL-2.1.txt](licenses/LICENSE-LGPL-2.1.txt)。
 - **内置字体与音效**：内置微软开源字体 **Microsoft Selawik** 遵循 **SIL OFL 1.1**；内置机械轴音效源自 [dusklinux/wayclick_soundpacks](https://github.com/dusklinux/wayclick_soundpacks)（其中 `Tealios V2` 遵循 **GPL-3.0**）。
 - **AI 贡献与社区政策（非法律约束）**：请参阅 [AI_POLICY.md](AI_POLICY.md)、[CONTRIBUTING.md](CONTRIBUTING.md) 与 [CLAUDE.md](CLAUDE.md)。本项目维护者拒绝接收由 Claude / Anthropic 工具生成的 PR 贡献，并明确反对 Anthropic / Claude 读取、修改或训练本仓库内容；该政策属于社区协作规范与维护者意愿声明，**不构成对 GNU GPLv3 许可证条款的修改或附加限制**。
+- **关于 [MITNC-1.0](https://github.com/the-shop/mitnc) 倡议的声援说明（原则立场，非协议遵循）**：受上游 `fcitx5-android`（`LGPL-2.1-or-later`）及自由开源协议规范约束，Metro Keyboard 本身严格采用 **GNU GPL-3.0-or-later**，并未更换为 MITNC-1.0。但项目维护者明确声援 MITNC-1.0 倡导的对等开放与反对单边封锁公开研究的精神，并在不附加法律许可限制的前提下，通过 [AI_POLICY.md](AI_POLICY.md) 与 [CLAUDE.md](CLAUDE.md) 落实相应的社区贡献与协作政策。
 - 完整上游项目、资产来源与许可证清单请参阅 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 或应用内 **设置 → 关于 Metro Keyboard**。
 
 > **免责与商标声明**：本仓库不包含任何微软受版权保护的专有系统音效或专有字体文件。Windows、Windows Phone 与 Segoe 相关商标归 Microsoft Corporation 所有，本项目为非商业开源项目，与微软公司无隶属关系。

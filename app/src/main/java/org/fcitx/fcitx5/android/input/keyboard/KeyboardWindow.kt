@@ -117,6 +117,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
             it.onAttach()
             it.onReturnDrawableUpdate(returnKeyDrawable.resourceId)
             it.onInputMethodUpdate(fcitx.runImmediately { inputMethodEntryCached })
+            it.onPreeditEmptyStateUpdate(true)
         }
     }
 
@@ -161,6 +162,10 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
 
     override fun onReturnKeyDrawableUpdate(resourceId: Int) {
         currentKeyboard?.onReturnDrawableUpdate(resourceId)
+    }
+
+    override fun onPreeditEmptyStateUpdate(empty: Boolean) {
+        currentKeyboard?.onPreeditEmptyStateUpdate(empty)
     }
 
     override fun onAttached() {

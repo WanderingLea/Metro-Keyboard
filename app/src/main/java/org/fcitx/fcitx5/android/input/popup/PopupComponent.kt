@@ -59,7 +59,7 @@ class PopupComponent :
     private val popupRadius by lazy {
         context.dp(ThemeManager.prefs.keyRadius.getValue()).toFloat()
     }
-    private val hideThreshold = 100L
+    private val hideThreshold = 35L
 
     private val rootLocation = intArrayOf(0, 0)
     private val rootBounds: Rect = Rect()
@@ -81,6 +81,14 @@ class PopupComponent :
     }
 
     private fun showPopup(viewId: Int, content: String, bounds: Rect) {
+        // Flush any already-dismissed lingering previews from previous rapid keystrokes for zero stickiness
+        if (dismissJobs.isNotEmpty()) {
+            val staleIds = dismissJobs.keys.filter { it != viewId }
+            for (staleId in staleIds) {
+                dismissJobs.remove(staleId)?.cancel()
+                showingEntryUi[staleId]?.let { dismissPopupEntry(staleId, it) }
+            }
+        }
         showingEntryUi[viewId]?.apply {
             dismissJobs[viewId]?.also {
                 dismissJobs.remove(viewId)?.cancel()

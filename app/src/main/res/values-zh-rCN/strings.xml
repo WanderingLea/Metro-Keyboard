@@ -391,4 +391,7 @@
     <string name="wp_touch_calibration_summary">不移动键位，根据拇指偏移弧度纠偏并在日常打字中自适应微调</string>
     <string name="wp_run_calibration">开始手指落点引导校准</string>
     <string name="wp_custom_picker_title">自定义颜文字与 Emoji</string>
+    <string name="wp_space_swipe_switch_lang">左右滑动空格切换语言</string>
+    <string name="wp_space_swipe_switch_lang_summary">还原原版 Windows 10 Mobile 体验，在空格键上左右滑动即可切换中英文/输入法（关闭后恢复滑动空格移光标）</string>
+    <string name="wp_return_confirm">确认</string>
 </resources>

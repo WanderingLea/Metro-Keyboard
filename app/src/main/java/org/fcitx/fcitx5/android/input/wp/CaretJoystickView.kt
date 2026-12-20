@@ -74,8 +74,22 @@ class CaretJoystickView(
     private var lastTickFeedbackMs = 0L
     private var downTimeMs = 0L
     private var lastTapUpMs = 0L
+    private var lastTypingEventMs = 0L
     private var maxDragDistPx = 0f
     private var everEngaged = false
+
+    /**
+     * W10M DisableTimeCaret (300ms): temporarily inhibits accidental pointing-stick triggers
+     * immediately after typing normal keys (e.g. fast thumb rollover across z / x / ,).
+     */
+    fun notifyTypingKeyEvent() {
+        lastTypingEventMs = SystemClock.uptimeMillis()
+    }
+
+    private fun isBlockedByTypingGuard(): Boolean {
+        if (held || lastTypingEventMs == 0L) return false
+        return (SystemClock.uptimeMillis() - lastTypingEventMs) < TYPING_GUARD_MS
+    }
 
     private val pace = CaretRate()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -127,7 +141,8 @@ class CaretJoystickView(
         return ideal.coerceIn(minFace.coerceAtMost(maxFace), maxFace)
     }
 
-    private fun dotHeldRatio(): Float = (dotRatio * 1.24f).coerceAtMost(faceRatio() * 0.92f)
+    // W10M FontSizeCaretCenter (5.33pt) -> FontSizeCaretCenterExpanded (10.67pt)
+    private fun dotHeldRatio(): Float = (dotRatio * 1.65f).coerceAtMost(faceRatio() * 0.96f)
 
     private fun touchRadiusPx(): Float = baseMetricPx * touchRatio
 
@@ -135,6 +150,7 @@ class CaretJoystickView(
 
     fun isPointInsideTouchCircle(localX: Float, localY: Float): Boolean {
         if (baseMetricPx <= 0f || visibility != VISIBLE) return false
+        if (isBlockedByTypingGuard()) return false
         return hypot(localX - width / 2f, localY - height / 2f) <= touchRadiusPx()
     }
 
@@ -379,5 +395,7 @@ class CaretJoystickView(
         private const val TAP_SLOP_DP = 10f
         private const val MAX_TAP_DURATION_MS = 260L
         private const val DOUBLE_TAP_WINDOW_MS = 320L
+        // W10M FingerKB\Options DisableTimeCaret = 300ms
+        private const val TYPING_GUARD_MS = 300L
     }
 }

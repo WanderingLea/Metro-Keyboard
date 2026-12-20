@@ -161,6 +161,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         prefs.keyboard.wpRemoveBottomInset,
         prefs.keyboard.wpCustomFontEnabled,
         prefs.internal.wpCustomFontVersion,
+        prefs.candidates.fontSize,
         prefs.internal.wpJoystickCustomColor,
         prefs.internal.wpJoystickAnchorX,
         prefs.internal.wpJoystickAnchorY,

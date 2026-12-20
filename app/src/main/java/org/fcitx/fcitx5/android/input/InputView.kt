@@ -233,7 +233,7 @@ class InputView(
                 centerVertically()
                 centerHorizontally()
             })
-            add(kawaiiBar.view, lParams(matchParent, dp(KawaiiBarComponent.HEIGHT)) {
+            add(kawaiiBar.view, lParams(matchParent, dp(KawaiiBarComponent.barHeightDp())) {
                 topOfParent()
                 centerHorizontally()
             })

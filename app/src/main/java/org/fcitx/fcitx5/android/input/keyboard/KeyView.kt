@@ -8,7 +8,9 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
@@ -298,6 +300,16 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
 @SuppressLint("ViewConstructor")
 open class TextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Text) :
     KeyView(ctx, theme, def) {
+    private val isWpSpaceKey = theme.isWindowsPhone && def.viewId == R.id.button_space
+    private val isWpSymbolSwitchKey = theme.isWindowsPhone && def.displayText == "&123"
+
+    private val normalMainTextColor: Int = when {
+        isWpSpaceKey -> theme.candidateCommentColor
+        effectiveVariant == Variant.Normal -> theme.keyTextColor
+        effectiveVariant == Variant.AltForeground || effectiveVariant == Variant.Alternative -> theme.altKeyTextColor
+        else -> theme.accentKeyTextColor
+    }
+
     val mainText = view(::AutoScaleTextView) {
         isClickable = false
         isFocusable = false
@@ -306,37 +318,83 @@ open class TextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Text) 
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, def.textSize)
         textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
         setTypeface(org.fcitx.fcitx5.android.input.wp.WpMetroFonts.keyboardTypeface(ctx), def.textStyle)
-        setTextColor(
-            when (effectiveVariant) {
-                Variant.Normal -> theme.keyTextColor
-                Variant.AltForeground, Variant.Alternative -> theme.altKeyTextColor
-                Variant.Accent -> theme.accentKeyTextColor
-            }
-        )
+        setTextColor(normalMainTextColor)
     }
+
+    private var wpSpaceGripperPaint: Paint? = null
+    private var wpSpaceGripperView: View? = null
+    private var wpCornerDotsView: AutoScaleTextView? = null
 
     init {
         appearanceView.apply {
             add(mainText, lParams(wrapContent, wrapContent) {
                 centerInParent()
             })
+            if (isWpSpaceKey) {
+                // W10M authentic subtle "=" gripper bars centered near top of spacebar
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = theme.candidateCommentColor
+                    style = Paint.Style.FILL
+                }
+                wpSpaceGripperPaint = paint
+                val gripper = object : View(ctx) {
+                    override fun onDraw(canvas: Canvas) {
+                        val barH = dp(1.2f).coerceAtLeast(1f)
+                        canvas.drawRect(0f, 0f, width.toFloat(), barH, paint)
+                        canvas.drawRect(0f, height - barH, width.toFloat(), height.toFloat(), paint)
+                    }
+                }.apply {
+                    isClickable = false
+                    isFocusable = false
+                }
+                wpSpaceGripperView = gripper
+                add(gripper, lParams(dp(12), dp(4)) {
+                    centerHorizontally()
+                    topToTop = parentId
+                    topMargin = vMargin + dp(4)
+                })
+            } else if (isWpSymbolSwitchKey) {
+                // W10M authentic subtle "..." indicator at top-left of &123 key
+                val dots = view(::AutoScaleTextView) {
+                    isClickable = false
+                    isFocusable = false
+                    text = "···"
+                    setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10f)
+                    setTextColor(theme.candidateCommentColor)
+                }
+                wpCornerDotsView = dots
+                add(dots, lParams(wrapContent, wrapContent) {
+                    topToTop = parentId
+                    leftToLeft = parentId
+                    topMargin = vMargin + dp(1)
+                    leftMargin = hMargin + dp(4)
+                })
+            }
         }
     }
 
-    private val normalMainTextColor: Int = when (effectiveVariant) {
-        Variant.Normal -> theme.keyTextColor
-        Variant.AltForeground, Variant.Alternative -> theme.altKeyTextColor
-        Variant.Accent -> theme.accentKeyTextColor
-    }
-
     override fun onWpPressedChanged(pressed: Boolean) {
-        mainText.setTextColor(if (pressed) theme.accentKeyTextColor else normalMainTextColor)
+        val fg = if (pressed) theme.accentKeyTextColor else normalMainTextColor
+        mainText.setTextColor(fg)
+        wpSpaceGripperPaint?.let {
+            it.color = if (pressed) theme.accentKeyTextColor else theme.candidateCommentColor
+            wpSpaceGripperView?.invalidate()
+        }
+        wpCornerDotsView?.setTextColor(
+            if (pressed) theme.accentKeyTextColor else theme.candidateCommentColor
+        )
     }
 }
 
 @SuppressLint("ViewConstructor")
 class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText) :
     TextKeyView(ctx, theme, def) {
+    private val normalAltTextColor: Int = when {
+        effectiveVariant == Variant.Accent -> theme.accentKeyTextColor
+        theme.isWindowsPhone -> theme.candidateCommentColor
+        else -> theme.altKeyTextColor
+    }
+
     val altText = view(::AutoScaleTextView) {
         isClickable = false
         isFocusable = false
@@ -345,12 +403,7 @@ class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText)
         setTypeface(org.fcitx.fcitx5.android.input.wp.WpMetroFonts.keyboardTypeface(ctx), Typeface.BOLD)
         text = def.altText
         textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
-        setTextColor(
-            when (effectiveVariant) {
-                Variant.Normal, Variant.AltForeground, Variant.Alternative -> theme.altKeyTextColor
-                Variant.Accent -> theme.accentKeyTextColor
-            }
-        )
+        setTextColor(normalAltTextColor)
     }
 
     init {
@@ -423,11 +476,6 @@ class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText)
         }
     }
 
-    private val normalAltTextColor: Int = when (effectiveVariant) {
-        Variant.Normal, Variant.AltForeground, Variant.Alternative -> theme.altKeyTextColor
-        Variant.Accent -> theme.accentKeyTextColor
-    }
-
     override fun onWpPressedChanged(pressed: Boolean) {
         super.onWpPressedChanged(pressed)
         altText.setTextColor(if (pressed) theme.accentKeyTextColor else normalAltTextColor)
@@ -454,13 +502,43 @@ class ImageKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Image) :
         }
     }
 
-    private val normalImgTint: ColorStateList = ColorStateList.valueOf(
-        when (effectiveVariant) {
-            Variant.Normal -> theme.keyTextColor
-            Variant.AltForeground, Variant.Alternative -> theme.altKeyTextColor
-            Variant.Accent -> theme.accentKeyTextColor
+    private val normalImgColor: Int = when (effectiveVariant) {
+        Variant.Normal -> theme.keyTextColor
+        Variant.AltForeground, Variant.Alternative -> theme.altKeyTextColor
+        Variant.Accent -> theme.accentKeyTextColor
+    }
+
+    private val normalImgTint: ColorStateList = ColorStateList.valueOf(normalImgColor)
+
+    private var wpReturnTextView: AutoScaleTextView? = null
+
+    /**
+     * In W10M Chinese Pinyin mode, displays "确认" while composing instead of the Enter icon.
+     */
+    fun setWpReturnText(label: String?) {
+        if (label.isNullOrEmpty()) {
+            wpReturnTextView?.visibility = View.GONE
+            img.visibility = View.VISIBLE
+        } else {
+            val tv = wpReturnTextView ?: view(::AutoScaleTextView) {
+                isClickable = false
+                isFocusable = false
+                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f)
+                setTypeface(org.fcitx.fcitx5.android.input.wp.WpMetroFonts.keyboardTypeface(context), Typeface.NORMAL)
+                setTextColor(if (isPressed) theme.accentKeyTextColor else normalImgColor)
+            }.also {
+                wpReturnTextView = it
+                appearanceView.apply {
+                    add(it, lParams(wrapContent, wrapContent) {
+                        centerInParent()
+                    })
+                }
+            }
+            tv.text = label
+            tv.visibility = View.VISIBLE
+            img.visibility = View.GONE
         }
-    )
+    }
 
     override fun onWpPressedChanged(pressed: Boolean) {
         img.imageTintList = if (pressed) {
@@ -468,6 +546,7 @@ class ImageKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Image) :
         } else {
             normalImgTint
         }
+        wpReturnTextView?.setTextColor(if (pressed) theme.accentKeyTextColor else normalImgColor)
     }
 }
 

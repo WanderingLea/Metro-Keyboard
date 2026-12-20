@@ -25,7 +25,7 @@ class CandidateItemUi(override val ctx: Context, val theme: Theme) : Ui {
 
     private val text = view(::AutoScaleTextView) {
         scaleMode = AutoScaleTextView.Mode.Proportional
-        textSize = 20f // sp
+        textSize = org.fcitx.fcitx5.android.data.prefs.AppPrefs.getInstance().candidates.fontSize.getValue().toFloat()
         isSingleLine = true
         gravity = gravityCenter
         typeface = org.fcitx.fcitx5.android.input.wp.WpMetroFonts.keyboardTypeface(ctx)

@@ -25,6 +25,7 @@ class CaretRate {
     private var direction = 0
     private var currentTier = 0 // 0 = center, 1 = single-arrow slow, 2 = double-arrow fast
     private var holdCooldownSec = 0f
+    private var stage1NextDelaySec = STAGE1_START_DELAY_X_SEC
     private var carry = 0f
     private var progressToFast = 0f
 
@@ -61,6 +62,7 @@ class CaretRate {
             direction = 0
             currentTier = 0
             holdCooldownSec = 0f
+            stage1NextDelaySec = STAGE1_START_DELAY_X_SEC
             carry = 0f
             progressToFast = 0f
             return UpdateResult(0, changed, prevTier, 0)
@@ -77,7 +79,8 @@ class CaretRate {
             direction = dir
             currentTier = if (dist >= fastDp) 2 else 1
             carry = 0f
-            holdCooldownSec = if (currentTier == 1) INITIAL_HOLD_DELAY_SEC else 0f
+            stage1NextDelaySec = if (across) STAGE1_START_DELAY_X_SEC else STAGE1_START_DELAY_Y_SEC
+            holdCooldownSec = if (currentTier == 1) stage1NextDelaySec else 0f
             progressToFast = computeTierProgress(dist, fastDp)
             return UpdateResult(dir, true, prevTier, currentTier)
         }
@@ -93,6 +96,7 @@ class CaretRate {
         } else if (currentTier == 2 && dist < fastExitDp) {
             currentTier = 1
             carry = 0f
+            stage1NextDelaySec = if (across) STAGE1_MIN_DELAY_X_SEC else STAGE1_MIN_DELAY_Y_SEC
             holdCooldownSec = DOWNSHIFT_PAUSE_SEC
             progressToFast = computeTierProgress(dist, fastDp)
             return UpdateResult(0, true, 2, 1)
@@ -100,17 +104,21 @@ class CaretRate {
 
         progressToFast = if (currentTier == 1) computeTierProgress(dist, fastDp) else 1f
 
-        // Wait out brief initial hold delay after the first single-step click so quick flicks move exactly 1 char
-        if (holdCooldownSec > 0f) {
-            holdCooldownSec = (holdCooldownSec - seconds).coerceAtLeast(0f)
-            return UpdateResult(0, false, prevTier, currentTier)
+        // Stage 1 uses W10M progressive acceleration ramp:
+        // starts deliberately (for crisp 1-step precision) and steps down toward 150ms/char (DxMinRepeatDelayTime)
+        if (currentTier == 1) {
+            holdCooldownSec -= seconds
+            if (holdCooldownSec > 0f) {
+                return UpdateResult(0, false, prevTier, currentTier)
+            }
+            val dec = if (across) STAGE1_DECREASE_X_SEC else STAGE1_DECREASE_Y_SEC
+            val minDelay = if (across) STAGE1_MIN_DELAY_X_SEC else STAGE1_MIN_DELAY_Y_SEC
+            stage1NextDelaySec = (stage1NextDelaySec - dec).coerceAtLeast(minDelay)
+            holdCooldownSec = stage1NextDelaySec
+            return UpdateResult(dir, false, prevTier, currentTier)
         }
 
-        val rate = if (currentTier == 1) {
-            if (across) SLOW_RATE_X else SLOW_RATE_Y
-        } else {
-            fastRate(dist, fastDp, across)
-        }
+        val rate = fastRate(dist, fastDp, across)
 
         carry += rate * seconds * dir
         val whole = carry.toInt()
@@ -145,6 +153,7 @@ class CaretRate {
         direction = 0
         currentTier = 0
         holdCooldownSec = 0f
+        stage1NextDelaySec = STAGE1_START_DELAY_X_SEC
         carry = 0f
         progressToFast = 0f
     }
@@ -164,11 +173,15 @@ class CaretRate {
         const val FAST_EXTRA_DP = 56f
         const val SWITCH = 1.6f
 
-        const val INITIAL_HOLD_DELAY_SEC = 0.30f
+        // W10M progressive Stage-1 repeat ramp (derived from FingerKB DxStart/Decrease/MinRepeatDelayTime)
+        const val STAGE1_START_DELAY_X_SEC = 0.42f
+        const val STAGE1_DECREASE_X_SEC = 0.09f
+        const val STAGE1_MIN_DELAY_X_SEC = 0.15f
+        const val STAGE1_START_DELAY_Y_SEC = 0.46f
+        const val STAGE1_DECREASE_Y_SEC = 0.08f
+        const val STAGE1_MIN_DELAY_Y_SEC = 0.22f
         const val DOWNSHIFT_PAUSE_SEC = 0.14f
 
-        const val SLOW_RATE_X = 3.8f
-        const val SLOW_RATE_Y = 2.2f
         const val FAST_RATE_X_MIN = 11.5f
         const val FAST_RATE_X_MAX = 17.5f
         const val FAST_RATE_Y_MIN = 5.0f

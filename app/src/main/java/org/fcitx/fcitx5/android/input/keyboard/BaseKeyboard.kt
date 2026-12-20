@@ -6,6 +6,7 @@ package org.fcitx.fcitx5.android.input.keyboard
 
 import android.content.Context
 import android.graphics.Rect
+import android.os.SystemClock
 import android.view.MotionEvent
 import androidx.annotation.CallSuper
 import androidx.annotation.DrawableRes
@@ -59,11 +60,27 @@ abstract class BaseKeyboard(
     private val swipeSymbolDirection by prefs.keyboard.swipeSymbolDirection
 
     private val spaceSwipeMoveCursor = prefs.keyboard.spaceSwipeMoveCursor
+    private val wpSpaceSwipeSwitchLang = prefs.keyboard.wpSpaceSwipeSwitchLang
     private val spaceKeys = mutableListOf<KeyView>()
-    private val spaceSwipeChangeListener = ManagedPreference.OnChangeListener<Boolean> { _, v ->
-        spaceKeys.forEach {
-            it.swipeEnabled = v
+    private var lastTypingKeyMs = 0L
+    private var spaceLangSwipedInGesture = false
+
+    private fun updateSpaceSwipeConfig(view: KeyView) {
+        if (wpSpaceSwipeSwitchLang.getValue()) {
+            view.swipeEnabled = true
+            view.swipeRepeatEnabled = false
+            view.swipeThresholdX = spaceLangSwipeThreshold
+            view.swipeThresholdY = disabledSwipeThreshold
+        } else {
+            view.swipeEnabled = spaceSwipeMoveCursor.getValue()
+            view.swipeRepeatEnabled = true
+            view.swipeThresholdX = selectionSwipeThreshold
+            view.swipeThresholdY = disabledSwipeThreshold
         }
+    }
+
+    private val spaceSwipeChangeListener = ManagedPreference.OnChangeListener<Boolean> { _, _ ->
+        spaceKeys.forEach(::updateSpaceSwipeConfig)
     }
 
     private val vivoKeypressWorkaround by prefs.advanced.vivoKeypressWorkaround
@@ -73,12 +90,16 @@ abstract class BaseKeyboard(
 
     protected open fun isTouchClaimedByOverlay(ev: MotionEvent): Boolean = false
 
+    protected open fun onTypingKeyEvent() {}
+
     private val hapticOnRepeat by prefs.keyboard.hapticOnRepeat
 
     var popupActionListener: PopupActionListener? = null
 
     private val selectionSwipeThreshold = dp(10f)
-    private val inputSwipeThreshold = dp(24f)
+    // W10M StigRegKey\FingerKB HorizontalDragThreshold_mm = 5mm (~34dp)
+    private val spaceLangSwipeThreshold = dp(34f)
+    private val inputSwipeThreshold = dp(32f)
 
     // a rather large threshold effectively disables swipe of the direction
     private val disabledSwipeThreshold = dp(800f)
@@ -143,6 +164,7 @@ abstract class BaseKeyboard(
             })
         }
         spaceSwipeMoveCursor.registerOnChangeListener(spaceSwipeChangeListener)
+        wpSpaceSwipeSwitchLang.registerOnChangeListener(spaceSwipeChangeListener)
     }
 
     private fun createKeyView(def: KeyDef): KeyView {
@@ -161,15 +183,28 @@ abstract class BaseKeyboard(
             }
             if (def is SpaceKey) {
                 spaceKeys.add(this)
-                swipeEnabled = spaceSwipeMoveCursor.getValue()
-                swipeRepeatEnabled = true
-                swipeThresholdX = selectionSwipeThreshold
-                swipeThresholdY = disabledSwipeThreshold
+                updateSpaceSwipeConfig(this)
                 onGestureListener = OnGestureListener { view, event ->
                     when (event.type) {
-                        GestureType.Move -> when (val count = event.countX) {
-                            0 -> false
-                            else -> {
+                        GestureType.Down -> {
+                            spaceLangSwipedInGesture = false
+                            false
+                        }
+                        GestureType.Move -> {
+                            val count = event.countX
+                            if (count == 0) {
+                                false
+                            } else if (wpSpaceSwipeSwitchLang.getValue()) {
+                                val sinceTyping = SystemClock.uptimeMillis() - lastTypingKeyMs
+                                if (!spaceLangSwipedInGesture && sinceTyping >= SPACE_SWIPE_TYPING_GUARD_MS) {
+                                    spaceLangSwipedInGesture = true
+                                    onAction(KeyAction.SpaceLongPressAction)
+                                    InputFeedbacks.hapticFeedback(view)
+                                    true
+                                } else {
+                                    false
+                                }
+                            } else {
                                 val sym =
                                     if (count > 0) FcitxKeyMapping.FcitxKey_Right else FcitxKeyMapping.FcitxKey_Left
                                 val action = KeyAction.SymAction(KeySym(sym), KeyStates.Virtual)
@@ -180,7 +215,10 @@ abstract class BaseKeyboard(
                                 true
                             }
                         }
-                        else -> false
+                        GestureType.Up -> {
+                            spaceLangSwipedInGesture = false
+                            false
+                        }
                     }
                 }
             } else if (def is BackspaceKey) {
@@ -378,7 +416,22 @@ abstract class BaseKeyboard(
         return null
     }
 
+    private var cachedBoxesW: Int = -1
+    private var cachedBoxesH: Int = -1
+    private var cachedLetterBoxes: Pair<List<KeyBox>, Map<Char, TouchTarget>>? = null
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        if (changed) {
+            cachedLetterBoxes = null
+        }
+    }
+
     private fun collectLetterKeyBoxes(): Pair<List<KeyBox>, Map<Char, TouchTarget>> {
+        val cached = cachedLetterBoxes
+        if (cached != null && cachedBoxesW == width && cachedBoxesH == height) {
+            return cached
+        }
         val boxes = ArrayList<KeyBox>(26)
         val map = HashMap<Char, TouchTarget>(26)
         val rowRect = Rect()
@@ -405,7 +458,11 @@ abstract class BaseKeyboard(
                 map[ch] = TouchTarget(child, absRect)
             }
         }
-        return boxes to map
+        val result = boxes to map
+        cachedBoxesW = width
+        cachedBoxesH = height
+        cachedLetterBoxes = result
+        return result
     }
 
     private fun findTouchTarget(event: MotionEvent, pointerIndex: Int): TouchTarget? {
@@ -542,6 +599,16 @@ abstract class BaseKeyboard(
         action: KeyAction,
         source: KeyActionListener.Source = KeyActionListener.Source.Keyboard
     ) {
+        if (action is KeyAction.FcitxKeyAction ||
+            (action is KeyAction.SymAction &&
+                action.sym.sym != FcitxKeyMapping.FcitxKey_Left &&
+                action.sym.sym != FcitxKeyMapping.FcitxKey_Right &&
+                action.sym.sym != FcitxKeyMapping.FcitxKey_Up &&
+                action.sym.sym != FcitxKeyMapping.FcitxKey_Down)
+        ) {
+            lastTypingKeyMs = SystemClock.uptimeMillis()
+            onTypingKeyEvent()
+        }
         keyActionListener?.onKeyAction(action, source)
     }
 
@@ -582,8 +649,17 @@ abstract class BaseKeyboard(
         // do nothing by default
     }
 
+    open fun onPreeditEmptyStateUpdate(empty: Boolean) {
+        // do nothing by default
+    }
+
     open fun onDetach() {
         releaseAllTouchTargets()
+    }
+
+    companion object {
+        // Guard against accidental language swipe immediately after typing (W10M FingerKB horizontal drag delay)
+        private const val SPACE_SWIPE_TYPING_GUARD_MS = 350L
     }
 
 }

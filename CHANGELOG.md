@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.1.0-beta.2 (Pre-release / Beta)
+
+### Highlights
+- **Windows 10 Mobile 1709 (10.0.15254) Authentic Visual & Ergonomic Refinement**:
+  - Updated W10M dark theme palette (`#1F1F1F` unified ground, `#333333` letter tiles, `#4C4C4C` lighter function tiles with pure-white glyphs, `#999999` secondary labels) and tightened vertical key spacing to 2dp.
+  - Refined 48dp candidate bar, centered Spacebar with `< 拼音 >` label & top `=` gripper, `&123` top-left `···` corner dots, and dynamic Chinese composing `"确认"` Return key label.
+  - Added Spacebar horizontal swipe direct language switching (alongside long-press switch, configurable in settings).
+  - Enhanced Pointing Stick ergonomics: 300ms rapid-typing anti-mistouch guard, 1.65x press expansion, progressive Stage-1 acceleration ramp (while retaining Stage-2 double-arrow fast tier & tiered haptics), and crisp 2.7dp arrow/tether stroke.
+  - Upgraded touch calibration with faster live adaptation and bullseye center-hit stability weighting.
+- **Usability & Typing Feel Improvements**:
+  - Enlarged toolbar icons for clearer visibility and easier tapping.
+  - Eliminated sticky key feel (snappier popup dismissal, forgiving horizontal exit slop on letter keys, cached key geometry lookup, throttled calibration persistence).
+  - Converted Emoji & Kaomoji picker to smooth vertical scrolling with a floating bottom-right Backspace button.
+  - Wired adjustable candidate font size directly into candidate bar sizing and layout.
+- **Licensing & Community Policy**:
+  - Upgraded distribution license to **GNU GPL-3.0-or-later** (per upstream LGPL-2.1 Sections 3 & 13, 100% OSI Open Source compliant) while preserving verbatim upstream `licenses/LICENSE-LGPL-2.1.txt`.
+  - Added standalone non-binding community policy and repository governance notices ([AI_POLICY.md](AI_POLICY.md), [CONTRIBUTING.md](CONTRIBUTING.md), [CLAUDE.md](CLAUDE.md)).
+
 ## v0.1.0-beta.1 (Pre-release / Beta)
 
 ### Highlights

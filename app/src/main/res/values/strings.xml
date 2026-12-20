@@ -391,4 +391,7 @@
     <string name="wp_touch_calibration_summary">Correct touch offset &amp; adapt live while typing without moving keys</string>
     <string name="wp_run_calibration">Guided touch calibration</string>
     <string name="wp_custom_picker_title">Custom kaomoji &amp; emojis</string>
+    <string name="wp_space_swipe_switch_lang">Swipe spacebar to switch language</string>
+    <string name="wp_space_swipe_switch_lang_summary">Swipe left/right on spacebar to switch input language (authentic W10M); turn off to restore cursor swipe</string>
+    <string name="wp_return_confirm">OK</string>
 </resources>

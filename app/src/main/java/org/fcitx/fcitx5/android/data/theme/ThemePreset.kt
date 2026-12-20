@@ -6,28 +6,30 @@ package org.fcitx.fcitx5.android.data.theme
 
 object ThemePreset {
 
+    // Authentic Windows 10 Mobile 1709 (10.0.15254.1) dark keyboard palette:
+    // Unified #1F1F1F ground/bar, #333333 letter/space keys, #4C4C4C lighter function keys, pure white glyphs
     val WindowsPhoneDark = Theme.Builtin(
         name = "WindowsPhoneDark",
         isDark = true,
-        backgroundColor = 0xff1a1a1a,
-        barColor = 0xff121212,
-        keyboardColor = 0xff1a1a1a,
-        keyBackgroundColor = 0xff383838,
+        backgroundColor = 0xff1f1f1f,
+        barColor = 0xff1f1f1f,
+        keyboardColor = 0xff1f1f1f,
+        keyBackgroundColor = 0xff333333,
         keyTextColor = 0xffffffff,
         candidateTextColor = 0xffffffff,
         candidateLabelColor = 0xffffffff,
-        candidateCommentColor = 0xffa6a6a6,
-        altKeyBackgroundColor = 0xff262626,
-        altKeyTextColor = 0xffb8b8b8,
+        candidateCommentColor = 0xff999999,
+        altKeyBackgroundColor = 0xff4c4c4c,
+        altKeyTextColor = 0xffffffff,
         accentKeyBackgroundColor = 0xff1ba1e2,
         accentKeyTextColor = 0xffffffff,
         keyPressHighlightColor = 0xff1ba1e2,
         keyShadowColor = 0x00000000,
         popupBackgroundColor = 0xff1ba1e2,
         popupTextColor = 0xffffffff,
-        spaceBarColor = 0xff383838,
+        spaceBarColor = 0xff333333,
         dividerColor = 0x22ffffff,
-        clipboardEntryColor = 0xff2b2b2b,
+        clipboardEntryColor = 0xff333333,
         genericActiveBackgroundColor = 0xff1ba1e2,
         genericActiveForegroundColor = 0xffffffff
     )

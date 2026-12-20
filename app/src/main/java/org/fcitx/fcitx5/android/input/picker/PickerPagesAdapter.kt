@@ -47,16 +47,17 @@ class PickerPagesAdapter(
                 addAll(customItemsProvider.invoke())
                 add(ADD_CUSTOM_TOKEN)
             }
-            val chunks = customList.chunked(density.pageSize).ifEmpty { listOf(listOf(ADD_CUSTOM_TOKEN)) }
-            categories.add(PickerData.CustomCategory to IntRange(pages.size, pages.size + chunks.size - 1))
-            pages.addAll(chunks)
+            val pageIdx = pages.size
+            categories.add(PickerData.CustomCategory to IntRange(pageIdx, pageIdx))
+            pages.add(customList)
         }
         data.forEach { (cat, arr) ->
             val list = arr.filter(policy::filter)
             if (list.isEmpty()) return@forEach
-            val chunks = list.chunked(density.pageSize)
-            categories.add(cat to IntRange(pages.size, pages.size + chunks.size - 1))
-            pages.addAll(chunks)
+            val pageIdx = pages.size
+            // One vertically-scrollable grid page per category
+            categories.add(cat to IntRange(pageIdx, pageIdx))
+            pages.add(list)
         }
     }
 
@@ -88,7 +89,7 @@ class PickerPagesAdapter(
         return false
     }
 
-    private val recentlyUsed = RecentlyUsed(recentlyUsedFileName, density.pageSize)
+    private val recentlyUsed = RecentlyUsed(recentlyUsedFileName, maxOf(density.pageSize * 3, 60))
 
     fun insertRecent(text: String) {
         if (text.length == 1 && text[0].code.let { it in Digit || it in FullWidthDigit }) return

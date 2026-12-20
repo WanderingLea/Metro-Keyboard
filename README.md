@@ -4,9 +4,11 @@
 >
 > 基于开源输入法引擎 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 二次开发，复刻经典 Windows 10 Mobile 的虚拟光标小红点摇杆、AMOLED 纯黑 Metro 界面语言、直爽利落的实录敲击声效与全功能中文拼音输入体验。
 
-- **当前版本**：`0.1.0-beta.1`（Pre-release / Beta）
+- **当前版本**：`0.1.0-beta.2`（Pre-release / Beta）
+- **代码仓库**：[WanderingLea/Metro-Keyboard](https://github.com/WanderingLea/Metro-Keyboard)
+- **开源协议**：**GNU GPL-3.0-or-later**（[LICENSE](LICENSE)）· 附非法律约束社区政策（[AI_POLICY.md](AI_POLICY.md)）
 - **应用包名**：`org.metrokeyboard.android`（调试版 `org.metrokeyboard.android.debug`，可与原版 Fcitx5 独立共存）
-- **开发者**：鲤愚、谷同光（Google Gemini 4 Neon）
+- **开发者与贡献者**：[鲤愚 (WanderingLea)](https://github.com/WanderingLea)、谷同光（Google Gemini 4 Neon）
 
 ---
 
@@ -52,11 +54,12 @@
 
 ---
 
-## 开源许可与致谢
+## 开源许可、社区政策与致谢
 
-- 核心输入法代码基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android)，遵循 **LGPL-2.1-or-later**。
-- 内置字体 **Microsoft Selawik** 遵循 **SIL OFL 1.1**。
-- 内置机械轴音效源自 [dusklinux/wayclick_soundpacks](https://github.com/dusklinux/wayclick_soundpacks)（其中 `Tealios V2` 遵循 **GPL-3.0**）。
+- **本项目开源协议**：Metro Keyboard 整体发行版遵循 **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)**，详见 [LICENSE](LICENSE)（符合 OSI 通用开源定义）。
+- **上游协议归属**：核心输入法框架基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android)（`LGPL-2.1-or-later`），依据 LGPL-2.1 第 3 条与第 13 条合法转换为 GPLv3 分发；上游原始协议副本保留于 [licenses/LICENSE-LGPL-2.1.txt](licenses/LICENSE-LGPL-2.1.txt)。
+- **内置字体与音效**：内置微软开源字体 **Microsoft Selawik** 遵循 **SIL OFL 1.1**；内置机械轴音效源自 [dusklinux/wayclick_soundpacks](https://github.com/dusklinux/wayclick_soundpacks)（其中 `Tealios V2` 遵循 **GPL-3.0**）。
+- **AI 贡献与社区政策（非法律约束）**：请参阅 [AI_POLICY.md](AI_POLICY.md)、[CONTRIBUTING.md](CONTRIBUTING.md) 与 [CLAUDE.md](CLAUDE.md)。本项目维护者拒绝接收由 Claude / Anthropic 工具生成的 PR 贡献，并明确反对 Anthropic / Claude 读取、修改或训练本仓库内容；该政策属于社区协作规范与维护者意愿声明，**不构成对 GNU GPLv3 许可证条款的修改或附加限制**。
 - 完整上游项目、资产来源与许可证清单请参阅 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 或应用内 **设置 → 关于 Metro Keyboard**。
 
 > **免责与商标声明**：本仓库不包含任何微软受版权保护的专有系统音效或专有字体文件。Windows、Windows Phone 与 Segoe 相关商标归 Microsoft Corporation 所有，本项目为非商业开源项目，与微软公司无隶属关系。

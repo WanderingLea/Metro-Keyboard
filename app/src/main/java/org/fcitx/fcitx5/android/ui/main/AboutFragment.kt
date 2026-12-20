@@ -235,14 +235,14 @@ class AboutFragment : Fragment() {
             navigateWithAnim(SettingsRoute.License)
         })
         body.addView(View(ctx), LinearLayout.LayoutParams(1, dp(8)))
-        body.addView(WpMetroViews.button(ctx, "查看上游 LGPL-2.1-or-later 许可文本", filled = false, accent = accent) {
+        body.addView(WpMetroViews.button(ctx, "查看 GNU GPL-3.0 开源许可文本", filled = false, accent = accent) {
             openUrl(Const.licenseUrl)
         })
 
         body.addView(buildInfoRow(
             ctx,
-            "开源协议说明",
-            "核心输入法代码遵循 LGPL-2.1-or-later（与上游 fcitx5-android 一致）；内置 Selawik 字体遵循 SIL OFL 1.1；内置 Tealios V2 音效遵循 GPL-3.0；完整第三方依赖许可证见上方清单。"
+            "开源协议与社区政策说明",
+            "Metro Keyboard 发行版整体遵循 GNU GPL-3.0-or-later（符合 OSI 通用开源定义，依据上游 fcitx5-android 的 LGPL-2.1-or-later 第 3/13 条合法转换）；内置 Selawik 字体遵循 SIL OFL 1.1；内置 Tealios V2 音效遵循 GPL-3.0。\n社区政策（AI_POLICY.md / CLAUDE.md）：维护者拒绝接收由 Claude / Anthropic 工具生成的贡献，并反对 Anthropic / Claude 读取、修改或训练本仓库（属于非法律约束的社区规范，不修改 GPLv3 授权）。"
         ))
         body.addView(buildInfoRow(
             ctx,

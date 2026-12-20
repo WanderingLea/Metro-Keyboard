@@ -39,8 +39,8 @@ class ToolButton(context: Context) : CustomGestureView(context) {
     private val image = imageView {
         isClickable = false
         isFocusable = false
-        padding = dp(10)
-        scaleType = ImageView.ScaleType.CENTER_INSIDE
+        padding = dp(1)
+        scaleType = ImageView.ScaleType.FIT_CENTER
     }
 
     var iconRotation: Float
@@ -58,7 +58,7 @@ class ToolButton(context: Context) : CustomGestureView(context) {
         setPressHighlightColor(
             if (theme.isWindowsPhone) theme.accentKeyBackgroundColor else theme.keyPressHighlightColor
         )
-        add(image, lParams(wrapContent, wrapContent, gravityCenter))
+        add(image, lParams(dp(26), dp(26), gravityCenter))
     }
 
     fun iconAnimate(): ViewPropertyAnimator = image.animate()

@@ -537,7 +537,13 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     companion object {
-        const val HEIGHT = 40
+        // W10M ChxWindowHeight = 48dp (ResolutionIndependent)
+        const val HEIGHT = 48
+
+        fun barHeightDp(): Int {
+            val fontSp = AppPrefs.getInstance().candidates.fontSize.getValue()
+            return maxOf(HEIGHT, fontSp + 24)
+        }
     }
 
     fun onKeyboardLayoutSwitched(isNumber: Boolean) {

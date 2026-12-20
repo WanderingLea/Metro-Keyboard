@@ -47,8 +47,13 @@ open class HorizontalCandidateViewAdapter(val theme: Theme) :
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CandidateViewHolder {
         val ui = CandidateItemUi(parent.context, theme)
         ui.root.apply {
-            minimumWidth = dp(40)
-            setPaddingDp(10, 0, 10, 0)
+            minimumWidth = dp(if (theme.isWindowsPhone) 44 else 40)
+            // W10M ChxItemPadding = (12.67, 0, 12.67, 4) dp
+            if (theme.isWindowsPhone) {
+                setPaddingDp(13, 0, 13, 2)
+            } else {
+                setPaddingDp(10, 0, 10, 0)
+            }
             layoutParams = FlexboxLayoutManager.LayoutParams(wrapContent, matchParent)
         }
         return CandidateViewHolder(ui)

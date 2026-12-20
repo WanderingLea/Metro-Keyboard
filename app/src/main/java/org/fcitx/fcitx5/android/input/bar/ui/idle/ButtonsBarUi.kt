@@ -24,8 +24,7 @@ class ButtonsBarUi(override val ctx: Context, private val theme: Theme) : Ui {
     }
 
     private fun toolButton(@DrawableRes icon: Int) = ToolButton(ctx, icon, theme).also {
-        val size = ctx.dp(40)
-        root.addView(it, FlexboxLayout.LayoutParams(size, size))
+        root.addView(it, FlexboxLayout.LayoutParams(ctx.dp(46), ctx.dp(40)))
     }
 
     val undoButton = toolButton(R.drawable.ic_baseline_undo_24).apply {

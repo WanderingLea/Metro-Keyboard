@@ -4,11 +4,14 @@
  */
 package org.fcitx.fcitx5.android.input.picker
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.core.view.updateLayoutParams
+import android.widget.FrameLayout
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.FcitxKeyMapping
 import org.fcitx.fcitx5.android.core.KeySym
@@ -19,7 +22,6 @@ import org.fcitx.fcitx5.android.input.keyboard.CustomGestureView
 import org.fcitx.fcitx5.android.input.keyboard.CustomGestureView.OnGestureListener
 import org.fcitx.fcitx5.android.input.keyboard.ImageKeyView
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.CommitAction
-import org.fcitx.fcitx5.android.input.keyboard.KeyAction.FcitxKeyAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.SymAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyActionListener
 import org.fcitx.fcitx5.android.input.keyboard.KeyActionListener.Source
@@ -31,26 +33,20 @@ import org.fcitx.fcitx5.android.input.keyboard.KeyView
 import org.fcitx.fcitx5.android.input.keyboard.TextKeyView
 import org.fcitx.fcitx5.android.input.popup.PopupAction
 import org.fcitx.fcitx5.android.input.popup.PopupActionListener
-import splitties.views.dsl.constraintlayout.below
-import splitties.views.dsl.constraintlayout.bottomOfParent
-import splitties.views.dsl.constraintlayout.bottomToTopOf
-import splitties.views.dsl.constraintlayout.constraintLayout
-import splitties.views.dsl.constraintlayout.lParams
-import splitties.views.dsl.constraintlayout.leftOfParent
-import splitties.views.dsl.constraintlayout.leftToRightOf
-import splitties.views.dsl.constraintlayout.rightOfParent
-import splitties.views.dsl.constraintlayout.rightToLeftOf
-import splitties.views.dsl.constraintlayout.topOfParent
-import splitties.views.dsl.constraintlayout.topToBottomOf
+import splitties.dimensions.dp
 import splitties.views.dsl.core.Ui
-import splitties.views.dsl.core.add
 import splitties.views.dsl.core.matchParent
 
+/**
+ * Vertically scrollable grid page for Emoji, Kaomoji (Emoticon), and Symbol picker categories.
+ * Users can scroll vertically through every item in a category while swiping horizontally on the
+ * parent ViewPager2 to switch categories.
+ */
 class PickerPageUi(
     override val ctx: Context,
-    theme: Theme,
-    density: Density,
-    bordered: Boolean = false
+    private val theme: Theme,
+    private val density: Density,
+    private val bordered: Boolean = false
 ) : Ui {
 
     enum class Density(
@@ -61,13 +57,13 @@ class PickerPageUi(
         val autoScale: Boolean,
         val showBackspace: Boolean
     ) {
-        // symbol: 10/10/8, backspace on bottom right
+        // symbol: 10 columns, vertical scroll, floating backspace on bottom right
         High(28, 10, 3, 19f, false, true),
 
-        // emoji: 7/7/6, backspace on bottom right
+        // emoji: 7 columns, vertical scroll, floating backspace on bottom right
         Medium(20, 7, 3, 23.7f, false, true),
 
-        // emoticon: 4/4/4, no backspace
+        // emoticon / A-island kaomoji: 4 columns, vertical scroll, no backspace
         Low(12, 4, 3, 19f, true, false)
     }
 
@@ -76,23 +72,16 @@ class PickerPageUi(
     var keyActionListener: KeyActionListener? = null
     var popupActionListener: PopupActionListener? = null
 
+    private var currentItems: List<String> = emptyList()
+    private var currentPolicy: PickerPolicy? = null
+    private var itemCellHeightPx: Int = ctx.dp(54)
+
     private val keyAppearance = Appearance.Text(
         displayText = "",
         textSize = density.textSize,
         variant = Variant.Normal,
         border = if (bordered) Border.On else Border.Off
     )
-
-    private val keyViews = Array(density.pageSize) {
-        TextKeyView(ctx, theme, keyAppearance).apply {
-            if (density.autoScale) {
-                mainText.apply {
-                    scaleMode = AutoScaleTextView.Mode.Proportional
-                    setPadding(hMargin, vMargin, hMargin, vMargin)
-                }
-            }
-        }
-    }
 
     private val backspaceAppearance = Appearance.Image(
         src = R.drawable.ic_baseline_backspace_24,
@@ -114,129 +103,125 @@ class PickerPageUi(
         }
     }
 
-    override val root = constraintLayout {
-        val columnCount = density.columnCount
-        val rowCount = density.rowCount
-        val keyWidth = 1f / columnCount
-        keyViews.forEachIndexed { i, keyView ->
-            val row = i / columnCount
-            val column = i % columnCount
-            add(keyView, lParams {
-                // layout_constraintTop_to
-                if (row == 0) {
-                    // first row, align top to top of parent
-                    topOfParent()
-                } else {
-                    // not first row, align top to bottom of first view in last row
-                    topToBottomOf(keyViews[(row - 1) * columnCount])
-                }
-                // layout_constraintBottom_to
-                if (row == rowCount - 1) {
-                    // last row, align bottom to bottom of parent
-                    bottomOfParent()
-                } else {
-                    // not last row, align bottom to top of first view in next row
-                    bottomToTopOf(keyViews[(row + 1) * columnCount])
-                }
-                // layout_constraintLeft_to
-                if (column == 0) {
-                    // first column, align start to start of parent
-                    leftOfParent()
-                } else {
-                    // not first column, align start to end of last column
-                    leftToRightOf(keyViews[i - 1])
-                }
-                matchConstraintPercentWidth = keyWidth
-            })
-        }
-        if (density.showBackspace) {
-            add(backspaceKey, lParams {
-                // top to bottom of first view of second-last row
-                below(keyViews[(rowCount - 2) * columnCount])
-                // bottom/right corner
-                bottomOfParent()
-                rightOfParent()
-                matchConstraintPercentWidth = 0.15f
-            })
-            keyViews.last().updateLayoutParams<ConstraintLayout.LayoutParams> {
-                // align right of last key to left of backspace
-                rightToLeftOf(backspaceKey)
-            }
-            keyViews[(rowCount - 1) * columnCount].updateLayoutParams<ConstraintLayout.LayoutParams> {
-                // first key of last row, align its right to the left of its next sibling
-                rightToLeftOf(keyViews[(rowCount - 1) * columnCount + 1])
-                // pack the entire last row together, towards the backspace
-                horizontalChainStyle = ConstraintLayout.LayoutParams.CHAIN_PACKED
-            }
-        }
-        layoutParams = ViewGroup.LayoutParams(matchParent, matchParent)
-    }
+    private class ItemHolder(val keyView: TextKeyView) : RecyclerView.ViewHolder(keyView)
 
-    fun setItems(items: List<String>) {
-        keyViews.forEachIndexed { i, keyView ->
-            keyView.apply {
-                if (i >= items.size) {
-                    isEnabled = false
-                    mainText.text = ""
-                    setOnClickListener(null)
-                } else {
-                    isEnabled = true
-                    mainText.text = items[i]
-                    setOnClickListener { onItemClick(items[i]) }
-                }
-                swipeEnabled = false
-                onGestureListener = null
-                setOnLongClickListener(null)
-            }
-        }
-    }
+    private val gridAdapter = object : RecyclerView.Adapter<ItemHolder>() {
+        override fun getItemCount(): Int = currentItems.size
 
-    fun setItems(items: List<String>, policy: PickerPolicy) {
-        keyViews.forEachIndexed { i, keyView ->
-            keyView.apply {
-                if (i >= items.size) {
-                    isEnabled = false
-                    mainText.text = ""
-                    setOnClickListener(null)
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ItemHolder {
+            val kv = TextKeyView(ctx, theme, keyAppearance).apply {
+                layoutParams = RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    itemCellHeightPx
+                )
+                if (density.autoScale) {
+                    mainText.apply {
+                        scaleMode = AutoScaleTextView.Mode.Proportional
+                        setPadding(hMargin, vMargin, hMargin, vMargin)
+                    }
+                }
+            }
+            return ItemHolder(kv)
+        }
+
+        override fun onBindViewHolder(holder: ItemHolder, position: Int) {
+            val item = currentItems[position]
+            val policy = currentPolicy
+            holder.keyView.apply {
+                if (layoutParams.height != itemCellHeightPx) {
+                    layoutParams = layoutParams.apply { height = itemCellHeightPx }
+                }
+                isEnabled = true
+                if (policy == null) {
+                    mainText.text = item
+                    setOnClickListener { onItemClick(item) }
                     setOnLongClickListener(null)
                     swipeEnabled = false
                     onGestureListener = null
                 } else {
-                    isEnabled = true
-                    val item = items[i]
                     val transformed = policy.transform(item)
                     mainText.text = transformed
-                    setOnClickListener {
-                        onItemClick(transformed)
-                    }
-                    setOnLongClickListener longClick@{ view ->
-                        if (view !is KeyView) return@longClick false
-                        val popup = policy.popup(item) ?: return@longClick false
-                        onItemLongClick(view, popup)
-                        false
-                    }
-                    swipeEnabled = true
-                    onGestureListener = OnGestureListener { view, event ->
-                        view as KeyView
-                        when (event.type) {
-                            CustomGestureView.GestureType.Down -> {
-                                onPopupShow(view, item)
-                                // never "consume" the gesture on touch down
-                                false
-                            }
-                            CustomGestureView.GestureType.Move -> {
-                                onPopupChangeFocus(view.id, event.x, event.y)
-                            }
-                            CustomGestureView.GestureType.Up -> {
-                                onPopupTrigger(view.id).also {
-                                    onPopupAction(PopupAction.DismissAction(view.id))
-                                }
+                    setOnClickListener { onItemClick(transformed) }
+                    val popupDef = policy.popup(item)
+                    if (popupDef != null) {
+                        setOnLongClickListener longClick@{ view ->
+                            if (view !is KeyView) return@longClick false
+                            onItemLongClick(view, popupDef)
+                            false
+                        }
+                        swipeEnabled = true
+                        onGestureListener = OnGestureListener { view, event ->
+                            view as KeyView
+                            when (event.type) {
+                                CustomGestureView.GestureType.Down -> false
+                                CustomGestureView.GestureType.Move ->
+                                    onPopupChangeFocus(view.id, event.x, event.y)
+                                CustomGestureView.GestureType.Up ->
+                                    onPopupTrigger(view.id).also {
+                                        onPopupAction(PopupAction.DismissAction(view.id))
+                                    }
                             }
                         }
+                    } else {
+                        setOnLongClickListener(null)
+                        swipeEnabled = false
+                        onGestureListener = null
                     }
                 }
             }
         }
+    }
+
+    private val recyclerView = RecyclerView(ctx).apply {
+        layoutManager = GridLayoutManager(ctx, density.columnCount, RecyclerView.VERTICAL, false)
+        adapter = gridAdapter
+        overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        isVerticalScrollBarEnabled = true
+        setHasFixedSize(false)
+        setItemViewCacheSize(density.columnCount * 5)
+        if (density.showBackspace) {
+            clipToPadding = false
+            setPadding(0, 0, 0, ctx.dp(54))
+        }
+    }
+
+    override val root = FrameLayout(ctx).apply {
+        layoutParams = ViewGroup.LayoutParams(matchParent, matchParent)
+        addView(recyclerView, FrameLayout.LayoutParams(matchParent, matchParent))
+        if (density.showBackspace) {
+            addView(
+                backspaceKey,
+                FrameLayout.LayoutParams(ctx.dp(58), ctx.dp(48), Gravity.BOTTOM or Gravity.END).apply {
+                    setMargins(0, 0, ctx.dp(4), ctx.dp(4))
+                }
+            )
+        }
+        addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            val h = bottom - top
+            if (h > 0 && h != (oldBottom - oldTop)) {
+                val targetCellH = (h / density.rowCount).coerceIn(ctx.dp(42), ctx.dp(64))
+                if (targetCellH != itemCellHeightPx) {
+                    itemCellHeightPx = targetCellH
+                    gridAdapter.notifyDataSetChanged()
+                }
+            }
+        }
+    }
+
+    @SuppressLint("NotifyDataSetChanged")
+    fun setItems(items: List<String>) {
+        currentItems = items
+        currentPolicy = null
+        gridAdapter.notifyDataSetChanged()
+        recyclerView.scrollToPosition(0)
+    }
+
+    @SuppressLint("NotifyDataSetChanged")
+    fun setItems(items: List<String>, policy: PickerPolicy) {
+        currentItems = items
+        currentPolicy = policy
+        gridAdapter.notifyDataSetChanged()
+        recyclerView.scrollToPosition(0)
     }
 
     private fun onItemClick(item: String) {
@@ -249,22 +234,11 @@ class PickerPageUi(
 
     private fun onItemLongClick(view: KeyView, popup: KeyDef.Popup.Keyboard) {
         if (!popupOnKeyPress) {
-            // in case "popup on keypress" is disabled, popup keyboard need to know
-            // the actual bounds on press. see [^1] as well
+            view.updateBounds()
+        } else {
             view.updateBounds()
         }
         onPopupAction(PopupAction.ShowKeyboardAction(view.id, popup, view.bounds))
-    }
-
-    private fun onPopupShow(view: KeyView, item: String) {
-        if (!popupOnKeyPress) return
-        // [^1]: bounds is first calculated in KeyView's onLayout(), it
-        // not in screen viewport at the time of layout.
-        // e.g. it's inside the next page of ViewPager
-        // so update bounds when it's pressed
-        view.updateBounds()
-        onPopupAction(PopupAction.PreviewAction(view.id, item, view.bounds))
-        return
     }
 
     private fun onPopupChangeFocus(viewId: Int, x: Float, y: Float): Boolean {
@@ -276,10 +250,8 @@ class PickerPageUi(
     private fun onPopupTrigger(viewId: Int): Boolean {
         val triggerAction = PopupAction.TriggerAction(viewId)
         onPopupAction(triggerAction)
-        val action = triggerAction.outAction as? FcitxKeyAction ?: return false
-        onItemClick(action.act)
-        onPopupAction(PopupAction.DismissAction(viewId))
+        val action = triggerAction.outAction ?: return false
+        keyActionListener?.onKeyAction(action, Source.Popup)
         return true
     }
-
 }

@@ -115,8 +115,8 @@ class LayoutSwitchKey(
 ) : KeyDef(
     Appearance.Text(
         displayText,
-        textSize = 16f,
-        textStyle = Typeface.BOLD,
+        textSize = 14f,
+        textStyle = Typeface.NORMAL,
         percentWidth = percentWidth,
         variant = variant
     ),

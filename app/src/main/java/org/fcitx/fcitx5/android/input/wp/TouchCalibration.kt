@@ -544,12 +544,13 @@ class LiveTouchCalibrator(private val base: DoubleArray?, val geometry: String) 
         private const val VERSION = "1"
         private const val DECAY = 0.998
         private const val KEY_DECAY = 0.995
-        private const val EVERY = 40
-        private const val EVERY_QUIET = 160
+        // Faster initial adaptation so daily typing feels calibrated sooner while keeping rollback safety
+        private const val EVERY = 25
+        private const val EVERY_QUIET = 140
         private const val QUIET_AFTER = 5
         private const val HOLD_EVERY = 5
         private const val HOLD_MAX = 120
-        private const val MIN_HOLD = 20
+        private const val MIN_HOLD = 12
         private const val HUBER = 0.3
         private const val MAX_AIM_ERROR = 1.5
         private const val ALPHA = 0.3
@@ -711,10 +712,16 @@ object TouchCalibrationManager {
 
         val (cx, cy) = TouchBias.correct(rawX, rawY, boardW, boardH, ref.width, ref.height, bias)
 
+        // W10M LogProbDirectHit protection: if the raw tap landed squarely in the bullseye
+        // of a letter key, give it a subtle stability bonus so correction never over-pulls a clean hit.
         var best: KeyBox? = null
         var bestScore = Float.MAX_VALUE
         for (k in letterKeys) {
-            val s = HitAreas.score(cx, cy, k.centerX, k.centerY, k.width, k.height, adjMap?.get(k.ch))
+            var s = HitAreas.score(cx, cy, k.centerX, k.centerY, k.width, k.height, adjMap?.get(k.ch))
+            val rawDist = hypot((rawX - k.centerX) / k.width, (rawY - k.centerY) / k.height)
+            if (rawDist <= 0.26f) {
+                s *= 0.88f
+            }
             if (s < bestScore) {
                 bestScore = s
                 best = k
@@ -785,10 +792,13 @@ object TouchCalibrationManager {
             timeMs = now
         )
 
-        if (dirty) {
+        if (dirty && now - lastLivePersistMs >= 5000L) {
+            lastLivePersistMs = now
             AppPrefs.getInstance().internal.wpLiveCalibration.setValue(model.encode())
         }
     }
+
+    private var lastLivePersistMs: Long = 0L
 
     @Synchronized
     fun recordBackspace() {

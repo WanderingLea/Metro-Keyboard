@@ -90,6 +90,7 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
     var soundEffect: InputFeedbacks.SoundEffect = InputFeedbacks.SoundEffect.Standard
 
     private val touchSlop: Float = ViewConfiguration.get(ctx).scaledTouchSlop.toFloat()
+    private val exitSlop: Float = touchSlop * 1.6f
 
     init {
         // disable system sound effect and haptic feedback
@@ -105,10 +106,16 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
     }
 
     private fun pointInView(x: Float, y: Float): Boolean {
-        return -touchSlop <= x &&
-                -touchSlop <= y &&
-                x < (width + touchSlop) &&
-                y < (height + touchSlop)
+        val slop = if (swipeEnabled && swipeThresholdX >= 500f) {
+            // Forgiving horizontal exit margin on letter keys so fast thumb rollover never drops taps
+            maxOf(exitSlop, width * 0.45f)
+        } else {
+            exitSlop
+        }
+        return -slop <= x &&
+                -exitSlop <= y &&
+                x < (width + slop) &&
+                y < (height + exitSlop)
     }
 
     private fun resetState() {

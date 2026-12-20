@@ -609,19 +609,19 @@ class JoystickTuningActivity : AppCompatActivity() {
                 add(PreviewKey(c.toString(), row2Alts[i].toString(), row = 2, x0 = 0.15f + i * 0.1f, x1 = 0.25f + i * 0.1f, variant = 0))
             }
             add(PreviewKey("", iconRes = R.drawable.ic_baseline_backspace_24, row = 2, x0 = 0.85f, x1 = 1f, variant = 1))
-            add(PreviewKey("&123", row = 3, x0 = 0f, x1 = 0.15f, variant = 1))
-            add(PreviewKey("", iconRes = R.drawable.ic_baseline_tag_faces_24, row = 3, x0 = 0.15f, x1 = 0.25f, variant = 1))
-            add(PreviewKey(",", row = 3, x0 = 0.25f, x1 = 0.35f, variant = 0))
-            add(PreviewKey("< 拼音 >", row = 3, x0 = 0.35f, x1 = 0.75f, variant = 0))
-            add(PreviewKey(".", row = 3, x0 = 0.75f, x1 = 0.85f, variant = 0))
-            add(PreviewKey("", iconRes = R.drawable.ic_baseline_keyboard_return_24, row = 3, x0 = 0.85f, x1 = 1f, variant = 2))
+            add(PreviewKey("&123", row = 3, x0 = 0f, x1 = 0.13f, variant = 1))
+            add(PreviewKey("", iconRes = R.drawable.ic_baseline_tag_faces_24, row = 3, x0 = 0.13f, x1 = 0.22f, variant = 1))
+            add(PreviewKey(",", row = 3, x0 = 0.22f, x1 = 0.31f, variant = 0))
+            add(PreviewKey("< 拼音 >", row = 3, x0 = 0.31f, x1 = 0.69f, variant = 0))
+            add(PreviewKey(".", row = 3, x0 = 0.69f, x1 = 0.81f, variant = 0))
+            add(PreviewKey("", iconRes = R.drawable.ic_baseline_keyboard_return_24, row = 3, x0 = 0.81f, x1 = 1f, variant = 2))
         }
 
         private val snapPoints: List<SnapPoint> = buildList {
             add(SnapPoint(0.25f, 0.75f, "Z / X / 表情 / 逗号 交界"))
             add(SnapPoint(0.15f, 0.75f, "Shift / Z / &123 交界"))
-            add(SnapPoint(0.35f, 0.75f, "X / C / 空格 交界"))
-            add(SnapPoint(0.75f, 0.75f, "N / M / 空格 交界"))
+            add(SnapPoint(0.31f, 0.75f, "逗号 / 空格 交界"))
+            add(SnapPoint(0.69f, 0.75f, "空格 / 句号 交界"))
             add(SnapPoint(0.85f, 0.75f, "M / 退格 / 回车 交界"))
             listOf(0.45f to "C / V 边角", 0.55f to "V / B 边角", 0.65f to "B / N 边角").forEach { (x, name) ->
                 add(SnapPoint(x, 0.75f, name))
@@ -700,7 +700,7 @@ class JoystickTuningActivity : AppCompatActivity() {
             canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 
             // 2. 4-row WP flat Metro keys with real vector icons matching TextKeyboard
-            altTextPaint.color = theme.altKeyTextColor
+            altTextPaint.color = if (theme.isWindowsPhone) theme.candidateCommentColor else theme.altKeyTextColor
             altTextPaint.textSize = (rowH * 0.16f).coerceIn(14f, 24f)
 
             for (k in previewKeys) {

@@ -74,12 +74,14 @@ class TextKeyboard(
                 BackspaceKey()
             ),
             listOf(
-                LayoutSwitchKey("&123", ""),
-                EmojiPickerKey(0.1f, KeyDef.Appearance.Variant.Alternative),
-                SymbolKey(",", 0.1f, KeyDef.Appearance.Variant.Normal),
+                // Symmetric left (0.13 + 0.09 + 0.09 = 0.31) and right (0.12 + 0.19 = 0.31)
+                // so Spacebar (0.38, 0.31..0.69) sits dead-center at 50.0%
+                LayoutSwitchKey("&123", "", percentWidth = 0.13f),
+                EmojiPickerKey(0.09f, KeyDef.Appearance.Variant.Alternative),
+                SymbolKey(",", 0.09f, KeyDef.Appearance.Variant.Normal),
                 SpaceKey(),
-                SymbolKey(".", 0.1f, KeyDef.Appearance.Variant.Normal),
-                ReturnKey()
+                SymbolKey(".", 0.12f, KeyDef.Appearance.Variant.Normal),
+                ReturnKey(0.19f)
             )
         )
     }
@@ -200,6 +202,10 @@ class TextKeyboard(
         val lx = ev.x - caretJoystick.left
         val ly = ev.y - caretJoystick.top
         return caretJoystick.isPointInsideTouchCircle(lx, ly)
+    }
+
+    override fun onTypingKeyEvent() {
+        caretJoystick.notifyTypingKeyEvent()
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -343,15 +349,33 @@ class TextKeyboard(
         updatePunctuationKeys()
     }
 
+    private var currentImeIsChinese = false
+    private var isComposing = false
+
+    private fun updateWpReturnKeyLabel() {
+        if (theme.isWindowsPhone && currentImeIsChinese && isComposing) {
+            `return`.setWpReturnText(context.getString(R.string.wp_return_confirm))
+        } else {
+            `return`.setWpReturnText(null)
+        }
+    }
+
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
+        currentImeIsChinese = ime.languageCode.startsWith("zh")
         val label = buildString {
             append(ime.displayName)
             ime.subMode.run { label.ifEmpty { name.ifEmpty { null } } }?.let { append(" ($it)") }
         }
         space.mainText.text = if (theme.isWindowsPhone) "< $label >" else label
+        updateWpReturnKeyLabel()
         if (capsState != CapsState.None) {
             switchCapsState()
         }
+    }
+
+    override fun onPreeditEmptyStateUpdate(empty: Boolean) {
+        isComposing = !empty
+        updateWpReturnKeyLabel()
     }
 
     private fun transformPopupPreview(c: String): String {

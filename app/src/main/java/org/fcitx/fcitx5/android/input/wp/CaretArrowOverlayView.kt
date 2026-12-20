@@ -511,7 +511,8 @@ class CaretArrowOverlayView(context: Context) : View(context) {
         const val DEFAULT_APPEAR_DURATION_MS = 165L
         const val DEFAULT_BASE_RING_DP = 40f
         const val DEFAULT_ARROW_SIZE_DP = 12f
-        const val DEFAULT_ARROW_STROKE_DP = 2.9f
+        // W10M CaretStickDragIndicatorWidth = 2.67dp
+        const val DEFAULT_ARROW_STROKE_DP = 2.7f
         const val DEFAULT_ARROW_CORNER_DP = 1.2f
         private const val PULSE_DURATION_MS = 140L
     }

@@ -244,11 +244,11 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             "dp",
             1
         ) { wpCaretJoystick.getValue() }
-        // Stored in tenths of dp (10..60 => 1.0..6.0 dp)
+        // Stored in tenths of dp (10..60 => 1.0..6.0 dp; W10M CaretStickDragIndicatorWidth = 2.67dp)
         val wpJoystickArrowStroke = int(
             R.string.wp_joystick_arrow_stroke,
             "wp_joystick_arrow_stroke",
-            29,
+            27,
             10,
             60,
             "",
@@ -360,8 +360,16 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             "space_long_press_behavior",
             SpaceLongPressBehavior.Enumerate
         )
+        val wpSpaceSwipeSwitchLang = switch(
+            R.string.wp_space_swipe_switch_lang,
+            "wp_space_swipe_switch_lang",
+            true,
+            summary = R.string.wp_space_swipe_switch_lang_summary
+        )
         val spaceSwipeMoveCursor =
-            switch(R.string.space_swipe_move_cursor, "space_swipe_move_cursor", true)
+            switch(R.string.space_swipe_move_cursor, "space_swipe_move_cursor", true) {
+                !wpSpaceSwipeSwitchLang.getValue()
+            }
         val showLangSwitchKey =
             switch(R.string.show_lang_switch_key, "show_lang_switch_key", false)
         val langSwitchKeyBehavior = enumList(

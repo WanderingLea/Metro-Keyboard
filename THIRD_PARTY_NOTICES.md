@@ -1,5 +1,7 @@
 # Third-Party Notices & Attributions
 
+**Metro Keyboard** is distributed as a whole under the **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)** ([LICENSE](LICENSE)), lawfully re-licensed from upstream `LGPL-2.1-or-later` components under LGPL-2.1 Sections 3 & 13 (verbatim upstream LGPL-2.1 license preserved at [licenses/LICENSE-LGPL-2.1.txt](licenses/LICENSE-LGPL-2.1.txt)). See also our non-binding community policy in [AI_POLICY.md](AI_POLICY.md).
+
 Metro Keyboard stands on the shoulders of the following open-source projects, libraries, and community assets.
 
 ## 1. Core Input Method Engine & Framework
@@ -15,7 +17,7 @@ Metro Keyboard stands on the shoulders of the following open-source projects, li
 ## 2. Fonts
 | Asset | Repository | License | Usage |
 | --- | --- | --- | --- |
-| **Microsoft Selawik** (`selawik_light.ttf`, `selawik_regular.ttf`, `selawik_semibold.ttf`) | https://github.com/microsoft/Selawik | SIL Open Font License 1.1 | Default open-source Segoe UI metric-compatible typeface for Metro UI and virtual keyboard (`licenses/LICENSE-Selawik.txt`) |
+| **Microsoft Selawik** (`selawik_light.ttf`, `selawik_regular.ttf`, `selawik_semibold.ttf`) | https://github.com/microsoft/Selawik | SIL Open Font License 1.1 | Default open-source Segoe UI metric-compatible typeface for Metro UI and virtual keyboard (`licenses/LICENSE-Selawik-OFL1.1.txt`) |
 
 ## 3. Open-Source Recorded Keyboard Audio Packs
 All built-in sound presets (`app/src/main/assets/sounds/*`) are real recorded open-source audio samples converted to 44.1 kHz 16-bit mono PCM WAV:

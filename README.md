@@ -1,7 +1,23 @@
+<div align="center">
+
+<img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="Metro Keyboard" width="128" />
+
 # Metro Keyboard
 
-> **Windows Phone / Windows 10 Mobile 风格的 Android 中文拼音输入法（Pre-release / Beta）**
->
+**Windows Phone / Windows 10 Mobile 风格的 Android 中文拼音输入法（Pre-release / Beta）**
+
+[![Release](https://img.shields.io/github/v/release/WanderingLea/Metro-Keyboard?include_prereleases&style=flat-square&logo=github&label=Release&color=0078D7)](https://github.com/WanderingLea/Metro-Keyboard/releases)
+[![Downloads](https://img.shields.io/github/downloads/WanderingLea/Metro-Keyboard/total?style=flat-square&logo=android&logoColor=white&label=Downloads&color=107C10)](https://github.com/WanderingLea/Metro-Keyboard/releases)
+[![License](https://img.shields.io/github/license/WanderingLea/Metro-Keyboard?style=flat-square&logo=gnu&logoColor=white&label=License&color=2D2D2D)](LICENSE)
+[![Platform](https://img.shields.io/badge/Platform-Android%208%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#安装与启用)
+
+[![Co-developed with Google Gemini 4 Neon](https://img.shields.io/badge/Co--developed%20with-Google%20Gemini%204%20Neon-8E75B2?style=flat-square&logo=googlegemini&logoColor=white)](#开源许可社区政策与致谢)
+[![Policy: No Claude / Anthropic](https://img.shields.io/badge/Policy-No%20Claude%20%2F%20Anthropic-C50F1F?style=flat-square&logo=anthropic&logoColor=white)](AI_POLICY.md)
+
+</div>
+
+---
+
 > 基于开源输入法引擎 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 二次开发，复刻经典 Windows 10 Mobile 的虚拟光标小红点摇杆、AMOLED 纯黑 Metro 界面语言、直爽利落的实录敲击声效与全功能中文拼音输入体验。
 
 - **当前版本**：`0.1.0-beta.2`（Pre-release / Beta）

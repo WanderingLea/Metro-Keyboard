@@ -23,7 +23,7 @@
 
 Metro Keyboard 基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 二次开发，在 Android 上实现 Windows 10 Mobile 风格的键盘界面、虚拟光标小红点、离线中文拼音/手写输入以及深色 Metro 设置页。
 
-- **当前版本**：`0.4.0-rc.3`（Release Candidate）
+- **当前版本**：`0.4.0-rc.4`（Release Candidate）
 - **代码仓库**：[WanderingLea/Metro-Keyboard](https://github.com/WanderingLea/Metro-Keyboard)
 - **开源协议**：**GNU GPL-3.0-or-later**（[LICENSE](LICENSE)），另附非法律约束的社区政策（[AI_POLICY.md](AI_POLICY.md)）
 - **应用包名**：`org.metrokeyboard.android`（调试版为 `org.metrokeyboard.android.debug`，可与原版 fcitx5-android 共存）
@@ -56,7 +56,7 @@ Metro Keyboard 基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-
 - **Emoji 与颜文字**：竖向滚动面板，内置标准 Emoji 分组（通过 `Paint.hasGlyph()` 过滤系统缺失字形）与按 10 种情绪分类的 A岛/X岛常用颜文字，支持自定义收藏。
 
 ### 4. 插件管理、设置界面、字体、音效与更新检查
-- **双轨插件系统（MKP v1 + Fcitx5 兼容）**：提供独立一级「插件管理」入口，同时兼容原版 `fcitx5-android` 引擎插件（Rime、日语、韩语、粤拼等）与 **Metro 开放插件协议（[MKP v1](docs/PLUGIN_PROTOCOL.md)）**。支持将第三方表情包/图库、快捷动作等按需挂载到键盘快捷栏或二级菜单，通过系统 `commitContent` 直接发图，无需悬浮球或常驻后台。
+- **双轨功能扩展系统（`.mkaddon` + Fcitx5 引擎插件）**：提供独立一级「插件管理」入口，支持直接打开或导入零 APK 安装、无桌面图标的 **`.mkaddon` 功能扩展包**（[规范文档](docs/MKADDON_SPEC.md)，涵盖表情包/动图面板与快捷工具/文本处理面板，支持从本地文件夹一键生成表情包与导出 `.mkaddon`），同时兼容原版 `fcitx5-android` 引擎插件（Rime、日语、韩语、粤拼等）与外部 [MKP v1](docs/PLUGIN_PROTOCOL.md) 应用。
 - **统一设置结构**：将自定义 Metro 选项与 Fcitx5 原生设置整理为外观与排版、输入与手势（含剪贴板历史与输入自适应）、光标与小红点摇杆、拼音与词库、短语与表情（含三标签统一的「添加自定义短语与表情」）、Fcitx5 设置、插件管理与关于页，采用纯黑 AMOLED 界面、直角按钮与 41 枚纯白线框图标。
 - **字体与音效导入**：默认内置开源字体 [Microsoft Selawik](https://github.com/microsoft/Selawik)（`SIL OFL 1.1`）与 6 套开源实录机械轴/轻触音效（来自 [dusklinux/wayclick_soundpacks](https://github.com/dusklinux/wayclick_soundpacks)）；支持用户自行导入本地 `.ttf` / `.otf` 字体和外部 `.zip` 音效包或单个音频文件。
 - **零后台驻留更新检查**：关于页支持手动检查 GitHub Releases；自动检查通过 Android 原生 `JobScheduler` 每 48 小时按需调度（不常驻后台服务、无前台保活、无自启广播），发现新版本时以系统低优先级通知渠道（无声无震动）静默提醒，自动检查与通知均可随时关闭。网络权限仅用于单向查询 GitHub Releases 与用户主动下载在线开源词库，打字输入与本地词库完全离线。

@@ -15,11 +15,10 @@ enum class MetroPluginCapability(
     val labelEn: String
 ) {
     STICKER_PANEL("sticker_panel", "表情包面板", "Sticker Panel"),
+    ACTION_PANEL("action_panel", "快捷工具", "Action Panel"),
     TOOLBAR_ACTION("toolbar_action", "快捷动作", "Quick Action"),
     TEXT_TRANSFORM("text_transform", "文本转换", "Text Transform"),
-    CANDIDATE_AUGMENT("candidate_augment", "输入联想", "Candidate Augment"),
-    THEME_PACK("theme_pack", "主题扩展", "Theme Pack"),
-    SOUND_PACK("sound_pack", "音效扩展", "Sound Pack");
+    CANDIDATE_AUGMENT("candidate_augment", "输入联想", "Candidate Augment");
 
     companion object {
         fun parseCsv(raw: String?): Set<MetroPluginCapability> {
@@ -48,6 +47,11 @@ enum class PluginPlacement(
     }
 }
 
+enum class PluginSource {
+    MKADDON,
+    EXTERNAL_APK
+}
+
 data class MetroPluginDescriptor(
     val id: String,
     val packageName: String,
@@ -63,12 +67,21 @@ data class MetroPluginDescriptor(
     val defaultPlacement: PluginPlacement,
     val pluginIconResId: Int,
     @DrawableRes val officialIconRes: Int?,
-    val isOfficialCurated: Boolean
+    val isOfficialCurated: Boolean,
+    val source: PluginSource = PluginSource.EXTERNAL_APK,
+    val author: String = "",
+    val addonType: String? = null,
+    val customIconPath: String? = null,
+    val directExecute: Boolean = false,
+    val itemCount: Int = 0
 ) {
-    val hasStickerPanel: Boolean get() = MetroPluginCapability.STICKER_PANEL in capabilities && !providerAuthority.isNullOrBlank()
+    val isMkAddon: Boolean get() = source == PluginSource.MKADDON
+    val hasStickerPanel: Boolean get() = MetroPluginCapability.STICKER_PANEL in capabilities &&
+        (isMkAddon || !providerAuthority.isNullOrBlank())
+    val hasActionPanel: Boolean get() = MetroPluginCapability.ACTION_PANEL in capabilities && isMkAddon
     val hasTextTransform: Boolean get() = MetroPluginCapability.TEXT_TRANSFORM in capabilities && !providerAuthority.isNullOrBlank()
     val hasCandidateAugment: Boolean get() = MetroPluginCapability.CANDIDATE_AUGMENT in capabilities && !providerAuthority.isNullOrBlank()
-    val hasSettingsEntry: Boolean get() = !settingsActivity.isNullOrBlank() || !settingsAction.isNullOrBlank()
+    val hasSettingsEntry: Boolean get() = isMkAddon || !settingsActivity.isNullOrBlank() || !settingsAction.isNullOrBlank()
 }
 
 data class OfficialPluginEntry(
@@ -91,21 +104,7 @@ data class OfficialPluginEntry(
  * Metro Keyboard's visual language and appear here with an "Official" badge.
  */
 object OfficialPluginCatalog {
-    val entries: List<OfficialPluginEntry> = listOf(
-        OfficialPluginEntry(
-            id = "emotelib",
-            packageName = "com.lorem.picker",
-            nameZh = "EmoteLib 表情库",
-            nameEn = "EmoteLib Sticker Library",
-            descZh = "快速收藏、管理与发送本地表情包及动图；兼容 MKP v1 后无需悬浮球即可在键盘内直接发图",
-            descEn = "Collect and send local stickers & GIFs directly inside Metro Keyboard once MKP v1 support is added",
-            statusZh = "协议对接中 · 已预留官方 Metro 图标",
-            statusEn = "Protocol integration pending · Official Metro icon reserved",
-            repoUrl = "https://github.com/executeRandom/emotelib",
-            officialIconRes = R.drawable.ic_wp_sticker_24,
-            capabilities = setOf(MetroPluginCapability.STICKER_PANEL)
-        )
-    )
+    val entries: List<OfficialPluginEntry> = emptyList()
 
     fun findByPackageOrId(packageName: String, id: String? = null): OfficialPluginEntry? =
         entries.firstOrNull {

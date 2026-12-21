@@ -43,6 +43,7 @@ import java.util.TimeZone
 object OnlineDictCatalog {
 
     enum class Category(val zh: String, val en: String) {
+        INSTALLED("已安装", "Installed"),
         ALL("全部", "All"),
         GENERAL("百科综合", "General"),
         PEOPLE_PLACES("人名地名", "People & Places"),
@@ -331,6 +332,7 @@ object OnlineDictCatalog {
     )
 
     private const val PREF_NAME = "wp_online_dict_meta"
+    private const val KEY_RIME_WEIGHT_REPAIR_V1 = "__dict_weight_admission_v3_done__"
     private const val DICT_UPDATE_JOB_ID = 0x4D4B00D1
     private const val DICT_UPDATE_NOTIFY_ID = 0x4D4B0102
     private const val WEEKLY_INTERVAL_MS = 7L * 24L * 60L * 60L * 1000L
@@ -341,7 +343,14 @@ object OnlineDictCatalog {
         val remoteFingerprint: String = "",
         val versionLabel: String = "",
         val hasUpdate: Boolean = false,
-        val latestVersionLabel: String = ""
+        val latestVersionLabel: String = "",
+        val remoteUpdatedAtMs: Long = 0L
+    )
+
+    data class RemoteSnapshot(
+        val updatedAtMs: Long = 0L,
+        val versionLabel: String = "",
+        val fetchedAtMs: Long = 0L
     )
 
     data class UpdateCheckSummary(
@@ -365,6 +374,37 @@ object OnlineDictCatalog {
 
     private fun metaPrefs() = appContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
 
+    fun findByInstalledBaseName(baseName: String): DictEntry? =
+        entries.firstOrNull { it.installedBaseName.equals(baseName, ignoreCase = true) }
+
+    fun tierFor(entry: DictEntry): org.fcitx.fcitx5.android.data.pinyin.dict.DictWeightNormalizer.WeightTier =
+        when {
+            entry.id == "zhwiki" -> org.fcitx.fcitx5.android.data.pinyin.dict.DictWeightNormalizer.WeightTier.SPECIALIZED
+            entry.category == Category.GENERAL -> org.fcitx.fcitx5.android.data.pinyin.dict.DictWeightNormalizer.WeightTier.GENERAL
+            else -> org.fcitx.fcitx5.android.data.pinyin.dict.DictWeightNormalizer.WeightTier.SPECIALIZED
+        }
+
+    fun getRemoteSnapshot(entry: DictEntry): RemoteSnapshot? {
+        val raw = metaPrefs().getString("remote_${entry.id}", null) ?: return null
+        return runCatching {
+            val obj = JSONObject(raw)
+            RemoteSnapshot(
+                updatedAtMs = obj.optLong("updatedAtMs", 0L),
+                versionLabel = obj.optString("versionLabel", ""),
+                fetchedAtMs = obj.optLong("fetchedAtMs", 0L)
+            )
+        }.getOrNull()
+    }
+
+    private fun saveRemoteSnapshot(entry: DictEntry, updatedAtMs: Long, versionLabel: String) {
+        val obj = JSONObject().apply {
+            put("updatedAtMs", updatedAtMs)
+            put("versionLabel", versionLabel)
+            put("fetchedAtMs", System.currentTimeMillis())
+        }
+        metaPrefs().edit().putString("remote_${entry.id}", obj.toString()).apply()
+    }
+
     fun getMeta(entry: DictEntry): InstalledMeta? {
         val raw = metaPrefs().getString(entry.id, null) ?: return null
         return runCatching {
@@ -374,7 +414,8 @@ object OnlineDictCatalog {
                 remoteFingerprint = obj.optString("remoteFingerprint", ""),
                 versionLabel = obj.optString("versionLabel", ""),
                 hasUpdate = obj.optBoolean("hasUpdate", false),
-                latestVersionLabel = obj.optString("latestVersionLabel", "")
+                latestVersionLabel = obj.optString("latestVersionLabel", ""),
+                remoteUpdatedAtMs = obj.optLong("remoteUpdatedAtMs", 0L)
             )
         }.getOrNull()
     }
@@ -386,6 +427,7 @@ object OnlineDictCatalog {
             put("versionLabel", meta.versionLabel)
             put("hasUpdate", meta.hasUpdate)
             put("latestVersionLabel", meta.latestVersionLabel)
+            put("remoteUpdatedAtMs", meta.remoteUpdatedAtMs)
         }
         metaPrefs().edit().putString(entry.id, obj.toString()).apply()
     }
@@ -510,22 +552,26 @@ object OnlineDictCatalog {
      * online dictionaries. Only touches installed dictionaries; deduplicates per GitHub repo.
      */
     suspend fun checkUpdatesForInstalled(
+        includeAllRemoteDates: Boolean = false,
         onProgress: (checked: Int, total: Int, current: DictEntry) -> Unit = { _, _, _ -> }
     ): UpdateCheckSummary = withContext(Dispatchers.IO) {
-        val installed = installedEntries()
-        if (installed.isEmpty()) {
+        val targets = if (includeAllRemoteDates) entries else installedEntries()
+        if (targets.isEmpty()) {
             AppPrefs.getInstance().internal.wpDictUpdateLastCheckMs.setValue(System.currentTimeMillis().toString())
             return@withContext UpdateCheckSummary(0, emptyList(), 0)
         }
 
         val releaseCache = HashMap<String, JSONObject>()
         val updatable = mutableListOf<String>()
+        var checkedInstalled = 0
         var failed = 0
 
-        installed.forEachIndexed { idx, entry ->
-            onProgress(idx + 1, installed.size, entry)
-            val existingMeta = getMeta(entry)
-            val localFileMs = installedFile(entry)?.lastModified() ?: 0L
+        targets.forEachIndexed { idx, entry ->
+            onProgress(idx + 1, targets.size, entry)
+            val isInst = isInstalled(entry)
+            if (isInst) checkedInstalled++
+            val existingMeta = if (isInst) getMeta(entry) else null
+            val localFileMs = if (isInst) installedFile(entry)?.lastModified() ?: 0L else 0L
             val result = runCatching {
                 when (val src = entry.source) {
                     is Source.GitHubReleaseAsset -> {
@@ -533,6 +579,8 @@ object OnlineDictCatalog {
                             fetchLatestReleaseJson(src.repo)
                         }
                         val resolved = parseReleaseAsset(json, src.repo, src.assetPrefix)
+                        saveRemoteSnapshot(entry, resolved.publishedAtMs, resolved.versionLabel)
+                        if (!isInst) return@runCatching false
                         val isNewer = if (existingMeta != null && existingMeta.remoteFingerprint.isNotBlank()) {
                             existingMeta.remoteFingerprint != resolved.fingerprint
                         } else {
@@ -547,28 +595,34 @@ object OnlineDictCatalog {
                             entry,
                             baseMeta.copy(
                                 hasUpdate = isNewer,
-                                latestVersionLabel = if (isNewer) resolved.versionLabel else ""
+                                latestVersionLabel = if (isNewer) resolved.versionLabel else "",
+                                remoteUpdatedAtMs = resolved.publishedAtMs
                             )
                         )
                         isNewer
                     }
                     is Source.DirectUrl -> {
                         val head = fetchHeadInfo(src.url)
+                        val remoteMs = if (head.lastModifiedMs > 0L) head.lastModifiedMs else fetchGitHubFileCommitDateMs(src.url)
+                        val remoteLabel = if (remoteMs > 0L) formatShortDate(remoteMs) else head.versionLabel
+                        saveRemoteSnapshot(entry, remoteMs, remoteLabel)
+                        if (!isInst) return@runCatching false
                         val isNewer = if (existingMeta != null && existingMeta.remoteFingerprint.isNotBlank()) {
                             head.fingerprint.isNotBlank() && existingMeta.remoteFingerprint != head.fingerprint
                         } else {
-                            head.lastModifiedMs > localFileMs + 60_000L
+                            remoteMs > localFileMs + 60_000L
                         }
                         val baseMeta = existingMeta ?: InstalledMeta(
                             installedAtMs = localFileMs,
                             remoteFingerprint = if (isNewer) "" else head.fingerprint,
-                            versionLabel = if (isNewer) formatShortDate(localFileMs) else head.versionLabel
+                            versionLabel = if (isNewer) formatShortDate(localFileMs) else remoteLabel
                         )
                         saveMeta(
                             entry,
                             baseMeta.copy(
                                 hasUpdate = isNewer,
-                                latestVersionLabel = if (isNewer) head.versionLabel else ""
+                                latestVersionLabel = if (isNewer) remoteLabel else "",
+                                remoteUpdatedAtMs = remoteMs
                             )
                         )
                         isNewer
@@ -584,7 +638,7 @@ object OnlineDictCatalog {
         }
 
         AppPrefs.getInstance().internal.wpDictUpdateLastCheckMs.setValue(System.currentTimeMillis().toString())
-        UpdateCheckSummary(installed.size, updatable, failed)
+        UpdateCheckSummary(if (includeAllRemoteDates) targets.size else checkedInstalled, updatable, failed)
     }
 
     /**
@@ -598,6 +652,7 @@ object OnlineDictCatalog {
         runCatching {
             var resolvedFingerprint = ""
             var resolvedVersionLabel = ""
+            var resolvedRemoteMs = 0L
 
             val (downloadUrl, ext) = when (val src = entry.source) {
                 is Source.DirectUrl -> src.url to src.fileExt
@@ -607,6 +662,7 @@ object OnlineDictCatalog {
                     val resolved = parseReleaseAsset(json, src.repo, src.assetPrefix)
                     resolvedFingerprint = resolved.fingerprint
                     resolvedVersionLabel = resolved.versionLabel
+                    resolvedRemoteMs = resolved.publishedAtMs
                     resolved.downloadUrl to "dict"
                 }
             }
@@ -637,8 +693,9 @@ object OnlineDictCatalog {
                             else -> ""
                         }
                         val lastModMs = conn.lastModified
-                        resolvedVersionLabel = if (lastModMs > 0L) {
-                            formatShortDate(lastModMs)
+                        resolvedRemoteMs = if (lastModMs > 0L) lastModMs else fetchGitHubFileCommitDateMs(downloadUrl)
+                        resolvedVersionLabel = if (resolvedRemoteMs > 0L) {
+                            formatShortDate(resolvedRemoteMs)
                         } else {
                             formatShortDate(System.currentTimeMillis())
                         }
@@ -672,8 +729,11 @@ object OnlineDictCatalog {
                 File(dir, "${entry.installedBaseName}.dict").delete()
                 File(dir, "${entry.installedBaseName}.dict.disable").delete()
 
-                val imported = PinyinDictManager.importFromFile(tmpFile).getOrThrow()
+                val imported = PinyinDictManager.importFromFile(tmpFile, tierFor(entry)).getOrThrow()
                 val now = System.currentTimeMillis()
+                if (resolvedRemoteMs > 0L) {
+                    saveRemoteSnapshot(entry, resolvedRemoteMs, resolvedVersionLabel.ifBlank { formatShortDate(resolvedRemoteMs) })
+                }
                 saveMeta(
                     entry,
                     InstalledMeta(
@@ -681,7 +741,8 @@ object OnlineDictCatalog {
                         remoteFingerprint = resolvedFingerprint,
                         versionLabel = resolvedVersionLabel.ifBlank { formatShortDate(now) },
                         hasUpdate = false,
-                        latestVersionLabel = ""
+                        latestVersionLabel = "",
+                        remoteUpdatedAtMs = resolvedRemoteMs
                     )
                 )
                 imported.file
@@ -736,10 +797,12 @@ object OnlineDictCatalog {
                         assetUpdated.isNotBlank() -> assetUpdated
                         else -> dl
                     }
+                    val assetUpdatedMs = parseIso8601Utc(assetUpdated)
+                    val effectiveMs = if (assetUpdatedMs > 0L) assetUpdatedMs else publishedMs
                     val label = tag.ifBlank {
-                        if (publishedMs > 0L) formatShortDate(publishedMs) else ""
+                        if (effectiveMs > 0L) formatShortDate(effectiveMs) else ""
                     }
-                    return ResolvedRelease(dl, fp, label, publishedMs)
+                    return ResolvedRelease(dl, fp, label, effectiveMs)
                 }
             }
         }
@@ -777,6 +840,38 @@ object OnlineDictCatalog {
         }
     }
 
+    private fun fetchGitHubFileCommitDateMs(rawUrl: String): Long {
+        // Parse https://raw.githubusercontent.com/<owner>/<repo>/<branch>/<path>
+        val match = Regex("^https://raw\\.githubusercontent\\.com/([^/]+)/([^/]+)/([^/]+)/(.+)$").find(rawUrl)
+            ?: return 0L
+        val (owner, repo, branch, filePath) = match.destructured
+        val encodedPath = java.net.URLEncoder.encode(filePath, "UTF-8")
+        val apiUrl = "https://api.github.com/repos/$owner/$repo/commits?sha=$branch&path=$encodedPath&per_page=1"
+        var conn: HttpURLConnection? = null
+        return runCatching {
+            conn = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 8_000
+                readTimeout = 8_000
+                instanceFollowRedirects = true
+                setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("User-Agent", "Metro-Keyboard/${BuildConfig.VERSION_NAME}")
+            }
+            if (conn!!.responseCode !in 200..299) return@runCatching 0L
+            val raw = BufferedReader(InputStreamReader(conn!!.inputStream, Charsets.UTF_8)).use { it.readText() }
+            val arr = org.json.JSONArray(raw)
+            if (arr.length() == 0) return@runCatching 0L
+            val dateStr = arr.optJSONObject(0)
+                ?.optJSONObject("commit")
+                ?.optJSONObject("committer")
+                ?.optString("date", "")
+                .orEmpty()
+            parseIso8601Utc(dateStr)
+        }.getOrDefault(0L).also {
+            conn?.disconnect()
+        }
+    }
+
     private fun parseIso8601Utc(str: String): Long {
         if (str.isBlank()) return 0L
         return runCatching {
@@ -789,5 +884,48 @@ object OnlineDictCatalog {
     fun formatShortDate(ms: Long): String {
         if (ms <= 0L) return ""
         return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(ms))
+    }
+
+    /**
+     * One-time automatic repair for `.dict` files compiled by earlier builds where Rime integer
+     * frequencies (> 0) were passed verbatim into libime's log-prob cost column.
+     * Scans user dictionaries, resets any positive cost entries to neutral `0`, and recompiles in place.
+     */
+    fun repairPoisonedDictWeightsIfNeeded(): Int {
+        val prefs = metaPrefs()
+        if (prefs.getBoolean(KEY_RIME_WEIGHT_REPAIR_V1, false)) return 0
+        val dir = PinyinDictManager.pinyinDictionariesDir()
+        val files = dir.listFiles()?.filter {
+            it.isFile && (it.name.endsWith(".dict") || it.name.endsWith(".dict.disable"))
+        } ?: emptyList()
+        if (files.isEmpty()) {
+            prefs.edit().putBoolean(KEY_RIME_WEIGHT_REPAIR_V1, true).apply()
+            return 0
+        }
+
+        var repairedCount = 0
+        var allProcessed = true
+        for (dictFile in files) {
+            try {
+                val baseName = dictFile.name.removeSuffix(".dict.disable").removeSuffix(".dict")
+                val tier = findByInstalledBaseName(baseName)?.let { tierFor(it) }
+                    ?: org.fcitx.fcitx5.android.data.pinyin.dict.DictWeightNormalizer.WeightTier.GENERAL
+                val stats = org.fcitx.fcitx5.android.data.pinyin.dict.DictWeightNormalizer
+                    .normalizeBinaryDictInPlace(dictFile, tier)
+                if (stats.rewritten) {
+                    repairedCount++
+                    Timber.i(
+                        "OnlineDictCatalog: migrated weights in ${dictFile.name} tier=${tier.name} (positive=${stats.positiveCount}, maxW=${stats.maxPositiveWeight})"
+                    )
+                }
+            } catch (t: Throwable) {
+                allProcessed = false
+                Timber.w(t, "OnlineDictCatalog: failed to migrate weights for ${dictFile.name}")
+            }
+        }
+        if (allProcessed) {
+            prefs.edit().putBoolean(KEY_RIME_WEIGHT_REPAIR_V1, true).apply()
+        }
+        return repairedCount
     }
 }

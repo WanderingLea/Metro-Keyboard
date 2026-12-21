@@ -1,41 +1,24 @@
 # Changelog
 
-## v0.4.0-rc.3 (Release Candidate)
+## v0.4.0-rc.4 (Release Candidate)
 
-### Changes since v0.4.0-rc.2
-- **Virtual Keyboard Settings Consolidation & Native Metro UI Migration**:
-  - Audited the legacy `虚拟键盘` (`KeyboardSettingsFragment`) page: removed 18 duplicated entries and migrated all 17 unique base settings into their home Metro categories using pure-black AMOLED native Metro controls (`WpMetroToggle`, native sliders, choice dialogs, and Portrait/Landscape switchers).
-  - **外观与排版 (`Appearance & Layout`)**: integrated key-press popup, keep letters uppercase, expand toolbar by default, password numeric row, independent Portrait/Landscape keyboard height & margin sliders, horizontal/expanded candidate styles, and expanded grid column count.
-  - **输入与手势 (`Input & Gestures`)**: integrated expand keypress area, swipe space to move cursor, swipe symbol direction, long-press delay (`100–700 ms`), spacebar long-press behavior, reset keyboard on focus change, inline autofill suggestions, language switch key & behavior, and voice input button.
-  - Redirected the quick-bar keyboard settings shortcut to **外观与排版** and cleaned up legacy duplicates in `KeyboardSettingsFragment`.
-- **Upstream `SwitchCompat` Proportions Fix**:
-  - Fixed `SwitchCompat` / `Switch` minimum track width (`switchMinWidth = 50dp`) in `WpMetroStyle` so switches in remaining upstream preference screens match `WpMetroToggle` (`50dp × 22dp`) instead of squishing into squares.
-
-## v0.4.0-rc.2 (Hotfix)
-
-### Changes since v0.4.0-rc.1
-- **Fix OOM Crash in `KawaiiBarComponent` (`idleUi` Lazy Recursion)**:
-  - Fixed a bug introduced in `v0.4.0-rc.1` where calling `refreshToolbarPlugins()` inside `KawaiiBarComponent.idleUi`'s `lazy` initializer recursively re-entered `getIdleUi()`, causing unbounded view allocation and `OutOfMemoryError` when initializing the toolbar or opening `VirtualKeyboard` settings.
-- **Settings UI Decluttering**:
-  - Removed redundant `（可选）`, `默认开启`, and `默认关闭` labels from toggle switches (including `普通打字按键振动`) and trimmed repetitive explanations across Sound & Haptics, Appearance, Input & Gestures, Cursor, Online Dictionaries, Plugins, and About so controls speak for themselves.
-  - Aligned remaining sub-page labels in `KeyboardSettingsFragment` with **声音与触感**, **光标小红点**, and **输入自适应**.
-
-## v0.4.0-rc.1 (Release Candidate)
-
-### Changes since v0.3.0-rc.1
-- **Dual-Track Plugin Architecture & Plugin Manager (`插件管理`)**:
-  - Added a dedicated top-level **Plugins** menu with a pure-white wireframe plug icon (`ic_wp_plugin_24`) hosting two tracks:
-    - **Metro Open Plugin Protocol (`MKP v1`)**: On-demand `ContentProvider` / manifest discovery for third-party apps (zero background residency), per-plugin enable/disable, keyboard placement selector (`Toolbar` / `More Menu` / `Hidden`), opt-in privacy toggle for keyword augmentation, plugin settings launcher, and an Official Curated Catalog reserving custom Metro wireframe icons for partner apps.
-    - **Upstream Fcitx5 Engine Plugin Compatibility**: Extended `DataManager` and `<queries>` to load both Metro Keyboard plugins and standard upstream `org.fcitx.fcitx5.android.plugin.MANIFEST` engine APKs (Rime, Anthy, Hangul, Chewing, Jyutping, ClearURLs, etc.).
-  - Added native rich-media insertion (`InputConnectionCompat.commitContent`) in `FcitxInputMethodService`, an in-keyboard AMOLED sticker/media panel (`WpPluginStickerWindow`) with `record_usage` & `fallback_send` callbacks, dynamic Quick Toolbar injection, and Secondary Menu (`StatusAreaWindow`) integration.
-  - Added the MKP v1 developer specification and minimal Java `ContentProvider` reference example in `docs/PLUGIN_PROTOCOL.md`.
-- **Settings Menu Reorganization, Wording Cleanup & Unified Custom Phrases/Emoji**:
-  - Renamed `输入、手势与手感` to **输入与手势** (switched icon to `ic_wp_keyboard_24`), merged **剪贴板历史** into `输入与手势`, and promoted **Fcitx5 设置** to its own top-level menu.
-  - Merged Custom Phrases, Custom Kaomoji, and Custom Emoji into a unified 3-tab screen **添加自定义短语与表情** (`自定义短语 | 颜文字 | Emoji`, retaining multi-format Fcitx5 / Rime / iFlytek import & export).
-  - Simplified setting titles and removed parenthetical clutter: **主题**, **字体**, **声音与触感**, **输入自适应** (uncalibrated summary: `可主动校准，当前未进行校准`), and **在线开源词库中心**.
-- **About Page Updates**:
-  - Added a direct **GitHub 项目主页** entry below the app header card.
-  - Removed developer role descriptions, added clickable X link (`https://x.com/Wandering_Lea`) under 鲤愚, and listed `Google Gemini 4 Neon` directly under 谷同光.
+### Consolidated Changes since v0.3.0-rc.1
+- **`.mkaddon` Functional Extension System & Dual-Track Plugin Hub (`插件管理`)**:
+  - Added native **`.mkaddon` v1** zero-APK functional extension packages (`docs/MKADDON_SPEC.md`) with Android `ACTION_VIEW` / `ACTION_SEND` file association, pure-black AMOLED import confirmation (`WpAddonImportActivity`), content management & `.mkaddon` export (`WpAddonDetailActivity`), and internal `FileProvider` rich-media delivery (`InputConnectionCompat.commitContent` + system share fallback).
+  - Supports two functional extension types strictly separated from sound/font/dict/kaomoji settings:
+    - **`sticker_pack`**: multi-category PNG/WebP/GIF/JPG in-keyboard sticker grid (`WpPluginStickerWindow`, pure-white wireframe sticker icon `ic_wp_sticker_24`), local usage frequency ("常用") tab, local SAF folder-to-pack creation, per-image add/remove, and `.mkaddon` export.
+    - **`action_panel`**: declarative 2-column in-keyboard tool grid (`WpPluginActionWindow`, `ic_wp_tool_24`) for dynamic templates (`{{date}}`, `{{time}}`, `{{uuid}}`, `{{clipboard}}`, `{{selection}}`), text transforms (`wrap`, `regex_replace`, `full_to_half`, case conversion, etc.), and URI actions.
+  - Added dedicated top-level **Plugins** menu (`ic_wp_plugin_24`) managing `.mkaddon` packages, external MKP v1 apps (`docs/PLUGIN_PROTOCOL.md`), and upstream `fcitx5-android` C++ engine plugins (Rime, Anthy, Hangul, Chewing, Jyutping, ClearURLs, etc.) with Quick Toolbar & Secondary Menu placement controls.
+- **Unified Dictionary Hub & Mandatory Tiered Weight Admission Pipeline**:
+  - Fixed `IllegalFormatFlagsException` crash in `WpOnlineDictActivity.formatProgress()` triggered during dictionary downloads with `Content-Length`.
+  - Merged `在线开源词库中心` and `本地拼音词库管理` into a single **词库管理与在线开源词库** hub with **`已安装`** as the first tab (enable/disable toggles, local `.dict`/`.scel`/`.txt`/`.dict.yaml` import, delete, and built-in dict listing).
+  - Moved the top update block, search box, and category tabs into the main `ScrollView` so they scroll smoothly out of the way while browsing; added explicit **Local Update** and **Remote Update** dates (including GitHub Commits API fallback for raw files).
+  - Added mandatory **Dictionary Weight Admission & Tiered Migration Pipeline (`DictWeightNormalizer`)** on all dictionary imports (`.dict`, `.scel`, `.txt`, `.dict.yaml`) plus automatic one-time repair for previously installed dictionaries: log-maps raw positive frequencies into `libime`'s safe negative cost band (`GENERAL [-0.8, 0.0]` vs `SPECIALIZED [-1.2, -0.35]`), eliminating extreme mis-segmentation and adjacent-key false corrections caused by raw Rime positive weights.
+- **Settings Reorganization, Metro UI Unification & Interaction Fixes**:
+  - Consolidated legacy `虚拟键盘` settings: removed 18 duplicate entries and migrated all 17 unique base settings into pure-black AMOLED native Metro controls under **外观与排版** and **输入与手势**; fixed upstream `SwitchCompat` width (`50dp`) to match `WpMetroToggle`.
+  - Enforced **thumb-only dragging** on all `WpMetroSlider` and `SeekBar` controls so vertical scrolling never accidentally jumps slider values when touching empty tracks.
+  - Renamed `输入、手势与手感` to **输入与手势** (merged Clipboard History), promoted **Fcitx5 设置** to top level, unified **添加自定义短语与表情** into 3 tabs (`自定义短语 | 颜文字 | Emoji`), trimmed redundant toggle copy (`（可选）`, `默认开启/关闭`), and updated About page with repository link and 鲤愚 GitHub link (`https://github.com/WanderingLea`).
+  - Fixed `KawaiiBarComponent` `idleUi` lazy-initialization recursion OOM crash.
 
 ## v0.3.0-rc.1 (Release Candidate)
 

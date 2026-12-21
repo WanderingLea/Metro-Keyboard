@@ -132,14 +132,23 @@ class MainActivity : AppCompatActivity() {
             Intent.ACTION_MAIN -> if (SetupActivity.shouldShowUp()) {
                 startActivity<SetupActivity>()
             }
-            Intent.ACTION_VIEW -> intent.data?.let {
+            Intent.ACTION_VIEW -> intent.data?.let { uri ->
+                val lower = uri.toString().lowercase()
+                if (lower.endsWith(".mkaddon") || lower.contains(".mkaddon?")) {
+                    startActivity(Intent(this, org.fcitx.fcitx5.android.input.wp.WpAddonImportActivity::class.java).apply {
+                        setAction(Intent.ACTION_VIEW)
+                        data = uri
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    })
+                    return
+                }
                 AlertDialog.Builder(this)
                     .setTitle(R.string.pinyin_dict)
                     .setMessage(R.string.whether_import_dict)
                     .setNegativeButton(android.R.string.cancel) { _, _ -> }
                     .setPositiveButton(android.R.string.ok) { _, _ ->
                         navController.popBackStack(SettingsRoute.Index, false)
-                        navController.navigateWithAnim(SettingsRoute.PinyinDict(it))
+                        navController.navigateWithAnim(SettingsRoute.PinyinDict(uri))
                     }
                     .show()
             }

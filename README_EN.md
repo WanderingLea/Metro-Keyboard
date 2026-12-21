@@ -23,7 +23,7 @@
 
 Metro Keyboard is a fork of [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) that brings a Windows 10 Mobile styled layout, virtual cursor pointing stick, offline Chinese Pinyin & handwriting input, English keyboard with offline word hints, and a dark AMOLED Metro settings UI to Android.
 
-- **Current Version**: `0.4.0-rc.3` (Release Candidate)
+- **Current Version**: `0.4.0-rc.4` (Release Candidate)
 - **Repository**: [WanderingLea/Metro-Keyboard](https://github.com/WanderingLea/Metro-Keyboard)
 - **License**: **GNU GPL-3.0-or-later** ([LICENSE](LICENSE)) with a separate non-binding community policy ([AI_POLICY.md](AI_POLICY.md))
 - **Package Name**: `org.metrokeyboard.android` (debug builds use `org.metrokeyboard.android.debug` and can coexist with upstream fcitx5-android)
@@ -56,7 +56,7 @@ Metro Keyboard is a fork of [fcitx5-android](https://github.com/fcitx5-android/f
 - **Emoji & Kaomoji Picker**: Vertical scrolling picker with standard Emoji groups (filtered via `Paint.hasGlyph()`), 10 emotion-based Kaomoji tabs, and user favorites.
 
 ### 4. Plugins, Bilingual Settings, Fonts, Sound Packs & Update Checker
-- **Dual-Track Plugin System (MKP v1 + Fcitx5 Compatibility)**: Dedicated top-level **Plugins** hub supporting both upstream `fcitx5-android` engine plugins (Rime, Anthy, Hangul, Chewing, Jyutping, ClearURLs, etc.) and the **Metro Open Plugin Protocol ([MKP v1](docs/PLUGIN_PROTOCOL.md))** for third-party sticker/media panels (`InputConnectionCompat.commitContent`), quick toolbar actions, and text transforms with zero background residency.
+- **Dual-Track Functional Extensions (`.mkaddon` + Fcitx5 Engine Plugins)**: Dedicated top-level **Plugins** hub supporting zero-APK, launcher-free **`.mkaddon` functional packages** ([spec](docs/MKADDON_SPEC.md)) for in-keyboard sticker/GIF panels (`FileProvider` + `commitContent`) and declarative quick-action/text-transform panels (with folder-to-pack creation and `.mkaddon` export), alongside upstream `fcitx5-android` engine plugins (Rime, Anthy, Hangul, Chewing, Jyutping, ClearURLs, etc.) and external [MKP v1](docs/PLUGIN_PROTOCOL.md) apps.
 - **Unified Dark Metro Settings**: Organizes Metro controls and upstream Fcitx5 settings into Appearance & Layout, Input & Gestures (including Clipboard History and Typing Adaptation), Cursor & Pointing Stick, Pinyin & Dictionaries, Phrases & Expressions (with a unified 3-tab Custom Phrases / Kaomoji / Emoji manager), Fcitx5 Settings, Plugins, and About on pure-black AMOLED surfaces with 41 white wireframe vector icons. Full Chinese and English localization follows the system locale.
 - **Open-Source Fonts & Sound Packs**: Ships with Microsoft's open-source [Selawik](https://github.com/microsoft/Selawik) (`SIL OFL 1.1`) and 6 recorded open-source mechanical/tick sound packs from [dusklinux/wayclick_soundpacks](https://github.com/dusklinux/wayclick_soundpacks). Users can also import local `.ttf` / `.otf` fonts and external `.zip` sound packs or single audio files.
 - **Zero-Residency Update Checker**: Manual update checks in the About page plus 48-hour automatic checks scheduled via Android's native `JobScheduler` (no persistent background service, foreground notification, or boot receiver). Uses a dedicated low-priority silent notification channel (`IMPORTANCE_LOW`) and can be disabled independently. Network access is used solely for GitHub Releases queries and user-initiated online dictionary downloads; all typing remains offline.

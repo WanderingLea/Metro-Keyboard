@@ -100,10 +100,42 @@ object WpMetroStyle {
         cb.typeface = WpMetroFonts.regular(cb.context)
     }
 
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
     fun applyMetroSeekBar(sb: SeekBar, @ColorInt accent: Int = currentAccent()) {
         sb.progressTintList = ColorStateList.valueOf(accent)
         sb.progressBackgroundTintList = ColorStateList.valueOf(0xFF444444.toInt())
         sb.thumbTintList = ColorStateList.valueOf(Color.WHITE)
+
+        var draggingThumb = false
+        sb.setOnTouchListener { v, event ->
+            val d = v.resources.displayMetrics.density
+            val usableW = (v.width - v.paddingLeft - v.paddingRight).coerceAtLeast(1)
+            val minVal = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) sb.min else 0
+            val span = (sb.max - minVal).coerceAtLeast(1)
+            val frac = ((sb.progress - minVal).toFloat() / span).coerceIn(0f, 1f)
+            val thumbX = v.paddingLeft + usableW * frac
+            val grabHalfW = 24f * d
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    if (kotlin.math.abs(event.x - thumbX) <= grabHalfW) {
+                        draggingThumb = true
+                        v.parent?.requestDisallowInterceptTouchEvent(true)
+                        false // let SeekBar handle smooth drag
+                    } else {
+                        draggingThumb = false
+                        true // swallow track tap without snapping thumb; parent ScrollView can still intercept vertical drag
+                    }
+                }
+                android.view.MotionEvent.ACTION_MOVE -> !draggingThumb
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    val wasDragging = draggingThumb
+                    draggingThumb = false
+                    v.parent?.requestDisallowInterceptTouchEvent(false)
+                    !wasDragging
+                }
+                else -> !draggingThumb
+            }
+        }
     }
 
     fun styleSquareFab(fab: FloatingActionButton, @ColorInt accent: Int = currentAccent()) {

@@ -359,9 +359,9 @@ class WpJoystickSettingsActivity : AppCompatActivity() {
         topRow.addView(hexInput, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         container.addView(topRow)
 
-        val rBar = SeekBar(this).apply { max = 255; progress = Color.red(pickedColor) }
-        val gBar = SeekBar(this).apply { max = 255; progress = Color.green(pickedColor) }
-        val bBar = SeekBar(this).apply { max = 255; progress = Color.blue(pickedColor) }
+        val rBar = SeekBar(this).apply { max = 255; progress = Color.red(pickedColor); WpMetroStyle.applyMetroSeekBar(this) }
+        val gBar = SeekBar(this).apply { max = 255; progress = Color.green(pickedColor); WpMetroStyle.applyMetroSeekBar(this) }
+        val bBar = SeekBar(this).apply { max = 255; progress = Color.blue(pickedColor); WpMetroStyle.applyMetroSeekBar(this) }
 
         fun applyColor(c: Int, syncHex: Boolean, syncBars: Boolean) {
             pickedColor = c or (0xFF shl 24)

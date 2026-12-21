@@ -16,8 +16,11 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import org.fcitx.fcitx5.android.core.reloadPinyinDict
 import org.fcitx.fcitx5.android.daemon.FcitxDaemon
 import org.fcitx.fcitx5.android.data.clipboard.ClipboardManager
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
@@ -144,6 +147,14 @@ class FcitxApplication : Application() {
         if (!isDirectBootMode) {
             org.fcitx.fcitx5.android.updater.WpUpdateChecker.syncSchedule(this)
             org.fcitx.fcitx5.android.data.pinyin.OnlineDictCatalog.syncWeeklyWifiSchedule(this)
+            coroutineScope.launch(Dispatchers.IO) {
+                val fixed = org.fcitx.fcitx5.android.data.pinyin.OnlineDictCatalog.repairPoisonedDictWeightsIfNeeded()
+                if (fixed > 0) {
+                    FcitxDaemon.getFirstConnectionOrNull()?.runOnReady {
+                        reloadPinyinDict()
+                    }
+                }
+            }
         }
         ContextCompat.registerReceiver(
             this,

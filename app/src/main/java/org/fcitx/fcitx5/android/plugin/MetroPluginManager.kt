@@ -12,6 +12,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
@@ -20,12 +22,15 @@ import androidx.core.content.ContextCompat
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.input.FcitxInputMethodService
 import org.fcitx.fcitx5.android.input.wm.InputWindowManager
+import org.fcitx.fcitx5.android.input.wp.WpAddonDetailActivity
 import org.fcitx.fcitx5.android.input.wp.WpL10n
+import org.fcitx.fcitx5.android.input.wp.WpPluginActionWindow
 import org.fcitx.fcitx5.android.input.wp.WpPluginStickerWindow
 import org.fcitx.fcitx5.android.utils.appContext
 import org.json.JSONObject
 import org.xmlpull.v1.XmlPullParser
 import timber.log.Timber
+import java.io.File
 
 object MetroPluginManager {
 
@@ -42,12 +47,26 @@ object MetroPluginManager {
     const val METHOD_PING = "ping"
 
     private const val PREFS_NAME = "wp_metro_plugins"
+    private const val KEY_ADDON_REV = "__addon_revision__"
 
     @Volatile
     private var cachedPlugins: List<MetroPluginDescriptor> = emptyList()
 
+    @Volatile
+    private var cachedRevision: Long = -1L
+
     private fun prefs(ctx: Context = appContext) =
         ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun notifyAddonsChanged(ctx: Context = appContext) {
+        val next = prefs(ctx).getLong(KEY_ADDON_REV, 0L) + 1L
+        prefs(ctx).edit().putLong(KEY_ADDON_REV, next).apply()
+        cachedRevision = -1L
+    }
+
+    fun removeUserConfig(pluginId: String, ctx: Context = appContext) {
+        prefs(ctx).edit().remove(pluginId).apply()
+    }
 
     data class PluginUserConfig(
         val enabled: Boolean = true,
@@ -86,8 +105,10 @@ object MetroPluginManager {
     }
 
     fun getPlugins(forceRefresh: Boolean = false, ctx: Context = appContext): List<MetroPluginDescriptor> {
-        if (forceRefresh || cachedPlugins.isEmpty()) {
+        val rev = prefs(ctx).getLong(KEY_ADDON_REV, 0L)
+        if (forceRefresh || cachedRevision != rev) {
             cachedPlugins = discoverPlugins(ctx)
+            cachedRevision = rev
         }
         return cachedPlugins
     }
@@ -107,6 +128,43 @@ object MetroPluginManager {
     fun discoverPlugins(ctx: Context = appContext): List<MetroPluginDescriptor> {
         val pm = ctx.packageManager
         val discovered = LinkedHashMap<String, MetroPluginDescriptor>()
+
+        // 0. Load installed .mkaddon functional packages first
+        for (addon in MetroAddonManager.listInstalledAddons(ctx)) {
+            val cap = when (addon.type) {
+                MetroAddonManager.TYPE_STICKER_PACK -> MetroPluginCapability.STICKER_PANEL
+                MetroAddonManager.TYPE_ACTION_PANEL -> MetroPluginCapability.ACTION_PANEL
+                else -> continue
+            }
+            val officialIcon = when (addon.type) {
+                MetroAddonManager.TYPE_STICKER_PACK -> R.drawable.ic_wp_sticker_24
+                MetroAddonManager.TYPE_ACTION_PANEL -> R.drawable.ic_wp_tool_24
+                else -> R.drawable.ic_wp_plugin_24
+            }
+            discovered["mkaddon:${addon.id}"] = MetroPluginDescriptor(
+                id = addon.id,
+                packageName = "mkaddon",
+                name = addon.name,
+                versionName = addon.version,
+                description = addon.description,
+                apiVersion = PROTOCOL_VERSION,
+                capabilities = setOf(cap),
+                providerAuthority = null,
+                settingsAction = null,
+                settingsActivity = null,
+                actionIntent = null,
+                defaultPlacement = addon.defaultPlacement,
+                pluginIconResId = 0,
+                officialIconRes = officialIcon,
+                isOfficialCurated = false,
+                source = PluginSource.MKADDON,
+                author = addon.author,
+                addonType = addon.type,
+                customIconPath = addon.iconFile?.absolutePath,
+                directExecute = addon.directExecute,
+                itemCount = addon.itemCount
+            )
+        }
 
         fun parsePackage(pkgName: String, metaData: Bundle?, fallbackAuthority: String?) {
             if (pkgName.isBlank() || pkgName == ctx.packageName) return
@@ -167,7 +225,9 @@ object MetroPluginManager {
         }.onFailure { Timber.w(it, "MetroPluginManager: service scan failed") }
 
         val list = discovered.values.sortedWith(
-            compareByDescending<MetroPluginDescriptor> { it.isOfficialCurated }.thenBy { it.name.lowercase() }
+            compareByDescending<MetroPluginDescriptor> { it.isMkAddon }
+                .thenByDescending { it.isOfficialCurated }
+                .thenBy { it.name.lowercase() }
         )
         cachedPlugins = list
         return list
@@ -302,6 +362,24 @@ object MetroPluginManager {
      */
     fun resolveIconDrawable(ctx: Context, plugin: MetroPluginDescriptor): Drawable? {
         val cfg = getUserConfig(plugin, ctx)
+        if (plugin.isMkAddon) {
+            if (!plugin.customIconPath.isNullOrBlank()) {
+                val f = File(plugin.customIconPath)
+                if (f.isFile) {
+                    runCatching {
+                        BitmapFactory.decodeFile(f.absolutePath)?.let { bmp ->
+                            return BitmapDrawable(ctx.resources, bmp).mutate()
+                        }
+                    }
+                }
+            }
+            val resId = when (plugin.addonType) {
+                MetroAddonManager.TYPE_STICKER_PACK -> R.drawable.ic_wp_sticker_24
+                MetroAddonManager.TYPE_ACTION_PANEL -> R.drawable.ic_wp_tool_24
+                else -> R.drawable.ic_wp_plugin_24
+            }
+            return ContextCompat.getDrawable(ctx, resId)?.mutate()
+        }
         if (plugin.officialIconRes != null && cfg.useOfficialIcon) {
             return ContextCompat.getDrawable(ctx, plugin.officialIconRes)?.mutate()
         }
@@ -314,6 +392,7 @@ object MetroPluginManager {
         }
         val fallbackRes = when {
             MetroPluginCapability.STICKER_PANEL in plugin.capabilities -> R.drawable.ic_wp_sticker_24
+            MetroPluginCapability.ACTION_PANEL in plugin.capabilities -> R.drawable.ic_wp_tool_24
             else -> R.drawable.ic_wp_plugin_24
         }
         return ContextCompat.getDrawable(ctx, fallbackRes)?.mutate()
@@ -323,6 +402,15 @@ object MetroPluginManager {
      * Opens the plugin's own Settings screen if declared, or launches the plugin app as fallback.
      */
     fun openPluginSettings(ctx: Context, plugin: MetroPluginDescriptor): Boolean {
+        if (plugin.isMkAddon) {
+            return runCatching {
+                ctx.startActivity(Intent(ctx, WpAddonDetailActivity::class.java).apply {
+                    putExtra(WpAddonDetailActivity.EXTRA_ADDON_ID, plugin.id)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                })
+                true
+            }.getOrDefault(false)
+        }
         val intents = buildList {
             if (!plugin.settingsActivity.isNullOrBlank()) {
                 val cls = if (plugin.settingsActivity.startsWith(".")) {
@@ -369,6 +457,16 @@ object MetroPluginManager {
         when {
             plugin.hasStickerPanel -> {
                 windowManager.attachWindow(WpPluginStickerWindow(plugin))
+            }
+            plugin.hasActionPanel -> {
+                if (plugin.directExecute) {
+                    val actions = MetroAddonManager.loadActions(ctx, plugin.id)
+                    if (actions.size == 1) {
+                        MetroAddonManager.executeAction(ctx, service, actions.first())
+                        return
+                    }
+                }
+                windowManager.attachWindow(WpPluginActionWindow(plugin))
             }
             plugin.hasTextTransform -> {
                 val auth = plugin.providerAuthority ?: return

@@ -3,10 +3,10 @@
  * SPDX-FileCopyrightText: Copyright 2026 Metro Keyboard Contributors
  *
  * Centralized AMOLED pure-black Metro Plugin Manager:
- * - Tab 1: Metro Keyboard Open Plugins (MKP v1) — installed plugins, placement (Quick Toolbar /
- *          Secondary Menu / Hidden), privacy permission, plugin settings, and Official Curated Catalog.
- * - Tab 2: Fcitx5 Native Engine Plugins — compatible with both Metro Keyboard and upstream
- *          fcitx5-android engine plugins (Rime, Anthy, Hangul, Chewing, Jyutping, ClearURLs, etc.).
+ * - Tab 1: Metro Extensions (.mkaddon functional packages + MKP v1 external apps)
+ *          Supports importing .mkaddon files, creating sticker packs from local folders,
+ *          managing/exporting/uninstalling add-ons, and configuring keyboard placement.
+ * - Tab 2: Fcitx5 Native Engine Plugins (Rime, Anthy, Hangul, Chewing, Jyutping, ClearURLs, etc.).
  */
 package org.fcitx.fcitx5.android.input.wp
 
@@ -24,11 +24,16 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import org.fcitx.fcitx5.android.R
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.core.data.DataManager
+import org.fcitx.fcitx5.android.plugin.MetroAddonManager
 import org.fcitx.fcitx5.android.plugin.MetroPluginDescriptor
 import org.fcitx.fcitx5.android.plugin.MetroPluginManager
 import org.fcitx.fcitx5.android.plugin.OfficialPluginCatalog
@@ -47,6 +52,54 @@ class WpPluginManagerActivity : AppCompatActivity() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).roundToInt()
     private fun tr(zh: String, en: String): String = WpL10n.t(this, zh, en)
+
+    private val importAddonLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        startActivity(Intent(this, WpAddonImportActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            data = uri
+            putExtra(WpAddonImportActivity.EXTRA_FROM_MANAGER, true)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        })
+    }
+
+    private val folderToStickerLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri ->
+        if (treeUri == null) return@registerForActivityResult
+        Toast.makeText(
+            this,
+            tr("正在扫描文件夹并生成表情包扩展…", "Scanning folder to create sticker pack..."),
+            Toast.LENGTH_SHORT
+        ).show()
+        lifecycleScope.launch {
+            val res = withContext(Dispatchers.IO) {
+                MetroAddonManager.createStickerAddonFromFolder(this@WpPluginManagerActivity, treeUri)
+            }
+            res.fold(
+                onSuccess = { installed ->
+                    Toast.makeText(
+                        this@WpPluginManagerActivity,
+                        tr(
+                            "已创建「${installed.name}」（${installed.itemCount} 张图片）",
+                            "Created \"${installed.name}\" (${installed.itemCount} images)"
+                        ),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    renderContent()
+                },
+                onFailure = { err ->
+                    Toast.makeText(
+                        this@WpPluginManagerActivity,
+                        err.message ?: tr("创建失败", "Failed to create pack"),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            )
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,7 +126,6 @@ class WpPluginManagerActivity : AppCompatActivity() {
             accent
         ) { finish() })
 
-        // WP Pivot tabs: Metro 扩展 (MKP) | Fcitx5 引擎插件
         val pivotRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(20), dp(2), dp(20), dp(10))
@@ -88,7 +140,7 @@ class WpPluginManagerActivity : AppCompatActivity() {
                 renderContent()
             }
         }
-        tabMetro = makeTab(tr("Metro 扩展", "Metro Plugins"), Tab.METRO)
+        tabMetro = makeTab(tr("Metro 扩展", "Metro Add-ons"), Tab.METRO)
         tabFcitx = makeTab(tr("Fcitx5 引擎插件", "Fcitx5 Plugins"), Tab.FCITX5)
         pivotRow.addView(tabMetro)
         pivotRow.addView(tabFcitx)
@@ -130,31 +182,66 @@ class WpPluginManagerActivity : AppCompatActivity() {
     private fun renderMetroPluginsTab() {
         val installed = MetroPluginManager.getPlugins(forceRefresh = true, ctx = this)
 
-        // Top action bar: rescan + protocol link
-        val topRow = LinearLayout(this).apply {
+        // Primary actions: Import .mkaddon | Create sticker pack from local folder
+        val primaryRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, dp(10))
+            setPadding(0, 0, 0, dp(8))
         }
-        topRow.addView(WpMetroViews.button(this, tr("重新扫描插件", "Rescan Plugins"), filled = false, accent = accent) {
+        primaryRow.addView(WpMetroViews.button(
+            this,
+            tr("导入 .mkaddon", "Import .mkaddon"),
+            filled = true,
+            accent = accent
+        ) {
+            importAddonLauncher.launch(arrayOf("*/*"))
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        primaryRow.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
+        primaryRow.addView(WpMetroViews.button(
+            this,
+            tr("从文件夹建表情包", "Folder → Stickers"),
+            filled = false,
+            accent = accent
+        ) {
+            folderToStickerLauncher.launch(null)
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        bodyContainer.addView(primaryRow)
+
+        // Secondary links: Rescan & Specs
+        val linkRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(2), 0, dp(10))
+        }
+        fun makeLink(text: String, onClick: () -> Unit) = TextView(this).apply {
+            this.text = text
+            textSize = 12.5f
+            typeface = WpMetroFonts.regular(this@WpPluginManagerActivity)
+            setTextColor(accent)
+            setPadding(0, dp(4), dp(18), dp(4))
+            setOnClickListener { onClick() }
+        }
+        linkRow.addView(makeLink(tr("重新扫描", "Rescan")) {
             renderContent()
             Toast.makeText(
                 this,
-                tr("已扫描到 ${MetroPluginManager.getPlugins(false, this).size} 个 Metro 扩展", "Found ${MetroPluginManager.getPlugins(false, this).size} Metro plugin(s)"),
+                tr("当前共 ${MetroPluginManager.getPlugins(false, this).size} 个 Metro 扩展", "Found ${MetroPluginManager.getPlugins(false, this).size} Metro add-on(s)"),
                 Toast.LENGTH_SHORT
             ).show()
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        topRow.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
-        topRow.addView(WpMetroViews.button(this, tr("MKP v1 协议 ↗", "MKP v1 Spec ↗"), filled = false, accent = accent) {
+        })
+        linkRow.addView(makeLink(tr(".mkaddon 规范 ↗", ".mkaddon Spec ↗")) {
+            openUrl("https://github.com/WanderingLea/Metro-Keyboard/blob/main/docs/MKADDON_SPEC.md")
+        })
+        linkRow.addView(makeLink(tr("MKP v1 ↗", "MKP v1 ↗")) {
             openUrl("https://github.com/WanderingLea/Metro-Keyboard/blob/main/docs/PLUGIN_PROTOCOL.md")
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        bodyContainer.addView(topRow)
+        })
+        bodyContainer.addView(linkRow)
 
         bodyContainer.addView(WpMetroViews.sectionHeader(
             this,
-            tr("已安装的 Metro 扩展 (${installed.size})", "Installed Metro Plugins (${installed.size})"),
+            tr("已安装的扩展 (${installed.size})", "Installed Add-ons (${installed.size})"),
             accent,
-            topMarginDp = 6
+            topMarginDp = 4
         ))
 
         if (installed.isEmpty()) {
@@ -169,15 +256,15 @@ class WpPluginManagerActivity : AppCompatActivity() {
                 }
             }
             emptyCard.addView(TextView(this).apply {
-                text = tr("当前尚未安装 Metro Keyboard 扩展插件", "No Metro Keyboard plugins installed yet")
+                text = tr("当前尚未导入扩展", "No add-ons installed yet")
                 textSize = 15f
                 typeface = WpMetroFonts.semibold(this@WpPluginManagerActivity)
                 setTextColor(Color.WHITE)
             })
             emptyCard.addView(TextView(this).apply {
                 text = tr(
-                    "Metro 开放插件协议（MKP v1）支持外部应用按需接入表情包/图库面板（直接发图）、工具栏快捷动作、文本转换与扩展能力，无需悬浮球或常驻后台。安装兼容应用后会自动出现在这里。",
-                    "The Metro Open Plugin Protocol (MKP v1) lets compatible apps add sticker/media panels (direct image insertion), toolbar actions, and text transforms with zero background residency."
+                    "直接打开 .mkaddon 扩展包或点击上方按钮导入，可为键盘添加表情包面板与快捷工具拓展，无需安装额外 APK。",
+                    "Open any .mkaddon file or tap above to add sticker panels and quick action tools without installing extra APKs."
                 )
                 textSize = 12.5f
                 typeface = WpMetroFonts.regular(this@WpPluginManagerActivity)
@@ -194,96 +281,63 @@ class WpPluginManagerActivity : AppCompatActivity() {
             }
         }
 
-        // === Official Curated Registry ===
-        bodyContainer.addView(WpMetroViews.sectionHeader(
-            this,
-            tr("官方收录与生态兼容库", "Official Curated Catalog"),
-            accent,
-            topMarginDp = 18
-        ))
-        bodyContainer.addView(TextView(this).apply {
-            text = tr(
-                "完成 MKP v1 兼容并经官方收录的应用，将自动获得一套贴合 Metro Keyboard 纯白线框风格的专属图标，并在此展示。",
-                "Apps adopting MKP v1 and curated here receive a custom pure-white Metro wireframe icon matching the keyboard UI."
-            )
-            textSize = 12f
-            typeface = WpMetroFonts.regular(this@WpPluginManagerActivity)
-            setTextColor(0xFF8E8E8E.toInt())
-            setPadding(0, 0, 0, dp(10))
-        })
-
-        for (entry in OfficialPluginCatalog.entries) {
-            val isInstalled = installed.any {
-                it.packageName.equals(entry.packageName, ignoreCase = true) || it.id == entry.id
-            }
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(14), dp(12), dp(14), dp(12))
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = 0f
-                    setColor(0xFF0C0C0C.toInt())
-                    setStroke(dp(1), if (isInstalled) accent else 0xFF262626.toInt())
+        if (OfficialPluginCatalog.entries.isNotEmpty()) {
+            bodyContainer.addView(WpMetroViews.sectionHeader(
+                this,
+                tr("官方收录与生态兼容库", "Official Curated Catalog"),
+                accent,
+                topMarginDp = 18
+            ))
+            for (entry in OfficialPluginCatalog.entries) {
+                val isInstalled = installed.any {
+                    it.packageName.equals(entry.packageName, ignoreCase = true) || it.id == entry.id
                 }
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = 0f
+                        setColor(0xFF0C0C0C.toInt())
+                        setStroke(dp(1), if (isInstalled) accent else 0xFF262626.toInt())
+                    }
+                }
+                val top = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                top.addView(ImageView(this).apply {
+                    setImageResource(entry.officialIconRes)
+                    setColorFilter(Color.WHITE)
+                }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginEnd = dp(12) })
+
+                val titleCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                titleCol.addView(TextView(this).apply {
+                    text = tr(entry.nameZh, entry.nameEn)
+                    textSize = 15.5f
+                    typeface = WpMetroFonts.semibold(this@WpPluginManagerActivity)
+                    setTextColor(Color.WHITE)
+                })
+                titleCol.addView(TextView(this).apply {
+                    text = if (isInstalled) tr("已安装 · 官方收录", "Installed · Official") else tr(entry.statusZh, entry.statusEn)
+                    textSize = 11.5f
+                    typeface = WpMetroFonts.regular(this@WpPluginManagerActivity)
+                    setTextColor(accent)
+                })
+                top.addView(titleCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                card.addView(top)
+                card.addView(TextView(this).apply {
+                    text = tr(entry.descZh, entry.descEn)
+                    textSize = 12.5f
+                    typeface = WpMetroFonts.regular(this@WpPluginManagerActivity)
+                    setTextColor(0xFFA8A8A8.toInt())
+                    setLineSpacing(dp(2).toFloat(), 1f)
+                    setPadding(0, dp(6), 0, dp(8))
+                })
+                bodyContainer.addView(card, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(10) })
             }
-
-            val top = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            top.addView(ImageView(this).apply {
-                setImageResource(entry.officialIconRes)
-                setColorFilter(Color.WHITE)
-            }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginEnd = dp(12) })
-
-            val titleCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            titleCol.addView(TextView(this).apply {
-                text = tr(entry.nameZh, entry.nameEn)
-                textSize = 15.5f
-                typeface = WpMetroFonts.semibold(this@WpPluginManagerActivity)
-                setTextColor(Color.WHITE)
-            })
-            titleCol.addView(TextView(this).apply {
-                text = if (isInstalled) tr("已安装 · 官方收录", "Installed · Official") else tr(entry.statusZh, entry.statusEn)
-                textSize = 11.5f
-                typeface = WpMetroFonts.regular(this@WpPluginManagerActivity)
-                setTextColor(accent)
-            })
-            top.addView(titleCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            card.addView(top)
-
-            card.addView(TextView(this).apply {
-                text = tr(entry.descZh, entry.descEn)
-                textSize = 12.5f
-                typeface = WpMetroFonts.regular(this@WpPluginManagerActivity)
-                setTextColor(0xFFA8A8A8.toInt())
-                setLineSpacing(dp(2).toFloat(), 1f)
-                setPadding(0, dp(6), 0, dp(8))
-            })
-
-            val footer = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            footer.addView(TextView(this).apply {
-                text = entry.capabilities.joinToString(" · ") { tr(it.labelZh, it.labelEn) }
-                textSize = 11f
-                typeface = WpMetroFonts.regular(this@WpPluginManagerActivity)
-                setTextColor(0xFF777777.toInt())
-            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            footer.addView(TextView(this).apply {
-                text = "GitHub ↗"
-                textSize = 12f
-                typeface = WpMetroFonts.regular(this@WpPluginManagerActivity)
-                setTextColor(accent)
-                setPadding(dp(8), dp(4), 0, dp(4))
-                setOnClickListener { openUrl(entry.repoUrl) }
-            })
-            card.addView(footer)
-
-            bodyContainer.addView(card, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(10) })
         }
     }
 
@@ -301,7 +355,6 @@ class WpPluginManagerActivity : AppCompatActivity() {
             }
         }
 
-        // Header: icon + title + official badge + version
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -309,11 +362,17 @@ class WpPluginManagerActivity : AppCompatActivity() {
         header.addView(ImageView(this).apply {
             val icon = MetroPluginManager.resolveIconDrawable(this@WpPluginManagerActivity, plugin)
             setImageDrawable(icon)
-            setColorFilter(Color.WHITE)
+            if (plugin.customIconPath.isNullOrBlank()) {
+                setColorFilter(Color.WHITE)
+            }
         }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginEnd = dp(12) })
 
         val metaCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val badge = if (plugin.isOfficialCurated) tr(" · 官方收录", " · Official") else ""
+        val badge = when {
+            plugin.isMkAddon -> " · .mkaddon"
+            plugin.isOfficialCurated -> tr(" · 官方收录", " · Official")
+            else -> ""
+        }
         metaCol.addView(TextView(this).apply {
             text = "${plugin.name}$badge"
             textSize = 16f
@@ -322,7 +381,21 @@ class WpPluginManagerActivity : AppCompatActivity() {
         })
         metaCol.addView(TextView(this).apply {
             val caps = plugin.capabilities.joinToString(" / ") { tr(it.labelZh, it.labelEn) }
-            text = "${plugin.packageName}  ·  v${plugin.versionName.ifBlank { "1" }}  ·  $caps"
+            val parts = mutableListOf<String>()
+            parts.add(caps)
+            if (plugin.isMkAddon && plugin.itemCount > 0) {
+                parts.add(
+                    if (plugin.addonType == MetroAddonManager.TYPE_STICKER_PACK) {
+                        tr("${plugin.itemCount} 张", "${plugin.itemCount} items")
+                    } else {
+                        tr("${plugin.itemCount} 项", "${plugin.itemCount} actions")
+                    }
+                )
+            }
+            parts.add("v${plugin.versionName.ifBlank { "1.0.0" }}")
+            if (plugin.author.isNotBlank()) parts.add(plugin.author)
+            else if (!plugin.isMkAddon) parts.add(plugin.packageName)
+            text = parts.joinToString("  ·  ")
             textSize = 11.5f
             typeface = WpMetroFonts.regular(this@WpPluginManagerActivity)
             setTextColor(0xFF888888.toInt())
@@ -340,10 +413,9 @@ class WpPluginManagerActivity : AppCompatActivity() {
             })
         }
 
-        // Enable toggle
         card.addView(WpMetroViews.toggleRow(
             this,
-            tr("启用此插件", "Enable plugin"),
+            tr("启用此扩展", "Enable add-on"),
             null,
             cfg.enabled,
             accent
@@ -353,7 +425,6 @@ class WpPluginManagerActivity : AppCompatActivity() {
             renderContent()
         }.first)
 
-        // Entry placement selector: 快捷栏 | 二级菜单 | 仅管理
         card.addView(TextView(this).apply {
             text = tr("键盘入口位置", "Keyboard Entry Placement")
             textSize = 12f
@@ -392,7 +463,6 @@ class WpPluginManagerActivity : AppCompatActivity() {
         }
         card.addView(placeRow)
 
-        // Optional privacy permission toggle for candidate augmentation plugins
         if (plugin.hasCandidateAugment) {
             card.addView(WpMetroViews.toggleRow(
                 this,
@@ -406,7 +476,6 @@ class WpPluginManagerActivity : AppCompatActivity() {
             }.first)
         }
 
-        // Official vs plugin custom icon toggle (if officially curated and plugin also ships its own icon)
         if (plugin.isOfficialCurated && plugin.pluginIconResId != 0) {
             card.addView(WpMetroViews.toggleRow(
                 this,
@@ -421,14 +490,18 @@ class WpPluginManagerActivity : AppCompatActivity() {
             }.first)
         }
 
-        // Open Plugin Settings button
         val btnRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(10), 0, 0)
         }
+        val manageLabel = if (plugin.isMkAddon) {
+            tr("管理内容与导出 .mkaddon", "Manage & Export .mkaddon")
+        } else {
+            tr("打开插件设置 ↗", "Open Plugin Settings ↗")
+        }
         btnRow.addView(WpMetroViews.button(
             this,
-            tr("打开插件设置 ↗", "Open Plugin Settings ↗"),
+            manageLabel,
             filled = false,
             accent = accent
         ) {
@@ -450,8 +523,8 @@ class WpPluginManagerActivity : AppCompatActivity() {
 
         bodyContainer.addView(TextView(this).apply {
             text = tr(
-                "兼容 Metro Keyboard 专属插件以及原版 fcitx5-android 引擎插件（如 Rime 中州韵、日语 Anthy、韩语 Hangul、注音、粤拼、剪贴板链接清洗等）。",
-                "Compatible with both Metro Keyboard plugins and upstream fcitx5-android engine plugins (Rime, Anthy, Hangul, Chewing, Jyutping, ClearURLs, etc.)."
+                "兼容原版 fcitx5-android 引擎插件（如 Rime 中州韵、日语 Anthy、韩语 Hangul、注音、粤拼、剪贴板链接清洗等）。",
+                "Compatible with upstream fcitx5-android engine plugins (Rime, Anthy, Hangul, Chewing, Jyutping, ClearURLs, etc.)."
             )
             textSize = 12.5f
             typeface = WpMetroFonts.regular(this@WpPluginManagerActivity)

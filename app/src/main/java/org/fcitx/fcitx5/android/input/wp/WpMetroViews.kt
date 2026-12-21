@@ -276,6 +276,8 @@ class WpMetroSlider(
         }
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var draggingThumb = false
+    private var grabOffsetX = 0f
 
     fun setAccent(@ColorInt color: Int) {
         accent = color
@@ -293,10 +295,11 @@ class WpMetroSlider(
     override fun onDraw(canvas: Canvas) {
         val d = resources.displayMetrics.density
         val trackH = 3f * d
-        val thumbW = 10f * d
-        val thumbH = 24f * d
-        val left = thumbW / 2f
-        val right = width - thumbW / 2f
+        val baseThumbW = 10f * d
+        val drawThumbW = if (draggingThumb) 12f * d else baseThumbW
+        val drawThumbH = if (draggingThumb) 26f * d else 24f * d
+        val left = baseThumbW / 2f
+        val right = width - baseThumbW / 2f
         val cy = height / 2f
         val x = left + (right - left) * value
 
@@ -307,20 +310,45 @@ class WpMetroSlider(
         canvas.drawRect(left, cy - trackH / 2f, x, cy + trackH / 2f, paint)
 
         paint.color = Color.WHITE
-        canvas.drawRect(x - thumbW / 2f, cy - thumbH / 2f, x + thumbW / 2f, cy + thumbH / 2f, paint)
+        canvas.drawRect(x - drawThumbW / 2f, cy - drawThumbH / 2f, x + drawThumbW / 2f, cy + drawThumbH / 2f, paint)
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        val d = resources.displayMetrics.density
+        val baseThumbW = 10f * d
+        val left = baseThumbW / 2f
+        val right = width - baseThumbW / 2f
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+            MotionEvent.ACTION_DOWN -> {
+                if (right <= left) return false
+                val thumbX = left + (right - left) * value
+                val grabHalfW = 24f * d
+                if (kotlin.math.abs(event.x - thumbX) > grabHalfW) {
+                    // Touch landed on empty track — do not jump thumb; let parent ScrollView scroll vertically
+                    draggingThumb = false
+                    return false
+                }
+                draggingThumb = true
+                grabOffsetX = event.x - thumbX
                 parent?.requestDisallowInterceptTouchEvent(true)
-                updateFromX(event.x)
+                invalidate()
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!draggingThumb) return false
+                parent?.requestDisallowInterceptTouchEvent(true)
+                updateFromX(event.x - grabOffsetX)
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (!draggingThumb) return false
+                draggingThumb = false
                 parent?.requestDisallowInterceptTouchEvent(false)
-                onValueCommitted?.invoke(value)
+                invalidate()
+                if (event.actionMasked == MotionEvent.ACTION_UP) {
+                    onValueCommitted?.invoke(value)
+                }
                 return true
             }
         }

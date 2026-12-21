@@ -7,8 +7,11 @@ package org.fcitx.fcitx5.android.data.pinyin
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.data.DataManager
 import org.fcitx.fcitx5.android.data.pinyin.dict.BuiltinDictionary
+import org.fcitx.fcitx5.android.data.pinyin.dict.DictWeightNormalizer
 import org.fcitx.fcitx5.android.data.pinyin.dict.LibIMEDictionary
 import org.fcitx.fcitx5.android.data.pinyin.dict.PinyinDictionary
+import org.fcitx.fcitx5.android.data.pinyin.dict.RimeYamlDictionary
+import org.fcitx.fcitx5.android.data.pinyin.dict.TextDictionary
 import org.fcitx.fcitx5.android.utils.appContext
 import org.fcitx.fcitx5.android.utils.errorArg
 import timber.log.Timber
@@ -60,19 +63,29 @@ object PinyinDictManager {
         return builtin + user
     }
 
-    fun importFromFile(file: File): Result<LibIMEDictionary> = runCatching {
+    fun importFromFile(
+        file: File,
+        tier: DictWeightNormalizer.WeightTier = DictWeightNormalizer.WeightTier.GENERAL
+    ): Result<LibIMEDictionary> = runCatching {
         val raw =
             PinyinDictionary.new(file) ?: errorArg(R.string.exception_dict_filename, file.path)
         // convert to libime format in dictionaries dir
         // preserve original file name (strip `.dict.yaml` cleanly)
         val baseName = raw.name
-        val new = raw.toLibIMEDictionary(
-            File(
-                pinyinDicDir,
-                baseName + ".${PinyinDictionary.Type.LibIME.ext}"
-            )
+        val destFile = File(
+            pinyinDicDir,
+            baseName + ".${PinyinDictionary.Type.LibIME.ext}"
         )
-        Timber.d("Converted $raw to $new")
+        val new = when (raw) {
+            is RimeYamlDictionary -> raw.toLibIMEDictionary(destFile, tier)
+            is TextDictionary -> raw.toLibIMEDictionary(destFile, tier)
+            else -> raw.toLibIMEDictionary(destFile)
+        }
+        // Mandatory admission gate for precompiled binary .dict & .scel imports as well
+        if (raw !is RimeYamlDictionary && raw !is TextDictionary) {
+            DictWeightNormalizer.normalizeBinaryDictInPlace(new.file, tier)
+        }
+        Timber.d("Converted $raw to $new (tier=$tier)")
         new
     }
 

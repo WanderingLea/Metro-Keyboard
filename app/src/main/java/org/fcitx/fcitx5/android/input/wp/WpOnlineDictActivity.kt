@@ -11,6 +11,7 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
@@ -28,24 +29,34 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.core.reloadPinyinDict
 import org.fcitx.fcitx5.android.daemon.FcitxConnection
 import org.fcitx.fcitx5.android.daemon.FcitxDaemon
 import org.fcitx.fcitx5.android.data.pinyin.OnlineDictCatalog
+import org.fcitx.fcitx5.android.data.pinyin.PinyinDictManager
+import org.fcitx.fcitx5.android.data.pinyin.dict.BuiltinDictionary
+import org.fcitx.fcitx5.android.data.pinyin.dict.LibIMEDictionary
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.updater.WpUpdateChecker
 import org.fcitx.fcitx5.android.utils.formatDateTime
+import java.io.File
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * AMOLED pure-black Metro Online Open-Source Dictionary Hub.
- * Strictly on-demand by default, with lightweight HEAD/Release update checking, one-tap Update All,
- * and an optional weekly Wi-Fi-only JobScheduler check (default off, zero background residency).
+ * Unified AMOLED pure-black Metro Dictionary Hub:
+ * - First tab ("已安装"): manage all local dictionaries (enable/disable, delete, import local
+ *   .dict / .scel / .txt / Rime .dict.yaml), showing both local update time and remote update time.
+ * - Explore tabs: search, download, and update open-source GitHub dictionaries on demand.
+ * - Entire control block (update card, search bar, category tabs) scrolls together with the list
+ *   so the viewport stays unobstructed while browsing.
  */
 class WpOnlineDictActivity : AppCompatActivity() {
 
-    private var selectedCategory = OnlineDictCatalog.Category.ALL
+    private var selectedCategory = OnlineDictCatalog.Category.INSTALLED
     private var queryText = ""
     private val activeDownloads = HashMap<String, String>() // entry.id -> status text
     private var isCheckingUpdates = false
@@ -65,6 +76,13 @@ class WpOnlineDictActivity : AppCompatActivity() {
         }
     }
 
+    private val importLocalDictLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        importLocalDictUri(uri)
+    }
+
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).roundToInt()
     private fun tr(zh: String, en: String): String = WpL10n.t(this, zh, en)
 
@@ -77,6 +95,10 @@ class WpOnlineDictActivity : AppCompatActivity() {
         accent = WpMetroStyle.currentAccent()
         fcitxConn = runCatching { FcitxDaemon.connect(javaClass.name) }.getOrNull()
 
+        // Default to Installed tab when user already has local dicts, otherwise All to explore
+        val hasUserDicts = PinyinDictManager.listDictionaries().any { it is LibIMEDictionary }
+        selectedCategory = if (hasUserDicts) OnlineDictCatalog.Category.INSTALLED else OnlineDictCatalog.Category.ALL
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.BLACK)
@@ -87,39 +109,33 @@ class WpOnlineDictActivity : AppCompatActivity() {
             insets
         }
 
+        // Keep only the compact page header fixed; everything else scrolls smoothly out of the way
         root.addView(WpMetroViews.pageHeader(
             this,
             "METRO KEYBOARD",
-            tr("在线开源词库", "Online Dictionaries"),
+            tr("词库管理", "Dictionaries"),
             accent
         ) { finish() })
 
-        // Transparent privacy note + update bar + search bar
-        val controls = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(4), dp(20), dp(8))
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(Color.BLACK)
+            isFillViewport = true
         }
-        controls.addView(TextView(this).apply {
-            text = tr(
-                "按需从 GitHub 下载开源词库并自动编译为 .dict（无后台常驻，点击下载或检查更新才联网）",
-                "Downloads open-source dictionaries from GitHub on demand and compiles to .dict (zero background residency)"
-            )
-            textSize = 12f
-            typeface = WpMetroFonts.regular(this@WpOnlineDictActivity)
-            setTextColor(0xFF9A9A9A.toInt())
-            setPadding(0, 0, 0, dp(8))
-        })
+        val scrollBody = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(4), dp(20), dp(36))
+        }
 
         updateBarContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        controls.addView(updateBarContainer, LinearLayout.LayoutParams(
+        scrollBody.addView(updateBarContainer, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = dp(10) })
 
         val searchBox = EditText(this).apply {
-            hint = tr("搜索词库名称、地名、人名、医学、诗词…", "Search dictionaries (places, names, medical, poetry...)")
+            hint = tr("搜索已安装或在线词库（维基、雾凇、地名、人名、诗词…）", "Search installed or online dictionaries...")
             setHintTextColor(0xFF6E6E6E.toInt())
             setTextColor(Color.WHITE)
             textSize = 14f
@@ -141,7 +157,7 @@ class WpOnlineDictActivity : AppCompatActivity() {
                 override fun afterTextChanged(s: Editable?) {}
             })
         }
-        controls.addView(searchBox, LinearLayout.LayoutParams(
+        scrollBody.addView(searchBox, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = dp(10) })
@@ -153,18 +169,20 @@ class WpOnlineDictActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
         }
         tabScroll.addView(tabRow)
-        controls.addView(tabScroll)
-        root.addView(controls)
+        scrollBody.addView(tabScroll, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(10) })
 
-        val scroll = ScrollView(this).apply {
-            setBackgroundColor(Color.BLACK)
-            isFillViewport = true
-        }
         listContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(4), dp(20), dp(36))
         }
-        scroll.addView(listContainer)
+        scrollBody.addView(listContainer, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+
+        scroll.addView(scrollBody)
         root.addView(scroll, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             0,
@@ -178,11 +196,20 @@ class WpOnlineDictActivity : AppCompatActivity() {
         renderList()
     }
 
+    override fun onDestroy() {
+        runCatching { FcitxDaemon.disconnect(javaClass.name) }
+        super.onDestroy()
+    }
+
+    private fun userDictCount(): Int =
+        PinyinDictManager.listDictionaries().count { it is LibIMEDictionary }
+
     private fun renderUpdateBar() {
         updateBarContainer.removeAllViews()
-        val installed = OnlineDictCatalog.installedEntries()
+        val installedOnline = OnlineDictCatalog.installedEntries()
         val updatable = OnlineDictCatalog.updatableEntries()
         val lastCheckMs = OnlineDictCatalog.lastCheckTimeMs()
+        val localCount = userDictCount()
         val internal = AppPrefs.getInstance().internal
 
         val box = LinearLayout(this).apply {
@@ -198,21 +225,17 @@ class WpOnlineDictActivity : AppCompatActivity() {
 
         val statusText = when {
             updateStatusOverride != null -> updateStatusOverride!!
-            installed.isEmpty() -> tr(
-                "尚未安装在线开源词库",
-                "No online dictionaries installed yet"
-            )
             updatable.isNotEmpty() -> tr(
-                "已安装 ${installed.size} 个 · 发现 ${updatable.size} 个词库有新版本",
-                "${installed.size} installed · ${updatable.size} update(s) available"
+                "本地共 $localCount 个词库 · 发现 ${updatable.size} 个在线词库有更新",
+                "$localCount local dict(s) · ${updatable.size} online update(s) available"
             )
             lastCheckMs > 0L -> tr(
-                "已安装 ${installed.size} 个 · 均为最新（上次检查：${formatDateTime(lastCheckMs)}）",
-                "${installed.size} installed · Up to date (last checked: ${formatDateTime(lastCheckMs)})"
+                "本地共 $localCount 个词库 · 上次抓取：${formatDateTime(lastCheckMs)}",
+                "$localCount local dict(s) · Last checked: ${formatDateTime(lastCheckMs)}"
             )
             else -> tr(
-                "已安装 ${installed.size} 个在线词库 · 可通过 HEAD/Release 轻量比对更新",
-                "${installed.size} installed · Lightweight HEAD/Release update check available"
+                "本地共 $localCount 个词库（其中在线词库 ${installedOnline.size} 个）",
+                "$localCount local dict(s) (${installedOnline.size} from online hub)"
             )
         }
 
@@ -224,49 +247,48 @@ class WpOnlineDictActivity : AppCompatActivity() {
             setTextColor(if (updatable.isNotEmpty() || isCheckingUpdates || isBatchUpdating) accent else 0xFFD0D0D0.toInt())
         })
 
-        if (installed.isNotEmpty()) {
-            val btnRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(8), 0, dp(4))
-            }
-
-            val checkLabel = if (isCheckingUpdates) {
-                tr("正在检查…", "Checking...")
-            } else {
-                tr("检查词库更新", "Check Updates")
-            }
-            btnRow.addView(WpMetroViews.button(this, checkLabel, filled = false, accent = accent) {
-                if (!isCheckingUpdates && !isBatchUpdating) {
-                    runCheckUpdates()
-                }
-            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-
-            if (updatable.isNotEmpty()) {
-                btnRow.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
-                val batchLabel = if (isBatchUpdating) {
-                    tr("更新中…", "Updating...")
-                } else {
-                    tr("一键更新全部 (${updatable.size})", "Update All (${updatable.size})")
-                }
-                btnRow.addView(WpMetroViews.button(this, batchLabel, filled = true, accent = accent) {
-                    if (!isBatchUpdating && !isCheckingUpdates) {
-                        runBatchUpdate(updatable)
-                    }
-                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            }
-
-            box.addView(btnRow)
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8), 0, dp(2))
         }
 
-        // Optional weekly Wi-Fi-only JobScheduler check toggle (default OFF, zero background residency)
+        val checkLabel = if (isCheckingUpdates) {
+            tr("正在抓取远端…", "Checking...")
+        } else {
+            tr("检查更新与远端时间", "Check Updates")
+        }
+        btnRow.addView(WpMetroViews.button(this, checkLabel, filled = false, accent = accent) {
+            if (!isCheckingUpdates && !isBatchUpdating) {
+                runCheckUpdates()
+            }
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
+        btnRow.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
+
+        if (updatable.isNotEmpty()) {
+            val batchLabel = if (isBatchUpdating) {
+                tr("更新中…", "Updating...")
+            } else {
+                tr("一键更新 (${updatable.size})", "Update All (${updatable.size})")
+            }
+            btnRow.addView(WpMetroViews.button(this, batchLabel, filled = true, accent = accent) {
+                if (!isBatchUpdating && !isCheckingUpdates) {
+                    runBatchUpdate(updatable)
+                }
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        } else {
+            btnRow.addView(WpMetroViews.button(this, tr("导入本地词库", "Import Local"), filled = false, accent = accent) {
+                importLocalDictLauncher.launch(arrayOf("*/*"))
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+
+        box.addView(btnRow)
+
         val (wifiToggleRow, _) = WpMetroViews.toggleRow(
             context = this,
             title = tr("每周仅 Wi-Fi 自动检查词库更新", "Weekly Wi-Fi-only dict update check"),
-            summary = tr(
-                "仅在 Wi-Fi 下比对元数据，不自动下载大文件、不常驻后台",
-                "Checks metadata on Wi-Fi only; never auto-downloads"
-            ),
+            summary = null,
             initial = internal.wpAutoCheckDictUpdate.getValue(),
             accent = accent
         ) { enabled ->
@@ -283,16 +305,62 @@ class WpOnlineDictActivity : AppCompatActivity() {
         updateBarContainer.addView(box)
     }
 
+    private fun importLocalDictUri(uri: Uri) {
+        val displayName = queryDisplayName(uri) ?: "imported.dict"
+        Toast.makeText(
+            this,
+            tr("正在导入并编译：$displayName…", "Importing $displayName..."),
+            Toast.LENGTH_SHORT
+        ).show()
+
+        lifecycleScope.launch {
+            val res = withContext(Dispatchers.IO) {
+                runCatching {
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        PinyinDictManager.importFromInputStream(input, displayName).getOrThrow()
+                    } ?: error(tr("无法读取所选文件", "Could not open file"))
+                }
+            }
+            res.onSuccess { dict ->
+                reloadEngineDicts()
+                selectedCategory = OnlineDictCatalog.Category.INSTALLED
+                renderUpdateBar()
+                renderTabs()
+                renderList()
+                Toast.makeText(
+                    this@WpOnlineDictActivity,
+                    tr("已导入词库：${dict.name}", "Imported dictionary: ${dict.name}"),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }.onFailure { err ->
+                Toast.makeText(
+                    this@WpOnlineDictActivity,
+                    tr(
+                        "导入失败（支持 .dict / .scel / .txt / .dict.yaml）：${err.localizedMessage ?: err.javaClass.simpleName}",
+                        "Import failed: ${err.localizedMessage ?: err.javaClass.simpleName}"
+                    ),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    private fun queryDisplayName(uri: Uri): String? = runCatching {
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+    }.getOrNull()
+
     private fun runCheckUpdates() {
         isCheckingUpdates = true
-        updateStatusOverride = tr("正在比对已安装词库远端版本…", "Checking remote metadata for installed dictionaries...")
+        updateStatusOverride = tr("正在抓取远端词库更新时间…", "Fetching remote dictionary timestamps...")
         renderUpdateBar()
 
         lifecycleScope.launch {
-            val summary = OnlineDictCatalog.checkUpdatesForInstalled { checked, total, current ->
+            val summary = OnlineDictCatalog.checkUpdatesForInstalled(includeAllRemoteDates = true) { checked, total, current ->
                 runOnUiThread {
                     updateStatusOverride = tr(
-                        "正在检查 ($checked/$total)：${current.nameZh}…",
+                        "正在抓取 ($checked/$total)：${current.nameZh}…",
                         "Checking ($checked/$total): ${current.nameEn}..."
                     )
                     renderUpdateBar()
@@ -301,21 +369,21 @@ class WpOnlineDictActivity : AppCompatActivity() {
             isCheckingUpdates = false
             updateStatusOverride = null
             renderUpdateBar()
+            renderTabs()
             renderList()
 
             val msg = when {
-                summary.checkedCount == 0 -> tr("当前未安装在线词库", "No online dictionaries installed")
                 summary.updatableIds.isNotEmpty() -> tr(
-                    "发现 ${summary.updatableIds.size} 个词库有更新，可点击「一键更新全部」",
-                    "${summary.updatableIds.size} dictionary update(s) found"
+                    "已抓取远端时间，发现 ${summary.updatableIds.size} 个已安装词库有更新",
+                    "${summary.updatableIds.size} installed dictionary update(s) found"
                 )
                 summary.failedCount > 0 -> tr(
-                    "检查完成，有 ${summary.failedCount} 个词库连接失败（请检查网络/代理）",
-                    "Check finished; ${summary.failedCount} failed to connect"
+                    "抓取完成，有 ${summary.failedCount} 个词库连接失败",
+                    "Finished; ${summary.failedCount} failed to connect"
                 )
                 else -> tr(
-                    "已检查 ${summary.checkedCount} 个词库，均已是最新版本",
-                    "All ${summary.checkedCount} installed dictionaries are up to date"
+                    "已刷新全部 ${summary.checkedCount} 个词库的远端更新时间",
+                    "Refreshed remote dates for ${summary.checkedCount} dictionaries"
                 )
             }
             Toast.makeText(this@WpOnlineDictActivity, msg, Toast.LENGTH_SHORT).show()
@@ -354,6 +422,7 @@ class WpOnlineDictActivity : AppCompatActivity() {
             updateStatusOverride = null
             if (okCount > 0) reloadEngineDicts()
             renderUpdateBar()
+            renderTabs()
             renderList()
 
             val msg = if (failCount == 0) {
@@ -365,17 +434,18 @@ class WpOnlineDictActivity : AppCompatActivity() {
         }
     }
 
-    override fun onDestroy() {
-        runCatching { FcitxDaemon.disconnect(javaClass.name) }
-        super.onDestroy()
-    }
-
     private fun renderTabs() {
         tabRow.removeAllViews()
+        val localCount = userDictCount()
         for (cat in OnlineDictCatalog.Category.entries) {
             val active = cat == selectedCategory
+            val label = if (cat == OnlineDictCatalog.Category.INSTALLED) {
+                "${tr(cat.zh, cat.en)} ($localCount)"
+            } else {
+                tr(cat.zh, cat.en)
+            }
             val chip = TextView(this).apply {
-                text = tr(cat.zh, cat.en)
+                text = label
                 textSize = 13f
                 typeface = if (active) WpMetroFonts.semibold(this@WpOnlineDictActivity)
                 else WpMetroFonts.regular(this@WpOnlineDictActivity)
@@ -402,17 +472,22 @@ class WpOnlineDictActivity : AppCompatActivity() {
 
     private fun renderList() {
         listContainer.removeAllViews()
-        val q = queryText.lowercase()
+        if (selectedCategory == OnlineDictCatalog.Category.INSTALLED) {
+            renderInstalledTab()
+            return
+        }
+
+        val q = queryText.lowercase(Locale.ROOT)
         val filtered = OnlineDictCatalog.entries.filter { entry ->
             val catMatch = selectedCategory == OnlineDictCatalog.Category.ALL || entry.category == selectedCategory
             if (!catMatch) return@filter false
             if (q.isEmpty()) return@filter true
-            entry.nameZh.lowercase().contains(q) ||
-                entry.nameEn.lowercase().contains(q) ||
-                entry.descZh.lowercase().contains(q) ||
-                entry.descEn.lowercase().contains(q) ||
-                entry.category.zh.lowercase().contains(q) ||
-                entry.category.en.lowercase().contains(q)
+            entry.nameZh.lowercase(Locale.ROOT).contains(q) ||
+                entry.nameEn.lowercase(Locale.ROOT).contains(q) ||
+                entry.descZh.lowercase(Locale.ROOT).contains(q) ||
+                entry.descEn.lowercase(Locale.ROOT).contains(q) ||
+                entry.category.zh.lowercase(Locale.ROOT).contains(q) ||
+                entry.category.en.lowercase(Locale.ROOT).contains(q)
         }
 
         if (filtered.isEmpty()) {
@@ -427,15 +502,90 @@ class WpOnlineDictActivity : AppCompatActivity() {
         }
 
         for (entry in filtered) {
-            listContainer.addView(buildEntryCard(entry))
+            listContainer.addView(buildOnlineEntryCard(entry))
         }
     }
 
-    private fun buildEntryCard(entry: OnlineDictCatalog.DictEntry): View {
-        val installed = OnlineDictCatalog.isInstalled(entry)
-        val meta = if (installed) OnlineDictCatalog.getMeta(entry) else null
-        val hasUpdate = installed && (meta?.hasUpdate == true)
-        val progressMsg = activeDownloads[entry.id]
+    private fun renderInstalledTab() {
+        val q = queryText.lowercase(Locale.ROOT)
+        val allLocal = PinyinDictManager.listDictionaries()
+        val userDicts = allLocal.filterIsInstance<LibIMEDictionary>().filter { d ->
+            if (q.isEmpty()) true else {
+                val matched = OnlineDictCatalog.findByInstalledBaseName(d.name)
+                d.name.lowercase(Locale.ROOT).contains(q) ||
+                    (matched != null && (matched.nameZh.lowercase(Locale.ROOT).contains(q) || matched.nameEn.lowercase(Locale.ROOT).contains(q)))
+            }
+        }
+        val builtinDicts = allLocal.filterIsInstance<BuiltinDictionary>().filter { d ->
+            q.isEmpty() || d.name.lowercase(Locale.ROOT).contains(q)
+        }
+
+        if (userDicts.isEmpty()) {
+            listContainer.addView(TextView(this).apply {
+                text = tr(
+                    "当前暂无已安装的扩展词库，可点击上方「导入本地词库」或切到右侧分类下载开源词库。",
+                    "No custom dictionaries installed yet. Import a local file above or browse online categories."
+                )
+                textSize = 13.5f
+                typeface = WpMetroFonts.regular(this@WpOnlineDictActivity)
+                setTextColor(0xFF888888.toInt())
+                setLineSpacing(dp(3).toFloat(), 1f)
+                setPadding(0, dp(16), 0, dp(20))
+            })
+        } else {
+            for (dict in userDicts) {
+                listContainer.addView(buildLocalDictCard(dict))
+            }
+        }
+
+        if (builtinDicts.isNotEmpty()) {
+            listContainer.addView(WpMetroViews.sectionHeader(
+                this,
+                tr("内置基础词库 (${builtinDicts.size})", "Built-in Dictionaries (${builtinDicts.size})"),
+                accent,
+                topMarginDp = 12
+            ))
+            for (b in builtinDicts) {
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(14), dp(11), dp(14), dp(11))
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = 0f
+                        setColor(0xFF0A0A0A.toInt())
+                        setStroke(dp(1), 0xFF222222.toInt())
+                    }
+                }
+                card.addView(TextView(this).apply {
+                    text = b.name
+                    textSize = 14.5f
+                    typeface = WpMetroFonts.regular(this@WpOnlineDictActivity)
+                    setTextColor(Color.WHITE)
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                card.addView(TextView(this).apply {
+                    text = "${formatFileSize(b.file)} · ${tr("内置启用", "Built-in")}"
+                    textSize = 12f
+                    typeface = WpMetroFonts.regular(this@WpOnlineDictActivity)
+                    setTextColor(0xFF7A7A7A.toInt())
+                })
+                listContainer.addView(card, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(8) })
+            }
+        }
+    }
+
+    private fun buildLocalDictCard(dict: LibIMEDictionary): View {
+        val onlineEntry = OnlineDictCatalog.findByInstalledBaseName(dict.name)
+        val meta = onlineEntry?.let { OnlineDictCatalog.getMeta(it) }
+        val remoteSnap = onlineEntry?.let { OnlineDictCatalog.getRemoteSnapshot(it) }
+        val hasUpdate = meta?.hasUpdate == true
+        val progressMsg = onlineEntry?.let { activeDownloads[it.id] }
+
+        val localMs = (meta?.installedAtMs ?: 0L).takeIf { it > 0L } ?: dict.file.lastModified()
+        val remoteMs = (remoteSnap?.updatedAtMs ?: 0L).takeIf { it > 0L }
+            ?: (meta?.remoteUpdatedAtMs ?: 0L)
 
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -444,7 +594,151 @@ class WpOnlineDictActivity : AppCompatActivity() {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 0f
                 setColor(0xFF0C0C0C.toInt())
-                setStroke(dp(1), if (hasUpdate || installed) accent else 0xFF262626.toInt())
+                setStroke(dp(1), when {
+                    hasUpdate -> 0xFFFFB900.toInt()
+                    dict.isEnabled -> accent
+                    else -> 0xFF262626.toInt()
+                })
+            }
+        }
+
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val titleText = if (onlineEntry != null) tr(onlineEntry.nameZh, onlineEntry.nameEn) else dict.name
+        headerRow.addView(TextView(this).apply {
+            text = titleText
+            textSize = 15.5f
+            typeface = WpMetroFonts.semibold(this@WpOnlineDictActivity)
+            setTextColor(if (dict.isEnabled) Color.WHITE else 0xFF888888.toInt())
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
+        val badgeText = when {
+            hasUpdate -> tr("有更新", "Update")
+            onlineEntry != null -> tr("在线词库", "Online")
+            else -> tr("本地导入", "Local")
+        }
+        headerRow.addView(TextView(this).apply {
+            text = badgeText
+            textSize = 11.5f
+            typeface = WpMetroFonts.semibold(this@WpOnlineDictActivity)
+            setTextColor(if (hasUpdate) 0xFFFFB900.toInt() else accent)
+            setPadding(dp(8), 0, 0, 0)
+        })
+        card.addView(headerRow)
+
+        // Timestamps line: Local update time + Remote update time
+        val dateParts = mutableListOf<String>()
+        dateParts.add(formatFileSize(dict.file))
+        if (localMs > 0L) {
+            dateParts.add(tr("本地更新：${OnlineDictCatalog.formatShortDate(localMs)}", "Local: ${OnlineDictCatalog.formatShortDate(localMs)}"))
+        }
+        if (onlineEntry != null) {
+            val remoteLabel = when {
+                remoteMs > 0L -> OnlineDictCatalog.formatShortDate(remoteMs)
+                !remoteSnap?.versionLabel.isNullOrBlank() -> remoteSnap!!.versionLabel
+                !meta?.latestVersionLabel.isNullOrBlank() -> meta!!.latestVersionLabel
+                else -> ""
+            }
+            if (remoteLabel.isNotBlank()) {
+                dateParts.add(tr("远端更新：$remoteLabel", "Remote: $remoteLabel"))
+            }
+        }
+        card.addView(TextView(this).apply {
+            text = dateParts.joinToString("  ·  ")
+            textSize = 12f
+            typeface = WpMetroFonts.regular(this@WpOnlineDictActivity)
+            setTextColor(0xFFA0A0A0.toInt())
+            setPadding(0, dp(4), 0, dp(4))
+        })
+
+        // Enable/disable toggle row
+        card.addView(WpMetroViews.toggleRow(
+            this,
+            tr("启用此词库", "Enable dictionary"),
+            null,
+            dict.isEnabled,
+            accent
+        ) { enabled ->
+            if (enabled) dict.enable() else dict.disable()
+            reloadEngineDicts()
+            renderList()
+        }.first)
+
+        val actionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(4), 0, 0)
+        }
+        if (progressMsg != null) {
+            actionRow.addView(TextView(this).apply {
+                text = progressMsg
+                textSize = 12.5f
+                typeface = WpMetroFonts.semibold(this@WpOnlineDictActivity)
+                setTextColor(accent)
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        } else {
+            if (onlineEntry != null) {
+                val upLabel = if (hasUpdate) tr("立即更新", "Update Now") else tr("重新下载", "Re-download")
+                actionRow.addView(WpMetroViews.button(this, upLabel, filled = hasUpdate, accent = accent) {
+                    startDownload(onlineEntry)
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                actionRow.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
+            }
+            actionRow.addView(WpMetroViews.button(this, tr("删除", "Delete"), filled = false, accent = 0xFFCC4444.toInt()) {
+                if (onlineEntry != null) {
+                    OnlineDictCatalog.uninstall(onlineEntry)
+                } else {
+                    dict.file.delete()
+                }
+                reloadEngineDicts()
+                renderUpdateBar()
+                renderTabs()
+                renderList()
+                Toast.makeText(this, tr("已删除：$titleText", "Deleted: $titleText"), Toast.LENGTH_SHORT).show()
+            }, LinearLayout.LayoutParams(
+                if (onlineEntry != null) LinearLayout.LayoutParams.WRAP_CONTENT else 0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                if (onlineEntry != null) 0f else 1f
+            ))
+        }
+        card.addView(actionRow)
+
+        val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        wrap.addView(card, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(10) })
+        return wrap
+    }
+
+    private fun buildOnlineEntryCard(entry: OnlineDictCatalog.DictEntry): View {
+        val instFile = OnlineDictCatalog.installedFile(entry)
+        val installed = instFile != null
+        val meta = if (installed) OnlineDictCatalog.getMeta(entry) else null
+        val remoteSnap = OnlineDictCatalog.getRemoteSnapshot(entry)
+        val hasUpdate = installed && (meta?.hasUpdate == true)
+        val progressMsg = activeDownloads[entry.id]
+
+        val localMs = if (installed) {
+            (meta?.installedAtMs ?: 0L).takeIf { it > 0L } ?: (instFile?.lastModified() ?: 0L)
+        } else 0L
+        val remoteMs = (remoteSnap?.updatedAtMs ?: 0L).takeIf { it > 0L }
+            ?: (meta?.remoteUpdatedAtMs ?: 0L)
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 0f
+                setColor(0xFF0C0C0C.toInt())
+                setStroke(dp(1), when {
+                    hasUpdate -> 0xFFFFB900.toInt()
+                    installed -> accent
+                    else -> 0xFF262626.toInt()
+                })
             }
         }
 
@@ -460,16 +754,8 @@ class WpOnlineDictActivity : AppCompatActivity() {
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
         val badgeText = when {
-            hasUpdate -> {
-                val ver = meta?.latestVersionLabel.orEmpty()
-                if (ver.isNotBlank()) tr("有更新 ($ver)", "Update ($ver)") else tr("有更新", "Update")
-            }
-            installed -> {
-                val ver = meta?.versionLabel?.takeIf { it.isNotBlank() }
-                    ?: OnlineDictCatalog.installedFile(entry)?.lastModified()?.let { OnlineDictCatalog.formatShortDate(it) }
-                    ?: ""
-                if (ver.isNotBlank()) tr("已安装 · $ver", "Installed · $ver") else tr("已安装", "Installed")
-            }
+            hasUpdate -> tr("有更新", "Update")
+            installed -> tr("已安装", "Installed")
             else -> entry.sizeHint
         }
         headerRow.addView(TextView(this).apply {
@@ -496,12 +782,41 @@ class WpOnlineDictActivity : AppCompatActivity() {
             setPadding(0, dp(4), 0, dp(4))
         })
 
+        // Explicit local & remote update date display
+        val metaParts = mutableListOf(
+            tr(entry.category.zh, entry.category.en),
+            entry.sizeHint,
+            entry.license
+        )
         card.addView(TextView(this).apply {
-            text = "${tr(entry.category.zh, entry.category.en)} · ${entry.sizeHint} · ${entry.license}"
+            text = metaParts.joinToString(" · ")
             textSize = 11f
             typeface = WpMetroFonts.regular(this@WpOnlineDictActivity)
             setTextColor(0xFF707070.toInt())
         })
+
+        val timeParts = mutableListOf<String>()
+        val remoteDateStr = when {
+            remoteMs > 0L -> OnlineDictCatalog.formatShortDate(remoteMs)
+            !remoteSnap?.versionLabel.isNullOrBlank() -> remoteSnap!!.versionLabel
+            !meta?.latestVersionLabel.isNullOrBlank() -> meta!!.latestVersionLabel
+            else -> ""
+        }
+        if (remoteDateStr.isNotBlank()) {
+            timeParts.add(tr("远端更新：$remoteDateStr", "Remote: $remoteDateStr"))
+        }
+        if (installed && localMs > 0L) {
+            timeParts.add(tr("本地更新：${OnlineDictCatalog.formatShortDate(localMs)}", "Local: ${OnlineDictCatalog.formatShortDate(localMs)}"))
+        }
+        if (timeParts.isNotEmpty()) {
+            card.addView(TextView(this).apply {
+                text = timeParts.joinToString("  ·  ")
+                textSize = 11.5f
+                typeface = WpMetroFonts.regular(this@WpOnlineDictActivity)
+                setTextColor(if (hasUpdate) 0xFFFFCC66.toInt() else 0xFF9A9A9A.toInt())
+                setPadding(0, dp(4), 0, 0)
+            })
+        }
 
         val actionRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -533,6 +848,7 @@ class WpOnlineDictActivity : AppCompatActivity() {
                     OnlineDictCatalog.uninstall(entry)
                     reloadEngineDicts()
                     renderUpdateBar()
+                    renderTabs()
                     renderList()
                     Toast.makeText(
                         this,
@@ -565,19 +881,25 @@ class WpOnlineDictActivity : AppCompatActivity() {
         return wrap
     }
 
+    private fun formatFileSize(file: File): String {
+        val bytes = file.length()
+        return when {
+            bytes >= 1024L * 1024L -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+            bytes >= 1024L -> "${bytes / 1024L} KB"
+            else -> "$bytes B"
+        }
+    }
+
     private fun formatProgress(dl: Long, total: Long, phase: String): String = when (phase) {
         "resolve" -> tr("正在查询最新版本…", "Resolving latest release...")
         "compile" -> tr("正在编译转换为 .dict…", "Compiling to .dict...")
         else -> {
-            val mb = dl / (1024.0 * 1024.0)
+            val mbStr = String.format(Locale.US, "%.1f", dl / (1024.0 * 1024.0))
             if (total > 0) {
                 val pct = ((dl * 100) / total).toInt().coerceIn(0, 100)
-                tr(
-                    "下载中 $pct% (%.1f MB)…".format(mb),
-                    "Downloading $pct% (%.1f MB)...".format(mb)
-                )
+                tr("下载中 $pct% ($mbStr MB)…", "Downloading $pct% ($mbStr MB)...")
             } else {
-                tr("下载中 %.1f MB…".format(mb), "Downloading %.1f MB...".format(mb))
+                tr("下载中 $mbStr MB…", "Downloading $mbStr MB...")
             }
         }
     }
@@ -613,6 +935,7 @@ class WpOnlineDictActivity : AppCompatActivity() {
                 ).show()
             }
             renderUpdateBar()
+            renderTabs()
             renderList()
         }
     }

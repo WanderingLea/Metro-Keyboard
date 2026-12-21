@@ -27,13 +27,27 @@ class TextDictionary(file: File) : PinyinDictionary() {
         return TextDictionary(dest)
     }
 
-    override fun toLibIMEDictionary(dest: File): LibIMEDictionary {
+    override fun toLibIMEDictionary(dest: File): LibIMEDictionary =
+        toLibIMEDictionary(dest, DictWeightNormalizer.WeightTier.GENERAL)
+
+    fun toLibIMEDictionary(
+        dest: File,
+        tier: DictWeightNormalizer.WeightTier
+    ): LibIMEDictionary {
         ensureBin(dest)
-        PinyinDictManager.pinyinDictConv(
-            file.absolutePath,
-            dest.absolutePath,
-            PinyinDictManager.MODE_TXT_TO_BIN
-        )
-        return LibIMEDictionary(dest)
+        // Mandatory weight admission gate for all text-derived dictionaries (.txt, .scel, .dict.yaml)
+        val normalizedTmp = File(dest.parentFile ?: file.parentFile, ".norm_${System.nanoTime()}_${file.name}")
+        return try {
+            val stats = DictWeightNormalizer.normalizeTextDictFile(file, normalizedTmp, tier)
+            val compileInput = if (stats.rewritten) normalizedTmp else file
+            PinyinDictManager.pinyinDictConv(
+                compileInput.absolutePath,
+                dest.absolutePath,
+                PinyinDictManager.MODE_TXT_TO_BIN
+            )
+            LibIMEDictionary(dest)
+        } finally {
+            normalizedTmp.delete()
+        }
     }
 }

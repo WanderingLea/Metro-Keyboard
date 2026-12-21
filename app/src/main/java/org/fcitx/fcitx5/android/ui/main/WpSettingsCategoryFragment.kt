@@ -696,22 +696,14 @@ class WpSettingsCategoryFragment : Fragment() {
                     accent
                 ) { navigateWithAnim(SettingsRoute.InputMethodList) })
 
-                body.addView(WpMetroViews.sectionHeader(ctx, tr("词库管理与在线开源词库", "Local & Online Dictionaries"), accent, topMarginDp = 22))
+                body.addView(WpMetroViews.sectionHeader(ctx, tr("词库管理", "Dictionaries"), accent, topMarginDp = 22))
                 body.addView(WpMetroViews.hubItem(
                     ctx,
                     R.drawable.ic_wp_addons_24,
-                    tr("在线开源词库中心", "Online Open-Source Dictionaries"),
-                    tr("分类搜索下载维基、萌娘、雾凇拼音、人名、地名、诗词、医学等开源词库", "Browse & install zhwiki, Moegirl, Rime-Ice, places, names & specialty packs"),
+                    tr("词库管理与在线开源词库", "Dictionaries & Online Hub"),
+                    tr("统一管理已安装词库、导入本地 .dict/.scel/.txt/.dict.yaml，以及在线探索、下载与更新词库", "Manage installed dicts, import local files, and explore/update online open-source dicts"),
                     accent
                 ) { startActivity(Intent(ctx, WpOnlineDictActivity::class.java)) })
-
-                body.addView(WpMetroViews.hubItem(
-                    ctx,
-                    R.drawable.ic_wp_language_24,
-                    tr("本地拼音词库管理", "Local Pinyin Dictionaries"),
-                    tr("启停已安装词库 · 支持导入 .dict / .scel 搜狗细胞 / .txt / Rime .dict.yaml", "Enable/remove dicts · Import .dict, .scel, .txt & Rime .dict.yaml"),
-                    accent
-                ) { navigateWithAnim(SettingsRoute.PinyinDict()) })
 
                 body.addView(WpMetroViews.sectionHeader(ctx, tr("个人词频与迁移导出", "Personal Words & Migration"), accent, topMarginDp = 22))
                 body.addView(WpMetroViews.hubItem(

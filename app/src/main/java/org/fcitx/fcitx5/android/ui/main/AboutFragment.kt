@@ -174,8 +174,8 @@ class AboutFragment : Fragment() {
         body.addView(buildInfoRow(
             ctx,
             tr("鲤愚", "WanderingLea (鲤愚)"),
-            "@Wandering_Lea  ·  x.com/Wandering_Lea ↗",
-            url = "https://x.com/Wandering_Lea",
+            "github.com/WanderingLea ↗",
+            url = "https://github.com/WanderingLea",
             accent = accent
         ))
         body.addView(buildInfoRow(

@@ -2,13 +2,14 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * SPDX-FileCopyrightText: Copyright 2026 Metro Keyboard Contributors
  *
- * Native AMOLED Metro in-keyboard media/sticker panel backed by any MKP v1 ContentProvider plugin
- * (e.g. EmoteLib). Queries categories & stickers on demand, decodes downsampled thumbnails with an
- * in-memory LruCache, and commits images directly via InputConnectionCompat.commitContent() with
- * automatic fallback to plugin-provided fallback_send when the target editor rejects rich media.
+ * Native AMOLED Metro in-keyboard sticker/media panel supporting both:
+ * 1) Installed .mkaddon (type = sticker_pack) local archives served via FileProvider, with
+ *    local usage.json frequency ranking ("常用" tab) and system share fallback;
+ * 2) External MKP v1 ContentProvider apps.
  */
 package org.fcitx.fcitx5.android.input.wp
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -38,9 +39,11 @@ import org.fcitx.fcitx5.android.input.bar.ui.ToolButton
 import org.fcitx.fcitx5.android.input.dependency.inputMethodService
 import org.fcitx.fcitx5.android.input.dependency.theme
 import org.fcitx.fcitx5.android.input.wm.InputWindow
+import org.fcitx.fcitx5.android.plugin.MetroAddonManager
 import org.fcitx.fcitx5.android.plugin.MetroPluginDescriptor
 import org.fcitx.fcitx5.android.plugin.MetroPluginManager
 import timber.log.Timber
+import java.io.File
 import kotlin.math.roundToInt
 
 class WpPluginStickerWindow(
@@ -55,12 +58,13 @@ class WpPluginStickerWindow(
         val id: String,
         val uri: Uri,
         val thumbUri: Uri?,
+        val localFile: File?,
         val mimeType: String,
         val label: String
     )
 
     private var categories: List<StickerCategory> = emptyList()
-    private var selectedCategoryId: String = "all"
+    private var selectedCategoryId: String = ""
     private var items: List<StickerItem> = emptyList()
     private var loadJob: Job? = null
 
@@ -77,7 +81,8 @@ class WpPluginStickerWindow(
 
     private val adapter = object : RecyclerView.Adapter<StickerHolder>() {
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): StickerHolder {
-            val size = (parent.measuredWidth / 4).coerceAtLeast(dp(72))
+            val cols = if (parent.measuredWidth > dp(520)) 6 else 4
+            val size = (parent.measuredWidth / cols).coerceIn(dp(72), dp(104))
             val cell = FrameLayout(context).apply {
                 layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, size).apply {
                     setMargins(dp(3), dp(3), dp(3), dp(3))
@@ -109,7 +114,11 @@ class WpPluginStickerWindow(
                 holder.image.setImageBitmap(cached)
             } else {
                 service.lifecycleScope.launch(Dispatchers.IO) {
-                    val bmp = decodeThumb(item.thumbUri ?: item.uri)
+                    val bmp = if (item.localFile != null) {
+                        decodeLocalThumb(item.localFile)
+                    } else {
+                        decodeUriThumb(item.thumbUri ?: item.uri)
+                    }
                     if (bmp != null) {
                         thumbCache.put(item.id, bmp)
                         withContext(Dispatchers.Main) {
@@ -138,7 +147,7 @@ class WpPluginStickerWindow(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(ToolButton(context, R.drawable.ic_baseline_settings_24, theme).apply {
-                contentDescription = tr("插件设置", "Plugin Settings")
+                contentDescription = tr("扩展设置", "Add-on Settings")
                 setOnClickListener {
                     MetroPluginManager.openPluginSettings(context, plugin)
                 }
@@ -168,7 +177,8 @@ class WpPluginStickerWindow(
 
         val contentFrame = FrameLayout(context)
         recycler = RecyclerView(context).apply {
-            layoutManager = GridLayoutManager(context, 4)
+            val isWide = context.resources.displayMetrics.widthPixels > dp(520)
+            layoutManager = GridLayoutManager(context, if (isWide) 6 else 4)
             adapter = this@WpPluginStickerWindow.adapter
             setPadding(dp(4), dp(4), dp(4), dp(8))
             clipToPadding = false
@@ -205,32 +215,59 @@ class WpPluginStickerWindow(
     }
 
     private fun loadCategoriesAndStickers() {
-        val auth = plugin.providerAuthority ?: return
         loadJob?.cancel()
         loadJob = service.lifecycleScope.launch {
-            val loadedCats = withContext(Dispatchers.IO) { queryCategories(auth) }
+            val loadedCats = withContext(Dispatchers.IO) {
+                if (plugin.isMkAddon) {
+                    MetroAddonManager.loadStickerCategories(context, plugin.id).map {
+                        StickerCategory(it.id, it.name)
+                    }
+                } else {
+                    val auth = plugin.providerAuthority ?: return@withContext emptyList()
+                    queryExternalCategories(auth)
+                }
+            }
             categories = if (loadedCats.isNotEmpty()) {
                 loadedCats
             } else {
-                listOf(StickerCategory("all", tr("全部", "All")))
+                listOf(StickerCategory(MetroAddonManager.CATEGORY_ALL, tr("全部", "All")))
             }
             if (categories.none { it.id == selectedCategoryId }) {
                 selectedCategoryId = categories.first().id
             }
             renderTabs()
-            loadStickersForCategory(auth, selectedCategoryId)
+            loadStickersForCategory(selectedCategoryId)
         }
     }
 
-    private suspend fun loadStickersForCategory(auth: String, catId: String) {
-        val loaded = withContext(Dispatchers.IO) { queryStickers(auth, catId) }
+    private suspend fun loadStickersForCategory(catId: String) {
+        val loaded = withContext(Dispatchers.IO) {
+            if (plugin.isMkAddon) {
+                MetroAddonManager.loadStickersForCategory(context, plugin.id, catId).mapNotNull { (def, file) ->
+                    val contentUri = runCatching {
+                        MetroAddonManager.getFileContentUri(context, file)
+                    }.getOrNull() ?: return@mapNotNull null
+                    StickerItem(
+                        id = def.id,
+                        uri = contentUri,
+                        thumbUri = null,
+                        localFile = file,
+                        mimeType = MetroAddonManager.mimeTypeForFile(file),
+                        label = def.label
+                    )
+                }
+            } else {
+                val auth = plugin.providerAuthority ?: return@withContext emptyList()
+                queryExternalStickers(auth, catId)
+            }
+        }
         items = loaded
         adapter.notifyDataSetChanged()
         if (items.isEmpty()) {
             emptyView.visibility = View.VISIBLE
             emptyView.text = tr(
-                "当前分类暂无表情，可点击右上角齿轮前往 ${plugin.name} 导入",
-                "No stickers in this category. Tap Settings above to manage in ${plugin.name}."
+                "当前分组暂无图片，可点击右上角设置管理或添加",
+                "No stickers here. Tap Settings above to manage or add images."
             )
         } else {
             emptyView.visibility = View.GONE
@@ -257,10 +294,9 @@ class WpPluginStickerWindow(
                 setOnClickListener {
                     selectedCategoryId = cat.id
                     renderTabs()
-                    val auth = plugin.providerAuthority ?: return@setOnClickListener
                     loadJob?.cancel()
                     loadJob = service.lifecycleScope.launch {
-                        loadStickersForCategory(auth, cat.id)
+                        loadStickersForCategory(cat.id)
                     }
                 }
             }
@@ -271,7 +307,7 @@ class WpPluginStickerWindow(
         }
     }
 
-    private fun queryCategories(authority: String): List<StickerCategory> {
+    private fun queryExternalCategories(authority: String): List<StickerCategory> {
         val out = mutableListOf<StickerCategory>()
         runCatching {
             val uri = Uri.parse("content://$authority/categories")
@@ -288,7 +324,7 @@ class WpPluginStickerWindow(
         return out
     }
 
-    private fun queryStickers(authority: String, catId: String): List<StickerItem> {
+    private fun queryExternalStickers(authority: String, catId: String): List<StickerItem> {
         val out = mutableListOf<StickerItem>()
         runCatching {
             val uri = Uri.parse("content://$authority/stickers")
@@ -315,6 +351,7 @@ class WpPluginStickerWindow(
                             id = id,
                             uri = Uri.parse(uriStr),
                             thumbUri = thumbStr?.takeIf { it.isNotBlank() }?.let { Uri.parse(it) },
+                            localFile = null,
                             mimeType = mime,
                             label = label.ifBlank { id }
                         )
@@ -325,30 +362,43 @@ class WpPluginStickerWindow(
         return out
     }
 
-    private fun decodeThumb(uri: Uri): Bitmap? {
-        return runCatching {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it, null, bounds)
-            }
-            var sample = 1
-            val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
-            while (maxDim / (sample * 2) >= 192 && sample < 32) {
-                sample *= 2
-            }
-            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-            context.contentResolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it, null, opts)
-            }
-        }.getOrNull()
-    }
+    private fun decodeLocalThumb(file: File): Bitmap? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        var sample = 1
+        val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+        while (maxDim / (sample * 2) >= 192 && sample < 32) {
+            sample *= 2
+        }
+        BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply {
+            inSampleSize = sample
+        })
+    }.getOrNull()
+
+    private fun decodeUriThumb(uri: Uri): Bitmap? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, bounds)
+        }
+        var sample = 1
+        val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+        while (maxDim / (sample * 2) >= 192 && sample < 32) {
+            sample *= 2
+        }
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, opts)
+        }
+    }.getOrNull()
 
     private fun sendSticker(item: StickerItem) {
-        val auth = plugin.providerAuthority
         val committed = service.commitMediaContent(item.uri, item.mimeType, item.label)
         if (committed) {
-            if (!auth.isNullOrBlank()) {
-                service.lifecycleScope.launch(Dispatchers.IO) {
+            service.lifecycleScope.launch(Dispatchers.IO) {
+                if (plugin.isMkAddon) {
+                    MetroAddonManager.recordStickerUsage(context, plugin.id, item.id)
+                } else {
+                    val auth = plugin.providerAuthority ?: return@launch
                     runCatching {
                         context.contentResolver.call(
                             Uri.parse("content://$auth"),
@@ -362,7 +412,32 @@ class WpPluginStickerWindow(
             return
         }
 
-        // Target app does not accept commitContent for this MIME type: ask plugin to run its fallback_send
+        if (plugin.isMkAddon) {
+            // Fallback for apps that don't accept IME commitContent(): hand off via Android share sheet
+            val shared = runCatching {
+                val share = Intent(Intent.ACTION_SEND).apply {
+                    type = item.mimeType
+                    putExtra(Intent.EXTRA_STREAM, item.uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                val chooser = Intent.createChooser(share, tr("发送表情", "Send Sticker")).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(chooser)
+                MetroAddonManager.recordStickerUsage(context, plugin.id, item.id)
+                true
+            }.getOrDefault(false)
+            if (!shared) {
+                Toast.makeText(
+                    context,
+                    tr("当前输入框不支持直接发送图片", "Current input field does not accept direct image insertion"),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            return
+        }
+
+        val auth = plugin.providerAuthority
         val fallbackHandled = if (!auth.isNullOrBlank()) {
             runCatching {
                 val res = context.contentResolver.call(

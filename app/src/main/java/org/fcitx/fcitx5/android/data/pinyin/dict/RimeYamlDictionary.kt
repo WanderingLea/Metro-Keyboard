@@ -77,13 +77,16 @@ class RimeYamlDictionary(file: File) : PinyinDictionary() {
                     if (rawPinyin.isEmpty()) continue
 
                     val normalizedSyllables = normalizePinyinToLibime(rawPinyin) ?: continue
-                    val weight = cols.getOrNull(2)?.trim()?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+                    val rawWeight = cols.getOrNull(2)?.trim()?.toDoubleOrNull()?.takeIf { it >= 0.0 } ?: 0.0
 
+                    // Write raw Rime weight into intermediate text; the mandatory DictWeightNormalizer
+                    // admission pipeline inside TextDictionary.toLibIMEDictionary() will log-map
+                    // positive frequencies into libime's safe [-1.5, 0.0] cost band.
                     writer.write(word)
                     writer.write(' '.code)
                     writer.write(normalizedSyllables)
                     writer.write(' '.code)
-                    writer.write(weight.toString())
+                    writer.write(if (rawWeight == 0.0) "0" else rawWeight.toLong().toString())
                     writer.newLine()
                     written++
                 }
@@ -96,10 +99,16 @@ class RimeYamlDictionary(file: File) : PinyinDictionary() {
         return TextDictionary(dest)
     }
 
-    override fun toLibIMEDictionary(dest: File): LibIMEDictionary {
+    override fun toLibIMEDictionary(dest: File): LibIMEDictionary =
+        toLibIMEDictionary(dest, DictWeightNormalizer.WeightTier.GENERAL)
+
+    fun toLibIMEDictionary(
+        dest: File,
+        tier: DictWeightNormalizer.WeightTier
+    ): LibIMEDictionary {
         val txtDict = toTextDictionary()
         return try {
-            txtDict.toLibIMEDictionary(dest)
+            txtDict.toLibIMEDictionary(dest, tier)
         } finally {
             txtDict.file.delete()
         }

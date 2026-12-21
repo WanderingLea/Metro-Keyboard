@@ -5,6 +5,7 @@
  */
 package org.fcitx.fcitx5.android.ui.main
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -18,11 +19,13 @@ import androidx.fragment.app.Fragment
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
-import org.fcitx.fcitx5.android.input.wp.TouchCalibrationManager
 import org.fcitx.fcitx5.android.input.wp.WpL10n
 import org.fcitx.fcitx5.android.input.wp.WpMetroFonts
 import org.fcitx.fcitx5.android.input.wp.WpMetroStyle
 import org.fcitx.fcitx5.android.input.wp.WpMetroViews
+import org.fcitx.fcitx5.android.input.wp.WpPluginManagerActivity
+import org.fcitx.fcitx5.android.core.data.DataManager
+import org.fcitx.fcitx5.android.plugin.MetroPluginManager
 import org.fcitx.fcitx5.android.ui.main.settings.SettingsRoute
 import org.fcitx.fcitx5.android.utils.navigateWithAnim
 import kotlin.math.roundToInt
@@ -85,7 +88,6 @@ class MainFragment : Fragment() {
         } else {
             "Selawik"
         }
-        val soundName = ctx.getString(kbd.wpSoundProfile.getValue().stringRes)
         val ax = prefs.internal.wpJoystickAnchorX.getValue() / 10
         val ay = prefs.internal.wpJoystickAnchorY.getValue() / 10
 
@@ -105,11 +107,11 @@ class MainFragment : Fragment() {
 
         body.addView(WpMetroViews.hubItem(
             ctx,
-            R.drawable.ic_wp_sound_24,
-            tr("输入、手势与手感", "Input, Gestures & Typing"),
+            R.drawable.ic_wp_keyboard_24,
+            tr("输入与手势", "Input & Gestures"),
             tr(
-                "音效 ($soundName) · 英文输入辅助 · 手写与手势 · ${TouchCalibrationManager.statusSummary(ctx)}",
-                "Sound ($soundName) · English typing · Gestures & handwriting · ${TouchCalibrationManager.statusSummary(ctx)}"
+                "声音与触感 · 输入自适应 · 英文输入辅助 · 手写与手势 · 剪贴板",
+                "Sound & haptics · Typing adaptation · English typing · Gestures · Clipboard"
             ),
             accent
         ) {
@@ -147,8 +149,8 @@ class MainFragment : Fragment() {
             R.drawable.ic_wp_emoji_24,
             tr("短语与表情", "Phrases & Expressions"),
             tr(
-                "自定义短语 (多格式导入导出) · 快捷短语 · 自定义颜文字与 Emoji",
-                "Custom phrases (import/export) · QuickPhrase · Custom kaomoji & Emoji"
+                "添加自定义短语与表情 · 快捷短语 · 表情与符号显示",
+                "Add custom phrases & emoji · QuickPhrase · Display options"
             ),
             accent
         ) {
@@ -157,15 +159,30 @@ class MainFragment : Fragment() {
 
         body.addView(WpMetroViews.hubItem(
             ctx,
-            R.drawable.ic_wp_clipboard_24,
-            tr("剪贴板与系统", "Clipboard & System"),
+            R.drawable.ic_wp_global_24,
+            tr("Fcitx5 设置", "Fcitx5 Settings"),
             tr(
-                "剪贴板历史 · Fcitx5 附加组件、全局与高级选项",
-                "Clipboard history · Fcitx5 addons, global & advanced options"
+                "附加组件 · 全局选项 · 高级、备份与调试",
+                "Addons · Global options · Advanced, backup & diagnostics"
             ),
             accent
         ) {
             navigateWithAnim(SettingsRoute.Category(WpSettingsCategoryFragment.CATEGORY_SYSTEM))
+        })
+
+        val metroPluginCount = MetroPluginManager.getPlugins(forceRefresh = false, ctx = ctx).size
+        val fcitxPluginCount = DataManager.getLoadedPlugins().size
+        body.addView(WpMetroViews.hubItem(
+            ctx,
+            R.drawable.ic_wp_plugin_24,
+            tr("插件管理", "Plugins"),
+            tr(
+                "Metro 扩展 ($metroPluginCount) · Fcitx5 引擎插件 ($fcitxPluginCount) · 快捷栏与协议配置",
+                "Metro plugins ($metroPluginCount) · Fcitx5 engine plugins ($fcitxPluginCount) · Entries & protocol"
+            ),
+            accent
+        ) {
+            startActivity(Intent(ctx, WpPluginManagerActivity::class.java))
         })
 
         body.addView(WpMetroViews.sectionHeader(ctx, tr("关于", "About"), accent, topMarginDp = 18))

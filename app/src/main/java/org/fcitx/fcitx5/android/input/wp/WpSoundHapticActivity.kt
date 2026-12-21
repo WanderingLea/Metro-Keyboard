@@ -301,8 +301,8 @@ class WpSoundHapticActivity : AppCompatActivity() {
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ))
 
-        // --- Section 3: Tiered Haptics ---
-        body.addView(WpMetroViews.sectionHeader(this, tr("分级振动反馈", "Tiered Haptic Feedback"), accentColor, topMarginDp = 26))
+        // --- Section 3: Haptics ---
+        body.addView(WpMetroViews.sectionHeader(this, tr("振动反馈", "Haptic Feedback"), accentColor, topMarginDp = 26))
 
         val (joyHapticRow, _) = WpMetroViews.toggleRow(
             context = this,

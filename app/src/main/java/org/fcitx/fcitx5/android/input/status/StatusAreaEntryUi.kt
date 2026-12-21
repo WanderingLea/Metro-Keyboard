@@ -109,7 +109,14 @@ class StatusAreaEntryUi(override val ctx: Context, private val theme: Theme) : U
     fun setEntry(entry: StatusAreaEntry) {
         val contentColor =
             if (entry.active) theme.genericActiveForegroundColor else theme.keyTextColor
-        if (entry.icon != 0) {
+        val customDrawable = entry.iconDrawable
+        if (customDrawable != null) {
+            icon.visibility = View.VISIBLE
+            textIcon.visibility = View.GONE
+            icon.imageDrawable = customDrawable.mutate().apply {
+                setTint(contentColor)
+            }
+        } else if (entry.icon != 0) {
             icon.visibility = View.VISIBLE
             textIcon.visibility = View.GONE
             icon.imageDrawable = ctx.drawable(entry.icon)!!.apply {

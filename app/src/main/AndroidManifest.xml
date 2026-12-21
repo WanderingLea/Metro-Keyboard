@@ -24,6 +24,18 @@
             <action android:name="${applicationId}.plugin.MANIFEST" />
         </intent>
         <intent>
+            <action android:name="org.fcitx.fcitx5.android.plugin.MANIFEST" />
+        </intent>
+        <intent>
+            <action android:name="org.metrokeyboard.plugin.MANIFEST" />
+        </intent>
+        <intent>
+            <action android:name="org.metrokeyboard.plugin.PROVIDER" />
+        </intent>
+        <intent>
+            <action android:name="org.metrokeyboard.plugin.SERVICE" />
+        </intent>
+        <intent>
             <action android:name="android.view.InputMethod" />
         </intent>
     </queries>
@@ -96,6 +108,10 @@
             android:name=".input.wp.WpOnlineDictActivity"
             android:exported="false"
             android:label="@string/wp_title_online_dicts" />
+        <activity
+            android:name=".input.wp.WpPluginManagerActivity"
+            android:exported="false"
+            android:label="@string/wp_title_plugins" />
         <activity
             android:name=".ui.main.MainActivity"
             android:exported="true"

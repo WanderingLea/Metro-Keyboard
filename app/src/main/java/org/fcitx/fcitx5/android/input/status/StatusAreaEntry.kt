@@ -12,7 +12,8 @@ sealed class StatusAreaEntry(
     val label: String,
     @DrawableRes
     val icon: Int,
-    val active: Boolean
+    val active: Boolean,
+    val iconDrawable: android.graphics.drawable.Drawable? = null
 ) {
     class Android(label: String, icon: Int, val type: Type) :
         StatusAreaEntry(label, icon, false) {
@@ -20,9 +21,16 @@ sealed class StatusAreaEntry(
             InputMethod,
             ReloadConfig,
             Keyboard,
-            ThemeList
+            ThemeList,
+            Plugins
         }
     }
+
+    class MetroPlugin(
+        val descriptor: org.fcitx.fcitx5.android.plugin.MetroPluginDescriptor,
+        label: String,
+        iconDrawable: android.graphics.drawable.Drawable?
+    ) : StatusAreaEntry(label, 0, false, iconDrawable)
 
     class Fcitx(val action: Action, label: String, icon: Int, active: Boolean) :
         StatusAreaEntry(label, icon, active)

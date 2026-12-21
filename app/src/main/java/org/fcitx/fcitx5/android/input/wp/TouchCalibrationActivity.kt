@@ -70,7 +70,7 @@ class TouchCalibrationActivity : AppCompatActivity() {
 
         fun tr(zh: String, en: String) = WpL10n.t(this, zh, en)
 
-        root.addView(WpMetroViews.pageHeader(this, "METRO KEYBOARD", tr("手指落点校准", "Touch Calibration"), accentColor) {
+        root.addView(WpMetroViews.pageHeader(this, "METRO KEYBOARD", tr("输入自适应", "Typing Adaptation"), accentColor) {
             finish()
         })
 

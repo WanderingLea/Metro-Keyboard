@@ -47,4 +47,31 @@ class ButtonsBarUi(override val ctx: Context, private val theme: Theme) : Ui {
         contentDescription = ctx.getString(R.string.status_area)
     }
 
+    private val dynamicPluginButtons = mutableListOf<ToolButton>()
+
+    /**
+     * Dynamically injects up to 2 user-pinned Metro Keyboard plugins directly into the Quick Toolbar
+     * right before the More (`...`) button.
+     */
+    fun refreshPluginButtons(
+        plugins: List<org.fcitx.fcitx5.android.plugin.MetroPluginDescriptor>,
+        onPluginClick: (org.fcitx.fcitx5.android.plugin.MetroPluginDescriptor) -> Unit
+    ) {
+        dynamicPluginButtons.forEach { root.removeView(it) }
+        dynamicPluginButtons.clear()
+
+        val insertIdx = root.indexOfChild(moreButton).coerceAtLeast(0)
+        plugins.take(2).forEachIndexed { offset, plugin ->
+            val btn = ToolButton(ctx, R.drawable.ic_wp_plugin_24, theme).apply {
+                contentDescription = plugin.name
+                org.fcitx.fcitx5.android.plugin.MetroPluginManager.resolveIconDrawable(ctx, plugin)?.let {
+                    setIconDrawable(it)
+                }
+                setOnClickListener { onPluginClick(plugin) }
+            }
+            root.addView(btn, insertIdx + offset, FlexboxLayout.LayoutParams(ctx.dp(44), ctx.dp(40)))
+            dynamicPluginButtons.add(btn)
+        }
+    }
+
 }

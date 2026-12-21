@@ -28,8 +28,13 @@ import org.fcitx.fcitx5.android.input.dependency.theme
 import org.fcitx.fcitx5.android.input.editorinfo.EditorInfoWindow
 import org.fcitx.fcitx5.android.input.status.StatusAreaEntry.Android.Type.InputMethod
 import org.fcitx.fcitx5.android.input.status.StatusAreaEntry.Android.Type.Keyboard
+import org.fcitx.fcitx5.android.input.status.StatusAreaEntry.Android.Type.Plugins
 import org.fcitx.fcitx5.android.input.status.StatusAreaEntry.Android.Type.ReloadConfig
 import org.fcitx.fcitx5.android.input.status.StatusAreaEntry.Android.Type.ThemeList
+import org.fcitx.fcitx5.android.input.wp.WpL10n
+import org.fcitx.fcitx5.android.input.wp.WpPluginManagerActivity
+import org.fcitx.fcitx5.android.plugin.MetroPluginManager
+import org.fcitx.fcitx5.android.plugin.PluginPlacement
 import org.fcitx.fcitx5.android.input.wm.InputWindow
 import org.fcitx.fcitx5.android.input.wm.InputWindowManager
 import org.fcitx.fcitx5.android.utils.AppUtil
@@ -76,6 +81,11 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
                 context.getString(R.string.virtual_keyboard),
                 R.drawable.ic_baseline_keyboard_24,
                 Keyboard
+            ),
+            StatusAreaEntry.Android(
+                WpL10n.t(context, "插件管理", "Plugins"),
+                R.drawable.ic_wp_plugin_24,
+                Plugins
             )
         )
     }
@@ -152,6 +162,18 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
                         }
                         Keyboard -> AppUtil.launchMainToKeyboard(context)
                         ThemeList -> AppUtil.launchMainToThemeList(context)
+                        Plugins -> {
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent(context, WpPluginManagerActivity::class.java).apply {
+                                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    is StatusAreaEntry.MetroPlugin -> {
+                        MetroPluginManager.invokePlugin(context, service, windowManager, entry.descriptor)
                     }
                 }
             }
@@ -173,8 +195,19 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
     }
 
     override fun onStatusAreaUpdate(actions: Array<Action>) {
+        val pluginEntries = MetroPluginManager.getEnabledPlugins(
+            placement = PluginPlacement.MORE_MENU,
+            ctx = context
+        ).map { plugin ->
+            StatusAreaEntry.MetroPlugin(
+                descriptor = plugin,
+                label = plugin.name,
+                iconDrawable = MetroPluginManager.resolveIconDrawable(context, plugin)
+            )
+        }.toTypedArray()
         adapter.entries = arrayOf(
             *staticEntries,
+            *pluginEntries,
             *Array(actions.size) { StatusAreaEntry.fromAction(actions[it]) }
         )
     }

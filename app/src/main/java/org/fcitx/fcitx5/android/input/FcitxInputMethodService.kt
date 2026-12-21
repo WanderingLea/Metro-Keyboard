@@ -446,6 +446,32 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         currentInputConnection.setSelection(target, target)
     }
 
+    /**
+     * Commits rich media (PNG / GIF / WebP sticker or image) directly into the active editor via
+     * Android's official InputConnectionCompat.commitContent() API (used by MKP v1 sticker plugins).
+     * Returns false when the target app does not advertise support for [mimeType].
+     */
+    fun commitMediaContent(
+        contentUri: android.net.Uri,
+        mimeType: String,
+        description: String,
+        linkUri: android.net.Uri? = null
+    ): Boolean {
+        val ic = currentInputConnection ?: return false
+        val info = currentInputEditorInfo ?: return false
+        val supported = androidx.core.view.inputmethod.EditorInfoCompat.getContentMimeTypes(info)
+        val accepted = supported.any { pattern ->
+            android.content.ClipDescription.compareMimeTypes(mimeType, pattern)
+        }
+        if (!accepted) return false
+        val clipDesc = android.content.ClipDescription(description.ifBlank { "sticker" }, arrayOf(mimeType))
+        val contentInfo = androidx.core.view.inputmethod.InputContentInfoCompat(contentUri, clipDesc, linkUri)
+        val flags = androidx.core.view.inputmethod.InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION
+        return runCatching {
+            androidx.core.view.inputmethod.InputConnectionCompat.commitContent(ic, info, contentInfo, flags, null)
+        }.getOrDefault(false)
+    }
+
     fun commitText(text: String, cursor: Int = -1) {
         val ic = currentInputConnection ?: return
         // when composing text equals commit content, finish composing text as-is

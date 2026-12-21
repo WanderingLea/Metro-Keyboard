@@ -35,6 +35,7 @@ object DataManager {
     )
 
     const val PLUGIN_INTENT = "${BuildConfig.APPLICATION_ID}.plugin.MANIFEST"
+    const val UPSTREAM_PLUGIN_INTENT = "org.fcitx.fcitx5.android.plugin.MANIFEST"
 
     private val lock = ReentrantLock()
 
@@ -90,16 +91,18 @@ object DataManager {
 
         val pm = appContext.packageManager
 
-        val pluginPackages = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pm.queryIntentActivities(
-                Intent(PLUGIN_INTENT),
-                PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong())
-            )
-        } else {
-            pm.queryIntentActivities(Intent(PLUGIN_INTENT), PackageManager.MATCH_ALL)
-        }.map {
-            it.activityInfo.packageName
-        }
+        fun queryPluginAction(action: String): List<String> =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.queryIntentActivities(
+                    Intent(action),
+                    PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong())
+                )
+            } else {
+                pm.queryIntentActivities(Intent(action), PackageManager.MATCH_ALL)
+            }.map { it.activityInfo.packageName }
+
+        // Support both Metro Keyboard native plugins and upstream fcitx5-android engine plugins
+        val pluginPackages = (queryPluginAction(PLUGIN_INTENT) + queryPluginAction(UPSTREAM_PLUGIN_INTENT)).distinct()
 
         Timber.d("Detected plugin packages: ${pluginPackages.joinToString()}")
 

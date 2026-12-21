@@ -67,6 +67,10 @@ class ToolButton(context: Context) : CustomGestureView(context) {
         image.imageResource = icon
     }
 
+    fun setIconDrawable(drawable: android.graphics.drawable.Drawable?) {
+        image.setImageDrawable(drawable)
+    }
+
     fun setPressHighlightColor(@ColorInt color: Int) {
         // Sharp rectangular Metro tile press highlight — no circle / no round ripple
         background = StateListDrawable().apply {

@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.4.0-rc.1 (Release Candidate)
+
+### Changes since v0.3.0-rc.1
+- **Dual-Track Plugin Architecture & Plugin Manager (`插件管理`)**:
+  - Added a dedicated top-level **Plugins** menu with a pure-white wireframe plug icon (`ic_wp_plugin_24`) hosting two tracks:
+    - **Metro Open Plugin Protocol (`MKP v1`)**: On-demand `ContentProvider` / manifest discovery for third-party apps (zero background residency), per-plugin enable/disable, keyboard placement selector (`Toolbar` / `More Menu` / `Hidden`), opt-in privacy toggle for keyword augmentation, plugin settings launcher, and an Official Curated Catalog reserving custom Metro wireframe icons for partner apps.
+    - **Upstream Fcitx5 Engine Plugin Compatibility**: Extended `DataManager` and `<queries>` to load both Metro Keyboard plugins and standard upstream `org.fcitx.fcitx5.android.plugin.MANIFEST` engine APKs (Rime, Anthy, Hangul, Chewing, Jyutping, ClearURLs, etc.).
+  - Added native rich-media insertion (`InputConnectionCompat.commitContent`) in `FcitxInputMethodService`, an in-keyboard AMOLED sticker/media panel (`WpPluginStickerWindow`) with `record_usage` & `fallback_send` callbacks, dynamic Quick Toolbar injection, and Secondary Menu (`StatusAreaWindow`) integration.
+  - Added the MKP v1 developer specification and minimal Java `ContentProvider` reference example in `docs/PLUGIN_PROTOCOL.md`.
+- **Settings Menu Reorganization, Wording Cleanup & Unified Custom Phrases/Emoji**:
+  - Renamed `输入、手势与手感` to **输入与手势** (switched icon to `ic_wp_keyboard_24`), merged **剪贴板历史** into `输入与手势`, and promoted **Fcitx5 设置** to its own top-level menu.
+  - Merged Custom Phrases, Custom Kaomoji, and Custom Emoji into a unified 3-tab screen **添加自定义短语与表情** (`自定义短语 | 颜文字 | Emoji`, retaining multi-format Fcitx5 / Rime / iFlytek import & export).
+  - Simplified setting titles and removed parenthetical clutter: **主题**, **字体**, **声音与触感**, **输入自适应** (uncalibrated summary: `可主动校准，当前未进行校准`), and **在线开源词库中心**.
+- **About Page Updates**:
+  - Added a direct **GitHub 项目主页** entry below the app header card.
+  - Removed developer role descriptions, added clickable X link (`https://x.com/Wandering_Lea`) under 鲤愚, and listed `Google Gemini 4 Neon` directly under 谷同光.
+
 ## v0.3.0-rc.1 (Release Candidate)
 
 ### Highlights

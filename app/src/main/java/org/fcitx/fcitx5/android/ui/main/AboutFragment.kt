@@ -153,6 +153,18 @@ class AboutFragment : Fragment() {
             bottomMargin = dp(8)
         })
 
+        // Direct link to Metro Keyboard GitHub repository
+        body.addView(buildCreditRow(
+            ctx,
+            CreditItem(
+                name = tr("GitHub 项目主页", "GitHub Repository"),
+                license = "GPL-3.0",
+                role = tr("查看源码、提交反馈或获取全部历史版本", "Browse source code, report issues & view releases"),
+                url = "https://github.com/WanderingLea/Metro-Keyboard"
+            ),
+            accent
+        ))
+
         // === 0. 软件更新（GitHub Releases，无后台驻留） ===
         body.addView(WpMetroViews.sectionHeader(ctx, tr("软件更新", "Software Updates"), accent, topMarginDp = 16))
         body.addView(buildUpdateSection(ctx, accent))
@@ -162,12 +174,14 @@ class AboutFragment : Fragment() {
         body.addView(buildInfoRow(
             ctx,
             tr("鲤愚", "WanderingLea (鲤愚)"),
-            tr("产品设计、交互标准与实机调校", "Product design, interaction specs & device tuning")
+            "@Wandering_Lea  ·  x.com/Wandering_Lea ↗",
+            url = "https://x.com/Wandering_Lea",
+            accent = accent
         ))
         body.addView(buildInfoRow(
             ctx,
-            tr("谷同光（Google Gemini 4 Neon）", "Google Gemini 4 Neon (谷同光)"),
-            tr("架构实现、视觉图标重绘与工程协作", "Architecture, vector iconography & engineering collaboration")
+            tr("谷同光", "Gu Tongguang (谷同光)"),
+            "Google Gemini 4 Neon"
         ))
 
         // === 2. 核心开源项目 ===
@@ -314,12 +328,31 @@ class AboutFragment : Fragment() {
         return scroll
     }
 
-    private fun buildInfoRow(ctx: android.content.Context, title: String, subtitle: String): View {
+    private fun buildInfoRow(
+        ctx: android.content.Context,
+        title: String,
+        subtitle: String,
+        url: String? = null,
+        accent: Int = WpMetroStyle.currentAccent()
+    ): View {
         val d = resources.displayMetrics.density
         fun dp(v: Int) = (v * d).roundToInt()
         return LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(10), 0, dp(10))
+            if (url != null) {
+                background = StateListDrawable().apply {
+                    addState(
+                        intArrayOf(android.R.attr.state_pressed),
+                        ColorDrawable(ColorUtils.setAlphaComponent(accent, 55))
+                    )
+                    addState(intArrayOf(), ColorDrawable(Color.TRANSPARENT))
+                }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { openUrl(url) }
+                WpMetroTilt.attach(this, maxTiltDeg = 2.5f, pressScale = 0.985f)
+            }
             addView(TextView(ctx).apply {
                 text = title
                 textSize = 17f
@@ -329,7 +362,7 @@ class AboutFragment : Fragment() {
             addView(TextView(ctx).apply {
                 text = subtitle
                 textSize = 13f
-                setTextColor(0xFF9A9A9A.toInt())
+                setTextColor(if (url != null) accent else 0xFF9A9A9A.toInt())
                 typeface = WpMetroFonts.regular(ctx)
                 setLineSpacing(dp(2).toFloat(), 1f)
                 setPadding(0, dp(3), 0, 0)

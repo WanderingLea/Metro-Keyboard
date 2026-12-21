@@ -703,13 +703,13 @@ object TouchCalibrationManager {
             hasGuided -> WpL10n.t(ctx, "已完成引导校准", "Guided calibration active")
             samples > 0 -> WpL10n.t(
                 ctx,
-                "实时自适应学习中 ($samples 次)",
-                "Live adapting ($samples samples)"
+                "实时自适应学习中 · $samples 次",
+                "Live adapting · $samples samples"
             )
             else -> WpL10n.t(
                 ctx,
-                "未校准（点击开始引导校准）",
-                "Not calibrated (tap to run guided calibration)"
+                "可主动校准，当前未进行校准",
+                "Optional manual calibration · Not calibrated yet"
             )
         }
     }

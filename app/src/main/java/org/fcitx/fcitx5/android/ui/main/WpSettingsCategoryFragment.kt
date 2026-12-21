@@ -149,11 +149,11 @@ class WpSettingsCategoryFragment : Fragment() {
         root.removeAllViews()
         val pageTitle = when (route.id) {
             CATEGORY_APPEARANCE -> tr("外观与排版", "Appearance & Layout")
-            CATEGORY_INPUT -> tr("输入、手势与手感", "Input & Gestures")
+            CATEGORY_INPUT -> tr("输入与手势", "Input & Gestures")
             CATEGORY_CURSOR -> tr("光标与小红点", "Cursor & Stick")
             CATEGORY_PINYIN -> tr("拼音与词库", "Pinyin & Dicts")
             CATEGORY_PHRASE_EMOJI -> tr("短语与表情", "Phrases & Emoji")
-            else -> tr("剪贴板与系统", "Clipboard & System")
+            else -> tr("Fcitx5 设置", "Fcitx5 Settings")
         }
         root.addView(WpMetroViews.pageHeader(ctx, "METRO KEYBOARD", pageTitle, accent) {
             findNavController().navigateUp()
@@ -170,7 +170,7 @@ class WpSettingsCategoryFragment : Fragment() {
                 body.addView(WpMetroViews.hubItem(
                     ctx,
                     R.drawable.ic_wp_theme_24,
-                    tr("主题与 20 色强调色", "Themes & 20 Accent Colors"),
+                    tr("主题", "Theme"),
                     tr(
                         "当前强调色：${ctx.getString(ThemeManager.prefs.wpAccent.getValue().stringRes)} · 切换 W10M 深/浅色与背景",
                         "Current accent: ${ctx.getString(ThemeManager.prefs.wpAccent.getValue().stringRes)} · Switch dark/light & backgrounds"
@@ -192,7 +192,7 @@ class WpSettingsCategoryFragment : Fragment() {
                 body.addView(WpMetroViews.hubItem(
                     ctx,
                     R.drawable.ic_wp_font_24,
-                    tr("字体设置与导入", "Font Settings & Import"),
+                    tr("字体", "Font"),
                     fontSummary,
                     accent
                 ) { startActivity(Intent(ctx, WpFontSettingsActivity::class.java)) })
@@ -241,7 +241,7 @@ class WpSettingsCategoryFragment : Fragment() {
                 body.addView(WpMetroViews.hubItem(
                     ctx,
                     R.drawable.ic_wp_sound_24,
-                    tr("声音与分级触感", "Sound & Tiered Haptics"),
+                    tr("声音与触感", "Sound & Haptics"),
                     tr(
                         "当前：$soundName · 实时试听、导入 .zip 音效包与按键/长按/摇杆振动",
                         "Current: $soundName · Live preview, .zip pack import & haptics"
@@ -252,10 +252,18 @@ class WpSettingsCategoryFragment : Fragment() {
                 body.addView(WpMetroViews.hubItem(
                     ctx,
                     R.drawable.ic_wp_calibrate_24,
-                    tr("手指落点引导校准（真键盘实采）", "Guided Touch Calibration"),
+                    tr("输入自适应", "Typing Adaptation"),
                     TouchCalibrationManager.statusSummary(ctx),
                     accent
                 ) { startActivity(Intent(ctx, TouchCalibrationActivity::class.java)) })
+
+                body.addView(WpMetroViews.hubItem(
+                    ctx,
+                    R.drawable.ic_wp_clipboard_24,
+                    tr("剪贴板历史", "Clipboard History"),
+                    tr("历史条数上限、自动建议与敏感内容保护", "History limit, quick suggestions & sensitive content masking"),
+                    accent
+                ) { navigateWithAnim(SettingsRoute.Clipboard) })
 
                 body.addView(WpMetroViews.sectionHeader(ctx, tr("英文输入辅助", "English Typing Assistance"), accent, topMarginDp = 22))
                 body.addView(WpMetroViews.toggleRow(
@@ -420,7 +428,7 @@ class WpSettingsCategoryFragment : Fragment() {
                 body.addView(WpMetroViews.hubItem(
                     ctx,
                     R.drawable.ic_wp_addons_24,
-                    tr("在线开源词库中心（按需下载）", "Online Open-Source Dictionary Hub"),
+                    tr("在线开源词库中心", "Online Open-Source Dictionaries"),
                     tr("分类搜索下载维基、萌娘、雾凇拼音、人名、地名、诗词、医学等开源词库", "Browse & install zhwiki, Moegirl, Rime-Ice, places, names & specialty packs"),
                     accent
                 ) { startActivity(Intent(ctx, WpOnlineDictActivity::class.java)) })
@@ -444,56 +452,43 @@ class WpSettingsCategoryFragment : Fragment() {
             }
 
             CATEGORY_PHRASE_EMOJI -> {
-                body.addView(WpMetroViews.sectionHeader(ctx, tr("自定义短语与快捷短语", "Custom & Quick Phrases"), accent, topMarginDp = 6))
-                body.addView(WpMetroViews.hubItem(
-                    ctx,
-                    R.drawable.ic_wp_clipboard_24,
-                    tr("自定义短语（支持多格式导入 / 导出）", "Custom Phrases (Import / Export)"),
-                    tr("直达编辑 · 支持 Fcitx5 原生、小狼毫 Rime、讯飞输入法三格式互通", "Edit phrases · Supports Fcitx5, Rime/Weasel & iFlytek import/export"),
-                    accent
-                ) { navigateWithAnim(SettingsRoute.PinyinCustomPhrase) })
-
-                body.addView(WpMetroViews.hubItem(
-                    ctx,
-                    R.drawable.ic_wp_symbols_24,
-                    tr("快捷短语（QuickPhrase）", "QuickPhrase Tables"),
-                    tr("管理 ; 触发的符号与模板快捷短语表", "Manage semicolon-triggered symbol & template phrase lists"),
-                    accent
-                ) { navigateWithAnim(SettingsRoute.QuickPhraseList) })
-
-                body.addView(WpMetroViews.sectionHeader(ctx, tr("颜文字、Emoji 与符号面板", "Kaomoji, Emoji & Symbols"), accent, topMarginDp = 22))
+                body.addView(WpMetroViews.sectionHeader(ctx, tr("自定义内容", "Custom Content"), accent, topMarginDp = 6))
                 body.addView(WpMetroViews.hubItem(
                     ctx,
                     R.drawable.ic_wp_emoji_24,
-                    tr("自定义颜文字与 Emoji", "Custom Kaomoji & Emoji"),
-                    tr("管理「★ 我的」收藏 · 面板内置全量 Emoji 与 10 大情感分类颜文字", "Manage ★ Favorites · Full Emoji catalog & 10-emotion kaomoji tabs"),
+                    tr("添加自定义短语与表情", "Add Custom Phrases & Emoji"),
+                    tr("统一管理自定义短语（含 Fcitx5 / 小狼毫 / 讯飞导入导出）、自定义颜文字与 Emoji 收藏", "Manage custom phrases (Fcitx5 / Rime / iFlytek import/export), kaomoji & Emoji favorites"),
                     accent
-                ) { startActivity(Intent(ctx, WpCustomPickerActivity::class.java)) })
+                ) {
+                    startActivity(Intent(ctx, WpCustomPickerActivity::class.java).apply {
+                        putExtra(WpCustomPickerActivity.EXTRA_MODE, WpCustomPickerActivity.MODE_PHRASE)
+                    })
+                })
+
+                body.addView(WpMetroViews.sectionHeader(ctx, tr("快捷短语与面板显示", "QuickPhrase & Display"), accent, topMarginDp = 22))
+                body.addView(WpMetroViews.hubItem(
+                    ctx,
+                    R.drawable.ic_wp_symbols_24,
+                    tr("快捷短语", "QuickPhrase Tables"),
+                    tr("管理 ; 触发的符号与模板快捷短语表", "Manage semicolon-triggered symbol & template phrase lists"),
+                    accent
+                ) { navigateWithAnim(SettingsRoute.QuickPhraseList) })
 
                 body.addView(WpMetroViews.hubItem(
                     ctx,
                     R.drawable.ic_wp_symbols_24,
                     tr("表情与符号显示选项", "Emoji & Symbol Display Options"),
-                    tr("自动隐藏系统不支持的表情（防豆腐块）、默认肤色", "Hide unsupported emoji glyphs & set default skin tone"),
+                    tr("自动隐藏系统不支持的表情、默认肤色", "Hide unsupported emoji glyphs & set default skin tone"),
                     accent
                 ) { navigateWithAnim(SettingsRoute.Symbol) })
             }
 
             else -> {
-                body.addView(WpMetroViews.sectionHeader(ctx, tr("剪贴板", "Clipboard"), accent, topMarginDp = 6))
-                body.addView(WpMetroViews.hubItem(
-                    ctx,
-                    R.drawable.ic_wp_clipboard_24,
-                    tr("剪贴板历史", "Clipboard History"),
-                    tr("历史条数上限、自动建议与敏感内容保护", "History limit, quick suggestions & sensitive content masking"),
-                    accent
-                ) { navigateWithAnim(SettingsRoute.Clipboard) })
-
-                body.addView(WpMetroViews.sectionHeader(ctx, tr("Fcitx5 底层引擎与系统", "Fcitx5 Engine & System"), accent, topMarginDp = 22))
+                body.addView(WpMetroViews.sectionHeader(ctx, tr("Fcitx5 底层引擎与系统", "Fcitx5 Engine & System"), accent, topMarginDp = 6))
                 body.addView(WpMetroViews.hubItem(
                     ctx,
                     R.drawable.ic_wp_addons_24,
-                    tr("附加组件（Addons）", "Engine Addons"),
+                    tr("附加组件", "Engine Addons"),
                     tr("中文标点、拆字、云拼音、Lua 等底层引擎组件管理", "Punctuation, Chaizi, CloudPinyin, Lua & core engine modules"),
                     accent
                 ) { navigateWithAnim(SettingsRoute.AddonList) })

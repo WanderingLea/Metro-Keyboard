@@ -390,7 +390,7 @@
     <string name="wp_touch_calibration">Smart finger-landing auto correction</string>
     <string name="wp_touch_calibration_summary">Correct touch offset &amp; adapt live while typing without moving keys</string>
     <string name="wp_run_calibration">Guided touch calibration</string>
-    <string name="wp_custom_picker_title">Custom kaomoji &amp; emojis</string>
+    <string name="wp_custom_picker_title">Add custom phrases &amp; emoji</string>
     <string name="wp_space_swipe_switch_lang">Swipe spacebar to switch language</string>
     <string name="wp_space_swipe_switch_lang_summary">Swipe left/right on spacebar to switch input language (authentic W10M); turn off to restore cursor swipe</string>
     <string name="wp_return_confirm">OK</string>
@@ -422,4 +422,5 @@
     <string name="wp_title_joystick_settings">Pointing Stick</string>
     <string name="wp_title_font_settings">Font Settings</string>
     <string name="wp_title_online_dicts">Online Open-Source Dictionaries</string>
+    <string name="wp_title_plugins">Plugins</string>
 </resources>

@@ -73,7 +73,7 @@ class WpJoystickSettingsActivity : AppCompatActivity() {
         val (enableRow, _) = WpMetroViews.toggleRow(
             context = this,
             title = "显示 W10M 光标小红点摇杆",
-            summary = "按住呼出四向箭头，轻拖慢移、越过单箭头外侧双箭头快移，快速双击全选文本",
+            summary = "按住呼出四向箭头，轻拖慢移、越过单箭头外侧双箭头快移",
             initial = kbd.wpCaretJoystick.getValue(),
             accent = accentColor
         ) { on ->
@@ -95,6 +95,41 @@ class WpJoystickSettingsActivity : AppCompatActivity() {
             },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         )
+
+        // --- Section 1.5: Cursor, Composing & Selection Behavior ---
+        body.addView(WpMetroViews.sectionHeader(this, "光标与选区操作逻辑", accentColor, topMarginDp = 24))
+
+        body.addView(WpMetroViews.toggleRow(
+            context = this,
+            title = "预输入时光标跟随在后方",
+            summary = "输入拼音未选候选字时，光标随预输入内容一起向后移动，而非锁在最前面",
+            initial = kbd.wpComposingCursorAtEnd.getValue(),
+            accent = accentColor
+        ) { on -> kbd.wpComposingCursorAtEnd.setValue(on) }.first)
+
+        body.addView(WpMetroViews.toggleRow(
+            context = this,
+            title = "摇杆整体搬运预输入内容",
+            summary = "拼音组词未确认时拖动摇杆，可将光标连同预输入文字整体移动到输入框不同位置",
+            initial = kbd.wpJoystickMoveComposing.getValue(),
+            accent = accentColor
+        ) { on -> kbd.wpJoystickMoveComposing.setValue(on) }.first)
+
+        body.addView(WpMetroViews.toggleRow(
+            context = this,
+            title = "选中内容时用摇杆搬运选区",
+            summary = "已选中一段文字时拖动摇杆，将选中的内容连同光标一起平移搬运；未选中时正常移动光标",
+            initial = kbd.wpJoystickMoveSelection.getValue(),
+            accent = accentColor
+        ) { on -> kbd.wpJoystickMoveSelection.setValue(on) }.first)
+
+        body.addView(WpMetroViews.toggleRow(
+            context = this,
+            title = "双击小红点取消选择 / 全选",
+            summary = "有选中文本时双击小红点取消选择；未选中时双击小红点全选全部文字",
+            initial = kbd.wpJoystickDoubleTapSelection.getValue(),
+            accent = accentColor
+        ) { on -> kbd.wpJoystickDoubleTapSelection.setValue(on) }.first)
 
         // --- Section 2: Dot Color ---
         body.addView(WpMetroViews.sectionHeader(this, "摇杆圆点配色", accentColor, topMarginDp = 24))

@@ -558,22 +558,97 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         currentInputConnection?.setSelection(end, end)
     }
 
+    private val wpComposingCursorAtEnd by AppPrefs.getInstance().keyboard.wpComposingCursorAtEnd
+    private val wpJoystickMoveComposing by AppPrefs.getInstance().keyboard.wpJoystickMoveComposing
+    private val wpJoystickMoveSelection by AppPrefs.getInstance().keyboard.wpJoystickMoveSelection
+    private val wpJoystickDoubleTapSelection by AppPrefs.getInstance().keyboard.wpJoystickDoubleTapSelection
+
+    /**
+     * Computes target character index when moving vertically by [lineDelta] newline-delimited lines
+     * while preserving column offset within the current line.
+     */
+    private fun computeVerticalTargetIndex(text: CharSequence, pos: Int, lineDelta: Int): Int {
+        if (lineDelta == 0 || text.isEmpty()) return pos.coerceIn(0, text.length)
+        val clamped = pos.coerceIn(0, text.length)
+        var curLineStart = if (clamped == 0) 0 else {
+            val prevNl = text.lastIndexOf('\n', clamped - 1)
+            if (prevNl < 0) 0 else prevNl + 1
+        }
+        val col = clamped - curLineStart
+        var moved = false
+        if (lineDelta < 0) {
+            repeat(-lineDelta) {
+                if (curLineStart == 0) return@repeat
+                val prevLineEnd = curLineStart - 1
+                val prevNl = if (prevLineEnd == 0) -1 else text.lastIndexOf('\n', prevLineEnd - 1)
+                curLineStart = if (prevNl < 0) 0 else prevNl + 1
+                moved = true
+            }
+        } else {
+            repeat(lineDelta) {
+                val nl = text.indexOf('\n', curLineStart)
+                if (nl < 0) return@repeat
+                curLineStart = nl + 1
+                moved = true
+            }
+        }
+        if (!moved) return clamped
+        val targetEnd = text.indexOf('\n', curLineStart).let { if (it < 0) text.length else it }
+        return (curLineStart + col).coerceAtMost(targetEnd)
+    }
+
     /**
      * Moves cursor horizontally from the W10M pointing stick.
+     * Supports relocating active composing preedit text or active text selection when enabled.
      * Returns actual steps moved so the stick stops vibrating against text boundaries.
      */
     fun moveCursorByJoystickHorizontal(steps: Int): Int {
         if (steps == 0) return 0
         val ic = currentInputConnection ?: return 0
-        // If pinyin preedit is active, steer preedit cursor via fcitx arrow keys
+
+        // 1. Active composing (unconfirmed pinyin/preedit)
         if (composing.isNotEmpty() || composingText.isNotEmpty()) {
-            val sym = if (steps > 0) FcitxKeyMapping.FcitxKey_Right else FcitxKeyMapping.FcitxKey_Left
-            val count = kotlin.math.abs(steps)
-            postFcitxJob {
-                repeat(count) { sendKey(KeySym(sym), KeyStates.Virtual) }
+            if (wpJoystickMoveComposing && composing.isNotEmpty() && composing.start >= 0) {
+                val cStart = composing.start
+                val cLen = composing.end - composing.start
+                val composingSpanned = composingText.toSpannedString(highlightColor)
+                ic.beginBatchEdit()
+                try {
+                    // Temporarily remove composing text to inspect and navigate underlying document cleanly
+                    ic.setComposingText("", 1)
+                    val newStart = if (steps < 0) {
+                        maxOf(0, cStart + steps)
+                    } else {
+                        val room = runCatching { ic.getTextAfterCursor(steps, 0)?.length }.getOrNull() ?: 0
+                        cStart + minOf(steps, room)
+                    }
+                    ic.setSelection(newStart, newStart)
+                    ic.setComposingText(composingSpanned, 1)
+                    composing.update(newStart, newStart + cLen)
+                    val visualEnd = if (wpComposingCursorAtEnd || composingText.cursor < 0 || composingText.cursor >= cLen) {
+                        newStart + cLen
+                    } else {
+                        newStart + composingText.cursor
+                    }
+                    if (visualEnd != newStart + cLen) {
+                        ic.setSelection(visualEnd, visualEnd)
+                    }
+                    selection.predict(visualEnd)
+                    return newStart - cStart
+                } finally {
+                    ic.endBatchEdit()
+                }
+            } else {
+                // Classic fcitx internal preedit cursor navigation
+                val sym = if (steps > 0) FcitxKeyMapping.FcitxKey_Right else FcitxKeyMapping.FcitxKey_Left
+                val count = kotlin.math.abs(steps)
+                postFcitxJob {
+                    repeat(count) { sendKey(KeySym(sym), KeyStates.Virtual) }
+                }
+                return steps
             }
-            return steps
         }
+
         val type = currentInputEditorInfo.inputType and InputType.TYPE_MASK_CLASS
         val variation = currentInputEditorInfo.inputType and InputType.TYPE_MASK_VARIATION
         if (type == InputType.TYPE_NULL ||
@@ -583,7 +658,38 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             repeat(kotlin.math.abs(steps)) { sendDownUpKeyEvents(code) }
             return steps
         }
+
         val (selStart, selEnd) = currentInputSelection
+        // 2. Active text selection: relocate the selected text together with the selection range
+        if (wpJoystickMoveSelection && selStart != selEnd) {
+            val s = minOf(selStart, selEnd)
+            val picked = runCatching { ic.getSelectedText(0)?.toString() }.getOrNull()
+            if (!picked.isNullOrEmpty()) {
+                ic.beginBatchEdit()
+                try {
+                    // Delete selected text; cursor lands at `s`
+                    ic.commitText("", 1)
+                    val newStart = if (steps < 0) {
+                        maxOf(0, s + steps)
+                    } else {
+                        val room = runCatching { ic.getTextAfterCursor(steps, 0)?.length }.getOrNull() ?: 0
+                        s + minOf(steps, room)
+                    }
+                    if (newStart != s) {
+                        ic.setSelection(newStart, newStart)
+                    }
+                    ic.commitText(picked, 1)
+                    val newEnd = newStart + picked.length
+                    ic.setSelection(newStart, newEnd)
+                    selection.predict(newStart, newEnd)
+                    return newStart - s
+                } finally {
+                    ic.endBatchEdit()
+                }
+            }
+        }
+
+        // 3. Plain caret movement (no selection)
         val from = if (steps > 0) maxOf(selStart, selEnd) else minOf(selStart, selEnd)
         val target = if (steps < 0) {
             maxOf(0, from + steps)
@@ -599,17 +705,83 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     /**
      * Moves cursor vertically across lines from the W10M pointing stick.
-     * Uses DPAD_UP/DOWN so soft-wrapped lines in chat/notes work naturally,
-     * with newline-based fallback if the field ignores DPAD events.
+     * Supports relocating active composing preedit text or selected text across newline lines when enabled.
      */
     fun moveCursorByJoystickVertical(lines: Int): Int {
         if (lines == 0) return 0
         val ic = currentInputConnection ?: return 0
+
+        // 1. Active composing: move preedit block across lines without dropping fcitx state
         if (composing.isNotEmpty() || composingText.isNotEmpty()) {
-            postFcitxJob { reset() }
-            finishComposing()
+            if (wpJoystickMoveComposing && composing.isNotEmpty() && composing.start >= 0) {
+                val cStart = composing.start
+                val cLen = composing.end - composing.start
+                val composingSpanned = composingText.toSpannedString(highlightColor)
+                ic.beginBatchEdit()
+                try {
+                    ic.setComposingText("", 1)
+                    val doc = runCatching {
+                        ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)?.text
+                    }.getOrNull()
+                    val newStart = if (doc != null) {
+                        computeVerticalTargetIndex(doc, cStart, lines)
+                    } else {
+                        cStart
+                    }
+                    ic.setSelection(newStart, newStart)
+                    ic.setComposingText(composingSpanned, 1)
+                    composing.update(newStart, newStart + cLen)
+                    val visualEnd = if (wpComposingCursorAtEnd || composingText.cursor < 0 || composingText.cursor >= cLen) {
+                        newStart + cLen
+                    } else {
+                        newStart + composingText.cursor
+                    }
+                    if (visualEnd != newStart + cLen) {
+                        ic.setSelection(visualEnd, visualEnd)
+                    }
+                    selection.predict(visualEnd)
+                    return if (newStart == cStart) 0 else lines
+                } finally {
+                    ic.endBatchEdit()
+                }
+            } else {
+                postFcitxJob { reset() }
+                finishComposing()
+            }
         }
+
         val beforeSel = currentInputSelection
+        // 2. Active text selection: move selected block across newline-delimited lines
+        if (wpJoystickMoveSelection && beforeSel.start != beforeSel.end) {
+            val s = minOf(beforeSel.start, beforeSel.end)
+            val picked = runCatching { ic.getSelectedText(0)?.toString() }.getOrNull()
+            if (!picked.isNullOrEmpty()) {
+                ic.beginBatchEdit()
+                try {
+                    ic.commitText("", 1)
+                    val doc = runCatching {
+                        ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)?.text
+                    }.getOrNull()
+                    val newStart = if (doc != null) {
+                        computeVerticalTargetIndex(doc, s, lines)
+                    } else {
+                        s
+                    }
+                    if (newStart != s) {
+                        ic.setSelection(newStart, newStart)
+                    }
+                    ic.commitText(picked, 1)
+                    val newEnd = newStart + picked.length
+                    ic.setSelection(newStart, newEnd)
+                    selection.predict(newStart, newEnd)
+                    return if (newStart == s) 0 else lines
+                } finally {
+                    ic.endBatchEdit()
+                }
+            }
+        }
+
+        // 3. Plain caret vertical movement (DPAD_UP/DOWN handles soft-wrapped lines too)
         val code = if (lines < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN
         val count = kotlin.math.abs(lines)
 
@@ -628,13 +800,25 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     /**
-     * Selects all text in the active input box when the user quickly double-taps the W10M dot.
+     * Handles double-tap on the W10M dot:
+     * If text is currently selected, clears the selection (collapses caret to selection end);
+     * otherwise selects all text in the active input box.
      */
     fun selectAllByJoystick() {
+        if (!wpJoystickDoubleTapSelection) return
         val ic = currentInputConnection ?: return
         if (composing.isNotEmpty() || composingText.isNotEmpty()) {
             postFcitxJob { reset() }
             finishComposing()
+        }
+        val (selStart, selEnd) = currentInputSelection
+        val hasSelection = selStart != selEnd ||
+            runCatching { !ic.getSelectedText(0).isNullOrEmpty() }.getOrDefault(false)
+        if (hasSelection) {
+            val endPos = maxOf(selStart, selEnd).coerceAtLeast(0)
+            selection.predict(endPos)
+            ic.setSelection(endPos, endPos)
+            return
         }
         val handled = runCatching {
             ic.performContextMenuAction(android.R.id.selectAll)
@@ -644,6 +828,39 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 val len = ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)?.text?.length ?: 0
                 if (len > 0) ic.setSelection(0, len)
             }
+        }
+    }
+
+    /**
+     * Commits a recognized Chinese character from direct on-keyboard handwriting.
+     */
+    fun commitHandwritingText(text: String) {
+        if (text.isEmpty()) return
+        val ic = currentInputConnection ?: return
+        if (composing.isNotEmpty() || composingText.isNotEmpty()) {
+            postFcitxJob { reset() }
+            finishComposing()
+        }
+        val start = selection.latest.start
+        selection.predict(start + text.length)
+        ic.commitText(text, 1)
+    }
+
+    /**
+     * Replaces the last auto-committed handwritten character when the user taps an alternative candidate.
+     */
+    fun replaceLastHandwritingChar(text: String) {
+        if (text.isEmpty()) return
+        val ic = currentInputConnection ?: return
+        ic.beginBatchEdit()
+        try {
+            val before = runCatching { ic.getTextBeforeCursor(1, 0) }.getOrNull()
+            if (!before.isNullOrEmpty()) {
+                ic.deleteSurroundingText(1, 0)
+            }
+            ic.commitText(text, 1)
+        } finally {
+            ic.endBatchEdit()
         }
     }
 
@@ -1124,8 +1341,9 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         if (composingText.spanEquals(text)) {
             // composing text content is up-to-date
             // update cursor only when it's not empty AND cursor position is valid
+            val keepAtEnd = wpComposingCursorAtEnd && text.cursor == 0
             if (text.length > 0 && text.cursor >= 0) {
-                val p = text.cursor + composing.start
+                val p = if (keepAtEnd) composing.end else text.cursor + composing.start
                 if (p != lastSelection.start) {
                     Timber.d("updateComposingText: set Android selection ($p, $p)")
                     ic.setSelection(p, p)
@@ -1150,10 +1368,9 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             } else {
                 val start = if (composing.isEmpty()) lastSelection.start else composing.start
                 composing.update(start, start + text.length)
-                // skip cursor reposition when:
-                // - preedit cursor is at the end
-                // - cursor position is invalid
-                if (text.cursor == text.length || text.cursor < 0) {
+                // Keep cursor trailing after unconfirmed preedit text when wpComposingCursorAtEnd is enabled
+                val keepAtEnd = wpComposingCursorAtEnd && text.cursor == 0
+                if (keepAtEnd || text.cursor == text.length || text.cursor < 0) {
                     selection.predict(composing.end)
                     ic.setComposingText(text.toSpannedString(highlightColor), 1)
                 } else {

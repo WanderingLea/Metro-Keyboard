@@ -25,7 +25,8 @@ All built-in sound presets (`app/src/main/assets/sounds/*`) are real recorded op
 | --- | --- | --- | --- |
 | **wayclick_soundpacks** | https://github.com/dusklinux/wayclick_soundpacks | Community open-source; `tealios_v2` licensed under **GPL-3.0** | `minimal_tick`, `nk_cream`, `kailh_box_white`, `cherry_mx_brown_pbt`, `cherry_mx_red_pbt`, `tealios_v2` |
 
-## 4. Emoji & Kaomoji Data
+## 4. Handwriting, Emoji & Kaomoji Data
+- **MakeMeAHanzi (`mmah_strokes.bin`)**: https://github.com/skishore/makemeahanzi (`Arphic Public License` / `LGPL`, derived from Arphic UKai/UMing stroke medians) — compact offline stroke database covering 9,574 simplified and traditional Chinese characters for built-in direct handwriting recognition.
 - **Unicode Emoji / Google Noto Emoji**: https://github.com/googlefonts/noto-emoji (`Unicode License v3` / `Apache-2.0`) — standard grouped Emoji catalog filtered dynamically by device glyph support.
 - **A-Island / X-Island Community Kaomoji Archive**: 10 emotion-categorized kaomoji collections curated from public community archives.
 

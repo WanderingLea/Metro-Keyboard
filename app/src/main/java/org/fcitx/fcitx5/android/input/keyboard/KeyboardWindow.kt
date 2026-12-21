@@ -71,6 +71,8 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
                 joystickHorizontalHandler = service::moveCursorByJoystickHorizontal
                 joystickVerticalHandler = service::moveCursorByJoystickVertical
                 joystickDoubleTapHandler = service::selectAllByJoystick
+                handwritingCommitHandler = service::commitHandwritingText
+                handwritingReplaceHandler = service::replaceLastHandwritingChar
             },
             NumberKeyboard.Name to NumberKeyboard(context, theme)
         )

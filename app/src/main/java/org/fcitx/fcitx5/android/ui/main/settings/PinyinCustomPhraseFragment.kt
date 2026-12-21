@@ -5,6 +5,8 @@
 package org.fcitx.fcitx5.android.ui.main.settings
 
 import android.app.AlertDialog
+import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.text.InputFilter
 import android.text.InputType
@@ -12,6 +14,9 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.widget.LinearLayout
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
@@ -22,7 +27,11 @@ import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.reloadPinyinCustomPhrase
 import org.fcitx.fcitx5.android.data.pinyin.CustomPhraseManager
+import org.fcitx.fcitx5.android.data.pinyin.customphrase.CustomPhraseCodec
+import org.fcitx.fcitx5.android.data.pinyin.customphrase.CustomPhraseFormat
 import org.fcitx.fcitx5.android.data.pinyin.customphrase.PinyinCustomPhrase
+import org.fcitx.fcitx5.android.input.wp.WpMetroStyle
+import org.fcitx.fcitx5.android.input.wp.WpMetroViews
 import org.fcitx.fcitx5.android.ui.common.BaseDynamicListUi
 import org.fcitx.fcitx5.android.ui.common.OnItemChangedListener
 import org.fcitx.fcitx5.android.ui.main.EditDeleteMenuProvider
@@ -53,6 +62,138 @@ class PinyinCustomPhraseFragment : Fragment(), OnItemChangedListener<PinyinCusto
     private var keyLabel = KEY
     private var orderLabel = ORDER
     private var phraseLabel = PHRASE
+
+    private var pendingExportFormat: CustomPhraseFormat = CustomPhraseFormat.Fcitx5
+
+    private val importLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) handleImportUri(uri)
+    }
+
+    private val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) handleExportUri(uri, pendingExportFormat)
+    }
+
+    private fun handleImportUri(uri: Uri) {
+        val ctx = context ?: return
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    ctx.contentResolver.openInputStream(uri)?.use { stream ->
+                        val text = CustomPhraseCodec.decodeBytes(stream.readBytes())
+                        CustomPhraseCodec.importFromText(text)
+                    }
+                }.getOrNull()
+            }
+            if (result == null || result.entries.isEmpty()) {
+                Toast.makeText(
+                    ctx,
+                    "未识别到有效自定义短语（支持 Fcitx5 / 小狼毫 Rime / 讯飞格式）",
+                    Toast.LENGTH_LONG
+                ).show()
+                return@launch
+            }
+            val fmtLabel = result.detectedFormats.joinToString(" / ") {
+                when (it) {
+                    CustomPhraseFormat.Fcitx5 -> "Fcitx5"
+                    CustomPhraseFormat.Rime -> "小狼毫 Rime"
+                    CustomPhraseFormat.Iflytek -> "讯飞"
+                }
+            }
+            val msg = "解析到 ${result.entries.size} 条短语（识别格式：$fmtLabel" +
+                (if (result.skippedLines > 0) "，忽略 ${result.skippedLines} 行" else "") +
+                "）。请选择导入方式："
+            AlertDialog.Builder(ctx)
+                .setTitle("导入自定义短语")
+                .setMessage(msg)
+                .setPositiveButton("合并追加") { _, _ ->
+                    applyImportedPhrases(result.entries, replaceExisting = false)
+                }
+                .setNeutralButton("覆盖全部") { _, _ ->
+                    applyImportedPhrases(result.entries, replaceExisting = true)
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+    }
+
+    private fun applyImportedPhrases(imported: List<PinyinCustomPhrase>, replaceExisting: Boolean) {
+        val ctx = context ?: return
+        val existing = if (replaceExisting) emptyList() else ui.entries.toList()
+        val seen = HashSet<String>(existing.size + imported.size)
+        val merged = ArrayList<PinyinCustomPhrase>(existing.size + imported.size)
+        existing.forEach { e ->
+            seen.add("${e.key}\u0000${e.value}")
+            merged.add(e)
+        }
+        var addedCount = 0
+        imported.forEach { e ->
+            val sig = "${e.key}\u0000${e.value}"
+            if (seen.add(sig)) {
+                merged.add(e)
+                addedCount++
+            }
+        }
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                CustomPhraseManager.save(merged.toTypedArray())
+            }
+            viewModel.fcitx.runOnReady {
+                reloadPinyinCustomPhrase()
+            }
+            // Refresh UI list cleanly
+            for (i in ui.entries.size - 1 downTo 0) {
+                ui.removeItem(i)
+            }
+            merged.forEach { ui.addItem(item = it) }
+            resetDustman()
+            viewModel.toolbarButton.value =
+                if (ui.entries.isNotEmpty()) ButtonMode.EDIT else ButtonMode.NONE
+            Toast.makeText(
+                ctx,
+                if (replaceExisting) "已覆盖导入 ${merged.size} 条短语" else "已新增 $addedCount 条短语（共 ${merged.size} 条）",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    private fun showExportDialog() {
+        val ctx = context ?: return
+        if (ui.entries.isEmpty()) {
+            Toast.makeText(ctx, "当前没有可导出的自定义短语", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val formats = CustomPhraseFormat.entries.toTypedArray()
+        val labels = formats.map { it.displayName }.toTypedArray()
+        AlertDialog.Builder(ctx)
+            .setTitle("选择导出格式")
+            .setItems(labels) { _, which ->
+                pendingExportFormat = formats[which]
+                exportLauncher.launch(pendingExportFormat.defaultFileName)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun handleExportUri(uri: Uri, format: CustomPhraseFormat) {
+        val ctx = context ?: return
+        val snapshot = ui.entries.toList()
+        lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val text = CustomPhraseCodec.exportToText(snapshot, format)
+                    ctx.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(text.toByteArray(Charsets.UTF_8))
+                    }
+                    true
+                }.getOrDefault(false)
+            }
+            Toast.makeText(
+                ctx,
+                if (ok) "已导出 ${snapshot.size} 条短语（${format.displayName}）" else "导出失败",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -170,7 +311,44 @@ class PinyinCustomPhraseFragment : Fragment(), OnItemChangedListener<PinyinCusto
         ui.addTouchCallback()
         resetDustman()
         ui.setViewModel(viewModel)
-        return ui.root
+
+        val ctx = requireContext()
+        val accent = WpMetroStyle.currentAccent()
+        val d = resources.displayMetrics.density
+        val padH = (16 * d).toInt()
+        val padV = (10 * d).toInt()
+        val gap = (10 * d).toInt()
+
+        val actionBar = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(Color.BLACK)
+            setPadding(padH, padV, padH, padV)
+            addView(
+                WpMetroViews.button(ctx, "导入 (原生/小狼毫/讯飞)", filled = true, accent = accent) {
+                    importLauncher.launch(arrayOf("text/*", "application/octet-stream", "*/*"))
+                },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = gap
+                }
+            )
+            addView(
+                WpMetroViews.button(ctx, "导出短语", filled = false, accent = accent) {
+                    showExportDialog()
+                },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            )
+        }
+
+        return LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.BLACK)
+            addView(actionBar, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+            addView(ui.root, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+            ))
+        }
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

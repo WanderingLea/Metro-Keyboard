@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.2.0-beta.1 (Pre-release / Beta)
+
+### Highlights
+- **Direct Offline Chinese Handwriting on Pinyin Keyboard**:
+  - Built-in compact 1.1 MB offline stroke recognizer powered by open-source **MakeMeAHanzi** (9,574 simplified & traditional characters, stroke-order & ±1 stroke tolerance, frequency tiering).
+  - Conflict-free multi-dimensional touch arbitration in Chinese mode: isolates the pointing stick, bottom row, and vertical swipe-up symbols while allowing natural multi-stroke writing directly over the letter zone with a tap-vs-stroke-guarded pure-black Metro candidate bar and pause auto-commit/1-tap replacement.
+- **Cursor, Composing & Selection Ergonomics**:
+  - Composing cursor now trails after unconfirmed preedit text by default (configurable).
+  - Pointing stick supports relocating active unconfirmed preedit text across the input field, relocating an entire selected text block together with the selection range, and double-tapping to deselect when text is selected (or select all when nothing is selected) — all individually toggleable in Cursor & Pointing Stick settings.
+- **Unified AMOLED Metro Settings & 5-Category Consolidation**:
+  - Reorganized the Settings Hub into 5 clean merged categories unifying custom Metro controls and upstream fcitx5 settings.
+  - Unified upstream list/preference/theme screens with pure-black AMOLED surfaces, square accent FABs, Metro fonts, sharp switches/checkboxes, and flat accent tabs.
+- **Real-Keyboard Live Previews, Grouped Legends & Balanced Bottom Row**:
+  - Replaced synthetic preview views in both Pointing Stick Visual Tuning and Guided Touch Calibration with the real `TextKeyboard` directly underneath.
+  - Organized visual tuning sliders into 4 clean groups with compact 18dp pure-white wireframe legend icons.
+  - Equalized bottom-row Comma (`,`) and Period (`.`) widths (`0.10f` each) while keeping the Spacebar dead-center (`0.36f`).
+- **Custom Phrase Import / Export & Kaomoji Reclassification**:
+  - Added multi-format custom phrase import/export supporting **Fcitx5 native**, **Rime / Weasel (小狼毫 `custom_phrase.txt`)**, and **iFlytek (讯飞)** formats with automatic UTF-8 / UTF-16 / GB18030 detection.
+  - Reclassified existing standard kaomoji strictly according to the 10-emotion taxonomy while preserving original standard characters untouched.
+
 ## v0.1.0-beta.2 (Pre-release / Beta)
 
 ### Highlights

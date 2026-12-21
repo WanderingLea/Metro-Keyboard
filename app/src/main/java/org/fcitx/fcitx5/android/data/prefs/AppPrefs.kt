@@ -295,6 +295,52 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             10
         ) { wpCaretJoystick.getValue() && wpJoystickAnimMode.getValue() == WpJoystickAnimMode.Custom }
 
+        val wpComposingCursorAtEnd = switch(
+            R.string.wp_composing_cursor_at_end,
+            "wp_composing_cursor_at_end",
+            true,
+            summary = R.string.wp_composing_cursor_at_end_summary
+        )
+        val wpJoystickMoveComposing = switch(
+            R.string.wp_joystick_move_composing,
+            "wp_joystick_move_composing",
+            true,
+            summary = R.string.wp_joystick_move_composing_summary
+        ) { wpCaretJoystick.getValue() }
+        val wpJoystickMoveSelection = switch(
+            R.string.wp_joystick_move_selection,
+            "wp_joystick_move_selection",
+            true,
+            summary = R.string.wp_joystick_move_selection_summary
+        ) { wpCaretJoystick.getValue() }
+        val wpJoystickDoubleTapSelection = switch(
+            R.string.wp_joystick_double_tap_selection,
+            "wp_joystick_double_tap_selection",
+            true,
+            summary = R.string.wp_joystick_double_tap_selection_summary
+        ) { wpCaretJoystick.getValue() }
+        val wpKeyboardHandwriting = switch(
+            R.string.wp_keyboard_handwriting,
+            "wp_keyboard_handwriting",
+            true,
+            summary = R.string.wp_keyboard_handwriting_summary
+        )
+        val wpHandwritingAutoCommit = switch(
+            R.string.wp_handwriting_auto_commit,
+            "wp_handwriting_auto_commit",
+            true,
+            summary = R.string.wp_handwriting_auto_commit_summary
+        ) { wpKeyboardHandwriting.getValue() }
+        val wpHandwritingPauseMs = int(
+            R.string.wp_handwriting_pause_ms,
+            "wp_handwriting_pause_ms",
+            700,
+            400,
+            1200,
+            "ms",
+            50
+        ) { wpKeyboardHandwriting.getValue() }
+
         val wpHighlightEnterKey = switch(
             R.string.wp_highlight_enter_key,
             "wp_highlight_enter_key",

@@ -394,4 +394,17 @@
     <string name="wp_space_swipe_switch_lang">Swipe spacebar to switch language</string>
     <string name="wp_space_swipe_switch_lang_summary">Swipe left/right on spacebar to switch input language (authentic W10M); turn off to restore cursor swipe</string>
     <string name="wp_return_confirm">OK</string>
+    <string name="wp_composing_cursor_at_end">Keep cursor after composing text</string>
+    <string name="wp_composing_cursor_at_end_summary">Place the cursor after unconfirmed pinyin/preedit text (modern IME behavior) instead of locking it at the front</string>
+    <string name="wp_joystick_move_composing">Move unconfirmed text with pointing stick</string>
+    <string name="wp_joystick_move_composing_summary">While typing pinyin, drag the pointing stick to relocate the unconfirmed preedit text and cursor together</string>
+    <string name="wp_joystick_move_selection">Move selected text with pointing stick</string>
+    <string name="wp_joystick_move_selection_summary">When text is selected, drag the pointing stick to move the entire selection together with the cursor</string>
+    <string name="wp_joystick_double_tap_selection">Double-tap dot to deselect / select all</string>
+    <string name="wp_joystick_double_tap_selection_summary">Double-tap the pointing stick to clear selection when text is selected, or select all when nothing is selected</string>
+    <string name="wp_keyboard_handwriting">Direct Chinese handwriting on Pinyin keyboard</string>
+    <string name="wp_keyboard_handwriting_summary">Draw Chinese characters directly over the letter keys without conflicting with the pointing stick or swipe-up symbols</string>
+    <string name="wp_handwriting_auto_commit">Auto-commit top handwritten character</string>
+    <string name="wp_handwriting_auto_commit_summary">Automatically insert the top candidate after pausing; tap another candidate within 3s to replace</string>
+    <string name="wp_handwriting_pause_ms">Handwriting pause timeout</string>
 </resources>

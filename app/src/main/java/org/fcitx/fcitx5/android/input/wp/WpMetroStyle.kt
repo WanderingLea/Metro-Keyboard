@@ -1,19 +1,19 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
  * Windows Phone 8.1 / Windows 10 Mobile Metro UI styling helpers:
- * - Authentic sharp rectangular WP ToggleSwitch drawables (accent filled when ON, bordered black when OFF)
- * - AMOLED pure-black preference row flat press highlight + subtle Metro Tilt feedback
+ * - Authentic sharp rectangular WP ToggleSwitch, CheckBox, SeekBar & square FAB styling
+ * - AMOLED pure-black preference & list row styling with unified Metro fonts and Tilt feedback
  */
 package org.fcitx.fcitx5.android.input.wp
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RectF
-import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -21,11 +21,15 @@ import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
 import android.view.View
 import android.view.ViewGroup
+import android.widget.CheckBox
+import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import androidx.annotation.ColorInt
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.graphics.ColorUtils
+import com.google.android.material.floatingactionbutton.FloatingActionButton
+import com.google.android.material.shape.ShapeAppearanceModel
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import kotlin.math.roundToInt
 
@@ -35,6 +39,7 @@ object WpMetroStyle {
     fun currentAccent(): Int = ThemeManager.prefs.wpAccent.getValue().color
 
     fun stylePreferenceRow(itemView: View) {
+        val ctx = itemView.context
         val accent = currentAccent()
         itemView.background = StateListDrawable().apply {
             addState(
@@ -52,27 +57,63 @@ object WpMetroStyle {
         val isCategoryHeader = !itemView.isClickable && titleView != null
         if (isCategoryHeader) {
             titleView?.setTextColor(accent)
-            titleView?.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            titleView?.textSize = 15f
+            titleView?.typeface = WpMetroFonts.semibold(ctx)
+            titleView?.textSize = 14.5f
         } else {
-            WpMetroTilt.attach(itemView, maxTiltDeg = 3.0f, pressScale = 0.985f)
+            WpMetroTilt.attach(itemView, maxTiltDeg = 2.6f, pressScale = 0.988f)
             titleView?.setTextColor(Color.WHITE)
+            titleView?.typeface = WpMetroFonts.regular(ctx)
+            titleView?.textSize = 16.5f
             summaryView?.setTextColor(0xFF9A9A9A.toInt())
+            summaryView?.typeface = WpMetroFonts.regular(ctx)
+            summaryView?.textSize = 13f
         }
 
         if (widgetFrame != null) {
-            styleSwitchesRecursively(widgetFrame, accent)
+            styleControlsRecursively(widgetFrame, accent)
+        }
+        if (itemView is ViewGroup) {
+            styleControlsRecursively(itemView, accent)
         }
     }
 
-    private fun styleSwitchesRecursively(group: ViewGroup, @ColorInt accent: Int) {
+    fun styleControlsRecursively(group: ViewGroup, @ColorInt accent: Int = currentAccent()) {
         for (i in 0 until group.childCount) {
             when (val child = group.getChildAt(i)) {
                 is SwitchCompat -> applyMetroSwitchCompat(child, accent)
                 is Switch -> applyMetroPlatformSwitch(child, accent)
-                is ViewGroup -> styleSwitchesRecursively(child, accent)
+                is CheckBox -> applyMetroCheckBox(child, accent)
+                is SeekBar -> applyMetroSeekBar(child, accent)
+                is ViewGroup -> styleControlsRecursively(child, accent)
             }
         }
+    }
+
+    fun applyMetroCheckBox(cb: CheckBox, @ColorInt accent: Int = currentAccent()) {
+        val states = arrayOf(
+            intArrayOf(android.R.attr.state_checked),
+            intArrayOf()
+        )
+        val colors = intArrayOf(accent, 0xFFB8B8B8.toInt())
+        cb.buttonTintList = ColorStateList(states, colors)
+        cb.setTextColor(Color.WHITE)
+        cb.typeface = WpMetroFonts.regular(cb.context)
+    }
+
+    fun applyMetroSeekBar(sb: SeekBar, @ColorInt accent: Int = currentAccent()) {
+        sb.progressTintList = ColorStateList.valueOf(accent)
+        sb.progressBackgroundTintList = ColorStateList.valueOf(0xFF444444.toInt())
+        sb.thumbTintList = ColorStateList.valueOf(Color.WHITE)
+    }
+
+    fun styleSquareFab(fab: FloatingActionButton, @ColorInt accent: Int = currentAccent()) {
+        fab.backgroundTintList = ColorStateList.valueOf(accent)
+        fab.imageTintList = ColorStateList.valueOf(Color.WHITE)
+        fab.compatElevation = 0f
+        fab.elevation = 0f
+        fab.shapeAppearanceModel = ShapeAppearanceModel.builder()
+            .setAllCornerSizes(0f)
+            .build()
     }
 
     private class WpToggleTrackDrawable(

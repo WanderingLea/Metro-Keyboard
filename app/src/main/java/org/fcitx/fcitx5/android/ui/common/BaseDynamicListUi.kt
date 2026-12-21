@@ -26,6 +26,8 @@ import com.google.android.material.behavior.HideViewOnScrollBehavior
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.snackbar.Snackbar
 import org.fcitx.fcitx5.android.R
+import android.graphics.Color
+import org.fcitx.fcitx5.android.input.wp.WpMetroStyle
 import org.fcitx.fcitx5.android.utils.onPositiveButtonClick
 import org.fcitx.fcitx5.android.utils.str
 import splitties.dimensions.dp
@@ -75,8 +77,9 @@ abstract class BaseDynamicListUi<T>(
 
     protected val fab = view(::FloatingActionButton) {
         imageDrawable = drawable(R.drawable.ic_baseline_plus_24)!!.apply {
-            setTint(styledColor(android.R.attr.colorForegroundInverse))
+            setTint(Color.WHITE)
         }
+        WpMetroStyle.styleSquareFab(this)
     }
 
     sealed class Mode<T> {
@@ -295,7 +298,7 @@ abstract class BaseDynamicListUi<T>(
     }
 
     override val root = coordinatorLayout {
-        backgroundColor = styledColor(android.R.attr.colorBackground)
+        backgroundColor = Color.BLACK
         add(recyclerView, defaultLParams {
             height = matchParent
             width = matchParent

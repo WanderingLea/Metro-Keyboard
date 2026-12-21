@@ -395,7 +395,7 @@ abstract class BaseKeyboard(
      */
     private val touchTargets = hashMapOf<Int, TouchTarget>()
 
-    private fun releaseAllTouchTargets() {
+    protected fun releaseAllTouchTargets() {
         touchTargets.forEach {
             val keyView = it.value.view
             keyView.cancelGestures()
@@ -404,8 +404,14 @@ abstract class BaseKeyboard(
         touchTargets.clear()
     }
 
+    protected open fun wantsDirectHandwritingIntercept(): Boolean = false
+
+    protected open fun onDirectHandwritingTouchEvent(event: MotionEvent): Boolean = false
+
     private fun shouldInterceptTouchDispatch(): Boolean =
-        vivoKeypressWorkaround || (supportsTouchCalibration && wpTouchCalibration)
+        vivoKeypressWorkaround ||
+            (supportsTouchCalibration && wpTouchCalibration) ||
+            wantsDirectHandwritingIntercept()
 
     private fun extractLetterChar(view: KeyView): Char? {
         val def = view.def
@@ -426,6 +432,8 @@ abstract class BaseKeyboard(
             cachedLetterBoxes = null
         }
     }
+
+    fun getLetterKeyBoxes(): List<KeyBox> = collectLetterKeyBoxes().first
 
     private fun collectLetterKeyBoxes(): Pair<List<KeyBox>, Map<Char, TouchTarget>> {
         val cached = cachedLetterBoxes
@@ -540,6 +548,7 @@ abstract class BaseKeyboard(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (onDirectHandwritingTouchEvent(event)) return true
         if (shouldInterceptTouchDispatch()) {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {

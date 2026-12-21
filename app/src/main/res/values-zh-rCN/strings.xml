@@ -394,4 +394,17 @@
     <string name="wp_space_swipe_switch_lang">左右滑动空格切换语言</string>
     <string name="wp_space_swipe_switch_lang_summary">还原原版 Windows 10 Mobile 体验，在空格键上左右滑动即可切换中英文/输入法（关闭后恢复滑动空格移光标）</string>
     <string name="wp_return_confirm">确认</string>
+    <string name="wp_composing_cursor_at_end">预输入时光标跟随在后方</string>
+    <string name="wp_composing_cursor_at_end_summary">输入拼音尚未确认时，光标随预输入内容向后移动，而非锁定在预输入前方</string>
+    <string name="wp_joystick_move_composing">摇杆整体搬运预输入内容</string>
+    <string name="wp_joystick_move_composing_summary">输入拼音过程中拖动小红点，可将光标连同未确认的预输入内容整体移至输入框其他位置</string>
+    <string name="wp_joystick_move_selection">选中文本时用摇杆搬运选区</string>
+    <string name="wp_joystick_move_selection_summary">当前已选中一段文字时，拖动小红点可将选中内容连同光标一起平移搬运</string>
+    <string name="wp_joystick_double_tap_selection">双击小红点取消选择 / 全选</string>
+    <string name="wp_joystick_double_tap_selection_summary">已选中内容时双击小红点取消选择，未选中内容时双击小红点全选全部文字</string>
+    <string name="wp_keyboard_handwriting">拼音键盘直接手写（离线中文）</string>
+    <string name="wp_keyboard_handwriting_summary">在中文拼音字母区直接书写汉字，智能避让小红点摇杆、空格切语言与上滑输符号</string>
+    <string name="wp_handwriting_auto_commit">手写停顿自动上屏首位候选</string>
+    <string name="wp_handwriting_auto_commit_summary">写完停顿后自动将首位候选字上屏，并保留候选条 3 秒供一键点选替换</string>
+    <string name="wp_handwriting_pause_ms">手写识别停顿时长</string>
 </resources>

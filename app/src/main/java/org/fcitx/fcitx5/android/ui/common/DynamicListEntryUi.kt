@@ -5,9 +5,14 @@
 package org.fcitx.fcitx5.android.ui.common
 
 import android.content.Context
+import android.graphics.Color
 import android.view.View
 import android.view.ViewGroup
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.input.wp.WpMetroFonts
+import org.fcitx.fcitx5.android.input.wp.WpMetroStyle
+import org.fcitx.fcitx5.android.input.wp.WpMetroTilt
+import org.fcitx.fcitx5.android.input.wp.WpMetroViews
 import splitties.dimensions.dp
 import splitties.resources.drawable
 import splitties.resources.resolveThemeAttribute
@@ -39,37 +44,44 @@ class DynamicListEntryUi(override val ctx: Context) : Ui {
 
     val handleImage = imageView {
         imageDrawable = drawable(R.drawable.ic_baseline_drag_handle_24)!!.apply {
-            setTint(styledColor(android.R.attr.colorAccent))
+            setTint(WpMetroStyle.currentAccent())
         }
         setPaddingDp(3, 0, 3, 0)
     }
 
-    val multiselectCheckBox = checkBox()
+    val multiselectCheckBox = checkBox {
+        WpMetroStyle.applyMetroCheckBox(this)
+    }
 
-    val checkBox = checkBox()
+    val checkBox = checkBox {
+        WpMetroStyle.applyMetroCheckBox(this)
+    }
 
     val nameText = textView {
         setPaddingDp(0, 16, 0, 16)
-        textAppearance = ctx.resolveThemeAttribute(android.R.attr.textAppearanceListItem)
+        textSize = 16.5f
+        setTextColor(Color.WHITE)
+        typeface = WpMetroFonts.regular(ctx)
     }
 
     val editButton = imageButton {
-        background = styledDrawable(android.R.attr.selectableItemBackground)
+        background = WpMetroViews.pressHighlight(WpMetroStyle.currentAccent())
         imageDrawable = drawable(R.drawable.ic_baseline_edit_24)!!.apply {
-            setTint(styledColor(android.R.attr.colorControlNormal))
+            setTint(Color.WHITE)
         }
     }
 
     val settingsButton = imageButton {
-        background = styledDrawable(android.R.attr.selectableItemBackground)
+        background = WpMetroViews.pressHighlight(WpMetroStyle.currentAccent())
         imageDrawable = drawable(R.drawable.ic_baseline_settings_24)!!.apply {
-            setTint(styledColor(android.R.attr.colorControlNormal))
+            setTint(Color.WHITE)
         }
     }
 
     override val root: View = constraintLayout {
         layoutParams = ViewGroup.LayoutParams(matchParent, wrapContent)
-        backgroundColor = styledColor(android.R.attr.colorBackground)
+        background = WpMetroViews.pressHighlight(WpMetroStyle.currentAccent())
+        WpMetroTilt.attach(this, maxTiltDeg = 2.4f, pressScale = 0.988f)
         minHeight = styledDimenPxSize(android.R.attr.listPreferredItemHeightSmall)
 
         val paddingStart = styledDimenPxSize(android.R.attr.listPreferredItemPaddingStart)

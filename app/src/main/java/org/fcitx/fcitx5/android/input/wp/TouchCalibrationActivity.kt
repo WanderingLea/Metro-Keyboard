@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * Guided Chinese Pinyin touch-offset calibration screen in Windows Phone Metro style.
+ * Guided Chinese Pinyin touch-offset calibration screen in AMOLED pure-black WP Metro style.
+ * Embeds the real TextKeyboard directly so sampling matches exact user font, theme, and key geometry.
  */
 package org.fcitx.fcitx5.android.input.wp
 
@@ -9,7 +10,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Bundle
 import android.text.Spannable
@@ -18,14 +18,18 @@ import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import org.fcitx.fcitx5.android.data.InputFeedbacks
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
+import org.fcitx.fcitx5.android.input.keyboard.TextKeyboard
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -36,65 +40,72 @@ class TouchCalibrationActivity : AppCompatActivity() {
     private lateinit var zhHintText: TextView
     private lateinit var pinyinText: TextView
     private lateinit var resultText: TextView
-    private lateinit var saveBtn: Button
-    private lateinit var resetBtn: Button
-    private lateinit var padView: CalibrationKeyboardView
+    private lateinit var saveBtn: TextView
+    private lateinit var resetBtn: TextView
+    private lateinit var realKeyboard: TextKeyboard
+    private lateinit var touchOverlay: CalibrationTouchOverlayView
 
     private var accentColor: Int = WpAccent.Cyan.color
     private var finalResult: CalibrationResult? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        accentColor = ThemeManager.prefs.wpAccent.getValue().color
+        accentColor = WpMetroStyle.currentAccent()
+        window.statusBarColor = Color.BLACK
+        window.navigationBarColor = Color.BLACK
 
+        val theme = ThemeManager.activeTheme
         val density = resources.displayMetrics.density
         fun dp(v: Int) = (v * density).roundToInt()
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF0E0E0E.toInt())
-            setPadding(0, dp(36), 0, dp(16))
+            setBackgroundColor(Color.BLACK)
         }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+
+        root.addView(WpMetroViews.pageHeader(this, "METRO KEYBOARD", "手指落点校准", accentColor) {
+            finish()
+        })
 
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(12), dp(20), dp(12))
+            setPadding(dp(20), dp(6), dp(20), dp(12))
         }
-
-        val title = TextView(this).apply {
-            text = "手指落点自动矫正"
-            textSize = 24f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-        }
-        header.addView(title)
 
         progressText = TextView(this).apply {
             textSize = 13f
+            typeface = WpMetroFonts.regular(this@TouchCalibrationActivity)
             setTextColor(0xFFAAAAAA.toInt())
-            setPadding(0, dp(6), 0, dp(12))
+            setPadding(0, dp(2), 0, dp(10))
         }
         header.addView(progressText)
 
         zhHintText = TextView(this).apply {
             textSize = 22f
+            typeface = WpMetroFonts.semibold(this@TouchCalibrationActivity)
             setTextColor(Color.WHITE)
-            setPadding(0, dp(8), 0, dp(4))
+            setPadding(0, dp(6), 0, dp(4))
         }
         header.addView(zhHintText)
 
         pinyinText = TextView(this).apply {
             textSize = 24f
             typeface = Typeface.MONOSPACE
-            setTextColor(0xFF888888.toInt())
-            setPadding(0, dp(4), 0, dp(12))
+            setTextColor(0xFF777777.toInt())
+            setPadding(0, dp(4), 0, dp(10))
         }
         header.addView(pinyinText)
 
         resultText = TextView(this).apply {
-            textSize = 14f
+            textSize = 13.5f
+            typeface = WpMetroFonts.regular(this@TouchCalibrationActivity)
             setTextColor(0xFFCCCCCC.toInt())
-            setPadding(0, dp(6), 0, dp(12))
+            setPadding(0, dp(4), 0, dp(14))
         }
         header.addView(resultText)
 
@@ -103,38 +114,30 @@ class TouchCalibrationActivity : AppCompatActivity() {
             gravity = Gravity.END
         }
 
-        resetBtn = Button(this).apply {
-            text = "清除校准"
-            setBackgroundColor(0xFF2B2B2B.toInt())
-            setTextColor(Color.WHITE)
-            setOnClickListener {
-                TouchCalibrationManager.resetAll()
-                Toast.makeText(this@TouchCalibrationActivity, "已重置落点校准数据", Toast.LENGTH_SHORT).show()
-                finish()
-            }
+        resetBtn = WpMetroViews.button(this, "清除校准", filled = false, accent = accentColor) {
+            TouchCalibrationManager.resetAll()
+            Toast.makeText(this@TouchCalibrationActivity, "已重置落点校准数据", Toast.LENGTH_SHORT).show()
+            finish()
         }
         btnRow.addView(resetBtn, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { marginEnd = dp(12) })
+        ).apply { marginEnd = dp(10) })
 
-        saveBtn = Button(this).apply {
-            text = "保存并应用"
-            setBackgroundColor(accentColor)
-            setTextColor(Color.WHITE)
+        saveBtn = WpMetroViews.button(this, "保存并应用", filled = true, accent = accentColor) {
+            if (!saveBtn.isEnabled) return@button
+            val res = finalResult ?: calibrator.fit(min = 20)
+            TouchCalibrationManager.saveGuidedBias(res?.bias)
+            AppPrefs.getInstance().keyboard.wpTouchCalibration.setValue(true)
+            val msg = if (res?.bias != null) {
+                "校准已生效（平均误差 %.1fpx → %.1fpx）".format(res.errBeforePx, res.errAfterPx)
+            } else {
+                "你的落点已经很准，已启用实时微调"
+            }
+            Toast.makeText(this@TouchCalibrationActivity, msg, Toast.LENGTH_LONG).show()
+            finish()
+        }.apply {
             isEnabled = false
             alpha = 0.4f
-            setOnClickListener {
-                val res = finalResult ?: calibrator.fit(min = 20)
-                TouchCalibrationManager.saveGuidedBias(res?.bias)
-                AppPrefs.getInstance().keyboard.wpTouchCalibration.setValue(true)
-                val msg = if (res?.bias != null) {
-                    "校准已生效（平均误差 %.1fpx → %.1fpx）".format(res.errBeforePx, res.errAfterPx)
-                } else {
-                    "你的落点已经很准，已启用实时微调"
-                }
-                Toast.makeText(this@TouchCalibrationActivity, msg, Toast.LENGTH_LONG).show()
-                finish()
-            }
         }
         btnRow.addView(saveBtn)
         header.addView(btnRow)
@@ -143,17 +146,35 @@ class TouchCalibrationActivity : AppCompatActivity() {
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
 
+        // Embed the REAL TextKeyboard directly for 1:1 authentic geometry
         val kbdHeightPct = AppPrefs.getInstance().keyboard.keyboardHeightPercent.getValue().coerceIn(22, 48)
         val kbdHeightPx = (resources.displayMetrics.heightPixels * kbdHeightPct / 100f).roundToInt()
 
-        padView = CalibrationKeyboardView(this, accentColor) { rawX, rawY, keys, w, h, hitChar ->
+        realKeyboard = TextKeyboard(this, theme).apply {
+            setBackgroundColor(theme.keyboardColor)
+            setInternalJoystickHidden(true)
+            setPreviewSpaceLabel("< 拼音 >")
+        }
+
+        touchOverlay = CalibrationTouchOverlayView(this, accentColor, { realKeyboard.getLetterKeyBoxes() }) { rawX, rawY, keys, w, h, hitChar ->
             InputFeedbacks.soundEffect(InputFeedbacks.SoundEffect.Standard)
-            InputFeedbacks.hapticFeedback(padView)
+            InputFeedbacks.hapticFeedback(touchOverlay)
             calibrator.tap(rawX, rawY, keys, w, h, hitChar)
-            padView.activeBias = calibrator.liveBias
+            touchOverlay.activeBias = calibrator.liveBias
             refreshUi()
         }
-        root.addView(padView, LinearLayout.LayoutParams(
+
+        val realDeck = FrameLayout(this).apply {
+            setBackgroundColor(theme.keyboardColor)
+            addView(realKeyboard, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+            ))
+            addView(touchOverlay, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+            ))
+        }
+
+        root.addView(realDeck, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, kbdHeightPx
         ))
 
@@ -202,73 +223,45 @@ class TouchCalibrationActivity : AppCompatActivity() {
                 saveBtn.isEnabled = true
                 saveBtn.alpha = 1f
             } else {
-                resultText.text = "请按高亮字母顺序敲击下方键盘（敲错会自动记录偏差）"
+                resultText.text = "请按高亮字母顺序敲击下方真实键盘（敲错会自动记录偏差）"
             }
         }
     }
 
+    /**
+     * Transparent touch capture overlay directly over the real TextKeyboard.
+     * Samples exact raw touch coordinates against real key bounding boxes and flashes an accent highlight.
+     */
     @SuppressLint("ViewConstructor")
-    private class CalibrationKeyboardView(
+    private class CalibrationTouchOverlayView(
         context: Context,
         private val accent: Int,
+        private val keyBoxesProvider: () -> List<KeyBox>,
         private val onTap: (Float, Float, List<KeyBox>, Int, Int, Char?) -> Unit
     ) : View(context) {
 
-        private val rows = listOf(
-            "qwertyuiop",
-            "asdfghjkl",
-            "zxcvbnm"
-        )
-        private val keyBoxes = ArrayList<KeyBox>(26)
-        private var pressedChar: Char? = null
         var activeBias: DoubleArray? = null
+        private var activeKeyBox: KeyBox? = null
+        private var lastTapX = -1f
+        private var lastTapY = -1f
+        private val density = resources.displayMetrics.density
 
-        private val bgPaint = Paint().apply { color = 0xFF1A1A1A.toInt() }
-        private val keyPaint = Paint()
-        private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+        private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = ColorUtils.setAlphaComponent(accent, 115)
         }
-        private val textBounds = Rect()
-
-        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-            super.onSizeChanged(w, h, oldw, oldh)
-            keyBoxes.clear()
-            if (w <= 0 || h <= 0) return
-            val rowH = h / 4f // match 4-row TextKeyboard proportions
-            val keyW = w / 10f
-            rows.forEachIndexed { rIdx, chars ->
-                val top = rIdx * rowH
-                val bottom = top + rowH
-                val startX = when (rIdx) {
-                    0 -> 0f
-                    1 -> keyW * 0.5f
-                    else -> keyW * 1.5f
-                }
-                chars.forEachIndexed { cIdx, ch ->
-                    val left = startX + cIdx * keyW
-                    keyBoxes += KeyBox(ch, left, top, left + keyW, bottom)
-                }
-            }
-            textPaint.textSize = (rowH * 0.42f).coerceIn(28f, 64f)
+        private val tapRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.8f * density
+            color = ColorUtils.setAlphaComponent(accent, 220)
         }
 
         override fun onDraw(canvas: Canvas) {
-            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
-            val gapX = 2f * resources.displayMetrics.density
-            val gapY = 3f * resources.displayMetrics.density
-            for (k in keyBoxes) {
-                keyPaint.color = if (k.ch == pressedChar) accent else 0xFF383838.toInt()
-                canvas.drawRect(k.left + gapX, k.top + gapY, k.right - gapX, k.bottom - gapY, keyPaint)
-                val label = k.ch.toString()
-                textPaint.getTextBounds(label, 0, 1, textBounds)
-                canvas.drawText(
-                    label,
-                    k.centerX,
-                    k.centerY - (textBounds.top + textBounds.bottom) * 0.5f,
-                    textPaint
-                )
+            activeKeyBox?.let { kb ->
+                canvas.drawRect(kb.left, kb.top, kb.right, kb.bottom, highlightPaint)
+            }
+            if (lastTapX >= 0f && lastTapY >= 0f) {
+                canvas.drawCircle(lastTapX, lastTapY, 8f * density, tapRingPaint)
             }
         }
 
@@ -276,23 +269,26 @@ class TouchCalibrationActivity : AppCompatActivity() {
         override fun onTouchEvent(event: MotionEvent): Boolean {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    val ref = keyBoxes.firstOrNull() ?: return false
-                    val (cx, cy) = TouchBias.correct(
-                        event.x, event.y, width, height, ref.width, ref.height, activeBias
-                    )
-                    val hit = keyBoxes.minByOrNull { hypot(cx - it.centerX, cy - it.centerY) }
-                    pressedChar = hit?.ch
+                    val x = event.x
+                    val y = event.y
+                    val boxes = keyBoxesProvider()
+                    if (boxes.isEmpty()) return true
+                    val hit = boxes.firstOrNull { x in it.left..it.right && y in it.top..it.bottom }
+                        ?: boxes.minByOrNull { hypot((x - (it.left + it.right) * 0.5f).toDouble(), (y - (it.top + it.bottom) * 0.5f).toDouble()) }
+                    activeKeyBox = hit
+                    lastTapX = x
+                    lastTapY = y
                     invalidate()
-                    onTap(event.x, event.y, keyBoxes.toList(), width, height, hit?.ch)
+                    onTap(x, y, boxes, width, height, hit?.ch)
                     return true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    pressedChar = null
+                    activeKeyBox = null
                     invalidate()
                     return true
                 }
             }
-            return true
+            return super.onTouchEvent(event)
         }
     }
 }

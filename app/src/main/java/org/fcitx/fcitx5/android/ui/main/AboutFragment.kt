@@ -209,6 +209,12 @@ class AboutFragment : Fragment() {
                 url = "https://github.com/dusklinux/wayclick_soundpacks"
             ),
             CreditItem(
+                name = "MakeMeAHanzi 中文笔画库",
+                license = "Arphic Public License / LGPL",
+                role = "内置 9,574 简繁汉字离线笔画矢量数据（1.1 MB），驱动拼音键盘直接手写识别",
+                url = "https://github.com/skishore/makemeahanzi"
+            ),
+            CreditItem(
                 name = "Unicode Emoji / Google Noto Emoji 字符表",
                 license = "Unicode License v3 / Apache-2.0",
                 role = "全量标准 Emoji 分组字符索引，结合系统字体能力过滤防豆腐块",

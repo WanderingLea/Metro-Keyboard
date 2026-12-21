@@ -4,6 +4,7 @@
  */
 package org.fcitx.fcitx5.android.ui.main.settings.theme
 
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -20,6 +21,7 @@ import com.google.android.material.tabs.TabLayoutMediator
 import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
+import org.fcitx.fcitx5.android.input.wp.WpMetroStyle
 import splitties.dimensions.dp
 import splitties.resources.styledColor
 import splitties.views.backgroundColor
@@ -64,9 +66,19 @@ class ThemeFragment : Fragment() {
             elevation = dp(4f)
         }
 
-        tabLayout = TabLayout(this)
+        val accent = WpMetroStyle.currentAccent()
+        tabLayout = TabLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            setSelectedTabIndicatorColor(accent)
+            setSelectedTabIndicatorHeight(dp(2))
+            setTabTextColors(0xFF888888.toInt(), Color.WHITE)
+            tabRippleColor = android.content.res.ColorStateList.valueOf(
+                androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 55)
+            )
+        }
 
         viewPager = ViewPager2(this).apply {
+            setBackgroundColor(Color.BLACK)
             adapter = object : FragmentStateAdapter(this@ThemeFragment) {
                 override fun getItemCount() = 2
                 override fun createFragment(position: Int): Fragment = when (position) {
@@ -95,11 +107,12 @@ class ThemeFragment : Fragment() {
                 centerHorizontally()
                 bottomOfParent()
             })
-            backgroundColor = styledColor(android.R.attr.colorPrimary)
-            elevation = dp(4f)
+            backgroundColor = Color.BLACK
+            elevation = 0f
         }
 
         constraintLayout {
+            backgroundColor = Color.BLACK
             add(previewWrapper, lParams(height = wrapContent) {
                 topOfParent()
                 startOfParent()

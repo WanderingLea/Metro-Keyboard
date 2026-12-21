@@ -21,10 +21,14 @@ import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.input.popup.PopupAction
 import org.fcitx.fcitx5.android.input.wp.CaretArrowOverlayView
 import org.fcitx.fcitx5.android.input.wp.CaretJoystickView
+import org.fcitx.fcitx5.android.input.wp.WpHandwritingEngine
+import org.fcitx.fcitx5.android.input.wp.WpHandwritingOverlayView
 import org.fcitx.fcitx5.android.input.wp.WpJoystickAnimMode
 import org.fcitx.fcitx5.android.input.wp.WpJoystickColorMode
 import splitties.dimensions.dp
 import splitties.views.imageResource
+import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 @SuppressLint("ViewConstructor")
@@ -74,14 +78,14 @@ class TextKeyboard(
                 BackspaceKey()
             ),
             listOf(
-                // Symmetric left (0.13 + 0.09 + 0.09 = 0.31) and right (0.12 + 0.19 = 0.31)
-                // so Spacebar (0.38, 0.31..0.69) sits dead-center at 50.0%
-                LayoutSwitchKey("&123", "", percentWidth = 0.13f),
-                EmojiPickerKey(0.09f, KeyDef.Appearance.Variant.Alternative),
-                SymbolKey(",", 0.09f, KeyDef.Appearance.Variant.Normal),
+                // Symmetric left (0.125 + 0.095 + 0.10 = 0.32) and right (0.10 + 0.22 = 0.32)
+                // Comma and Period are identical width (0.10), Spacebar (0.36, 0.32..0.68) stays dead-center at 50.0%
+                LayoutSwitchKey("&123", "", percentWidth = 0.125f),
+                EmojiPickerKey(0.095f, KeyDef.Appearance.Variant.Alternative),
+                SymbolKey(",", 0.10f, KeyDef.Appearance.Variant.Normal),
                 SpaceKey(),
-                SymbolKey(".", 0.12f, KeyDef.Appearance.Variant.Normal),
-                ReturnKey(0.19f)
+                SymbolKey(".", 0.10f, KeyDef.Appearance.Variant.Normal),
+                ReturnKey(0.22f)
             )
         )
     }
@@ -119,8 +123,23 @@ class TextKeyboard(
     private val wpJoystickAnimDuration by AppPrefs.getInstance().keyboard.wpJoystickAnimDuration
     private val wpJoystickAnchorX by AppPrefs.getInstance().internal.wpJoystickAnchorX
     private val wpJoystickAnchorY by AppPrefs.getInstance().internal.wpJoystickAnchorY
+    private val wpKeyboardHandwriting by AppPrefs.getInstance().keyboard.wpKeyboardHandwriting
+    private val wpHandwritingAutoCommit by AppPrefs.getInstance().keyboard.wpHandwritingAutoCommit
+    private val wpHandwritingPauseMs by AppPrefs.getInstance().keyboard.wpHandwritingPauseMs
 
     override val supportsTouchCalibration: Boolean = true
+
+    var handwritingCommitHandler: ((String) -> Unit)? = null
+        set(value) {
+            field = value
+            handwritingOverlay.onCommitChar = value
+        }
+
+    var handwritingReplaceHandler: ((String) -> Unit)? = null
+        set(value) {
+            field = value
+            handwritingOverlay.onReplaceLastChar = value
+        }
 
     var joystickHorizontalHandler: ((Int) -> Int)? = null
         set(value) {
@@ -157,6 +176,26 @@ class TextKeyboard(
         setThemeStyle(currentJoystickDotColor(), theme.isDark)
         setArrowGeometry(wpJoystickArrowDistance.toFloat(), currentArrowAnimDurationMs())
     }
+
+    private val handwritingOverlay: WpHandwritingOverlayView = WpHandwritingOverlayView(
+        context,
+        accentColor = currentJoystickDotColor(),
+        isDarkTheme = theme.isDark
+    ).apply {
+        elevation = dp(7f)
+        autoCommitOnPause = wpHandwritingAutoCommit
+        pauseTimeoutMs = wpHandwritingPauseMs.toLong()
+    }
+
+    // Conflict-free direct handwriting gesture arbitration state
+    private var hwTrackingPointerId = MotionEvent.INVALID_POINTER_ID
+    private var hwInWritingGesture = false
+    private var hwDownX = 0f
+    private var hwDownY = 0f
+    private var hwLastX = 0f
+    private var hwLastY = 0f
+    private var hwPathLen = 0f
+    private val hwPendingPoints = ArrayList<WpHandwritingEngine.StrokePoint>(24)
 
     private val caretJoystick: CaretJoystickView = CaretJoystickView(
         context,
@@ -195,17 +234,159 @@ class TextKeyboard(
         showLangSwitchKey.registerOnChangeListener(showLangSwitchKeyListener)
         addView(caretJoystick, LayoutParams(0, 0))
         addView(caretArrowOverlay, LayoutParams(0, 0))
+        addView(handwritingOverlay, LayoutParams(0, 0))
     }
 
     override fun isTouchClaimedByOverlay(ev: MotionEvent): Boolean {
+        if (handwritingOverlay.isTouchInsideCandidateBar(ev)) return true
         if (!wpCaretJoystickEnabled || caretJoystick.visibility != View.VISIBLE) return false
         val lx = ev.x - caretJoystick.left
         val ly = ev.y - caretJoystick.top
         return caretJoystick.isPointInsideTouchCircle(lx, ly)
     }
 
+    override fun wantsDirectHandwritingIntercept(): Boolean =
+        !internalJoystickHidden && wpKeyboardHandwriting && currentImeIsChinese
+
+    private fun isInsideLetterZone(x: Float, y: Float): Boolean {
+        if (keyRows.size < 4) return false
+        // Exclude bottom Row 3 (spacebar, &123, emoji, comma, period, enter)
+        if (y >= keyRows[2].bottom) return false
+        val boxes = getLetterKeyBoxes()
+        if (boxes.isEmpty()) return true
+        return boxes.any { x in it.left..it.right && y in it.top..it.bottom }
+    }
+
+    override fun onDirectHandwritingTouchEvent(event: MotionEvent): Boolean {
+        if (!wantsDirectHandwritingIntercept()) return false
+        val density = resources.displayMetrics.density
+        val minTriggerPx = 28f * density
+        val maxSwipeUpGuardPx = 96f * density
+        val swipeUpMinDyPx = 16f * density
+
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                hwTrackingPointerId = MotionEvent.INVALID_POINTER_ID
+                hwInWritingGesture = false
+                hwPendingPoints.clear()
+                hwPathLen = 0f
+
+                val x = event.x
+                val y = event.y
+                handwritingOverlay.autoCommitOnPause = wpHandwritingAutoCommit
+                handwritingOverlay.pauseTimeoutMs = wpHandwritingPauseMs.toLong()
+
+                // Continuation stroke while a character is actively being written: capture anywhere above Row 3
+                if (handwritingOverlay.isWritingWindowActive && keyRows.size >= 4 && y < keyRows[2].bottom) {
+                    hwTrackingPointerId = event.getPointerId(0)
+                    hwInWritingGesture = true
+                    releaseAllTouchTargets()
+                    handwritingOverlay.beginStroke(listOf(WpHandwritingEngine.StrokePoint(x, y)))
+                    return true
+                }
+
+                // Fresh gesture: only arm handwriting detection inside letter keys (protect Shift/Backspace/Row 3)
+                if (isInsideLetterZone(x, y)) {
+                    hwTrackingPointerId = event.getPointerId(0)
+                    hwDownX = x
+                    hwDownY = y
+                    hwLastX = x
+                    hwLastY = y
+                    hwPendingPoints.add(WpHandwritingEngine.StrokePoint(x, y))
+                }
+                return false
+            }
+
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                // Multi-touch fast typing: abort pending handwriting probe unless already actively drawing
+                if (!hwInWritingGesture) {
+                    hwTrackingPointerId = MotionEvent.INVALID_POINTER_ID
+                    hwPendingPoints.clear()
+                }
+                return hwInWritingGesture
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                if (hwTrackingPointerId == MotionEvent.INVALID_POINTER_ID) return false
+                val idx = event.findPointerIndex(hwTrackingPointerId)
+                if (idx < 0) return hwInWritingGesture
+                val x = event.getX(idx)
+                val y = event.getY(idx)
+
+                if (hwInWritingGesture) {
+                    handwritingOverlay.appendPoint(x, y)
+                    return true
+                }
+
+                val step = hypot(x - hwLastX, y - hwLastY)
+                if (step >= 2f * density) {
+                    hwPathLen += step
+                    hwLastX = x
+                    hwLastY = y
+                    hwPendingPoints.add(WpHandwritingEngine.StrokePoint(x, y))
+                }
+
+                if (hwPathLen >= minTriggerPx) {
+                    val dx = x - hwDownX
+                    val dy = y - hwDownY
+                    val straightDist = hypot(dx, dy).coerceAtLeast(1f)
+                    val hasCorner = hwPathLen > straightDist * 1.24f
+                    // Protect crisp vertical swipe-up gesture for quick symbol/digit input!
+                    val isSwipeUpSymbol = dy < -swipeUpMinDyPx &&
+                        abs(dx) < abs(dy) * 0.58f &&
+                        !hasCorner &&
+                        hwPathLen < maxSwipeUpGuardPx
+                    if (!isSwipeUpSymbol) {
+                        hwInWritingGesture = true
+                        releaseAllTouchTargets()
+                        handwritingOverlay.beginStroke(hwPendingPoints)
+                        hwPendingPoints.clear()
+                        return true
+                    }
+                }
+                return false
+            }
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val wasWriting = hwInWritingGesture
+                hwTrackingPointerId = MotionEvent.INVALID_POINTER_ID
+                hwInWritingGesture = false
+                hwPendingPoints.clear()
+                if (wasWriting) {
+                    if (event.actionMasked == MotionEvent.ACTION_UP) {
+                        handwritingOverlay.endStroke()
+                    } else {
+                        handwritingOverlay.clearAll()
+                    }
+                    return true
+                }
+                return false
+            }
+        }
+        return false
+    }
+
     override fun onTypingKeyEvent() {
         caretJoystick.notifyTypingKeyEvent()
+    }
+
+    private var internalJoystickHidden = false
+
+    /**
+     * Allows settings screens (e.g. JoystickTuningActivity / TouchCalibrationActivity) to embed
+     * the real TextKeyboard directly while drawing their own interactive overlay on top.
+     */
+    fun setInternalJoystickHidden(hidden: Boolean) {
+        internalJoystickHidden = hidden
+        if (hidden) {
+            caretJoystick.visibility = View.GONE
+            caretArrowOverlay.clear()
+        }
+        requestLayout()
+    }
+
+    fun setPreviewSpaceLabel(label: String) {
+        space.mainText.text = label
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -220,7 +401,14 @@ class TextKeyboard(
         )
         caretArrowOverlay.layout(0, 0, w, h)
 
-        if (!wpCaretJoystickEnabled || keyRows.size < 4) {
+        handwritingOverlay.setThemeStyle(currentJoystickDotColor(), theme.isDark)
+        handwritingOverlay.measure(
+            MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY)
+        )
+        handwritingOverlay.layout(0, 0, w, h)
+
+        if (internalJoystickHidden || !wpCaretJoystickEnabled || keyRows.size < 4) {
             caretJoystick.visibility = View.GONE
             caretArrowOverlay.clear()
             return
@@ -274,10 +462,12 @@ class TextKeyboard(
         caretJoystick.layout(cx - half, cy - half, cx + half, cy + half)
         caretJoystick.bringToFront()
         caretArrowOverlay.bringToFront()
+        handwritingOverlay.bringToFront()
     }
 
     override fun onDetach() {
         caretJoystick.cancelActiveGesture()
+        handwritingOverlay.clearAll()
         caretArrowOverlay.clear()
         super.onDetach()
     }

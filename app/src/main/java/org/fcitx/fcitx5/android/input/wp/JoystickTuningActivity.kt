@@ -1,8 +1,9 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
  * AMOLED pure-black WP Metro visual live-tuning screen for W10M pointing stick:
- * - True-to-life keyboard preview matching TextKeyboard vector icons, sub-labels & compact comma/smiley key
- * - Live drag-to-place anchor with magnetic key-corner snapping & real-time trigger/arrow-distance overlay
+ * - Embeds the REAL TextKeyboard directly underneath (exact theme, font, margins & key layout)
+ * - Grouped sliders (4 clean categories) with compact 18dp pure-white wireframe legend icons
+ * - Live drag-to-place anchor with magnetic key-corner snapping & real-time trigger/arrow overlay
  * - Built-in live typing & joystick test EditText so users can summon the real IME and test right here
  */
 package org.fcitx.fcitx5.android.input.wp
@@ -16,10 +17,6 @@ import android.graphics.CornerPathEffect
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.Rect
-import android.graphics.RectF
-import android.graphics.Typeface
-import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.SystemClock
@@ -30,26 +27,25 @@ import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.annotation.DrawableRes
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
-import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.InputFeedbacks
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
+import org.fcitx.fcitx5.android.input.keyboard.TextKeyboard
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 class JoystickTuningActivity : AppCompatActivity() {
 
     private lateinit var statusText: TextView
-    private lateinit var previewView: JoystickPreviewKeyboardView
+    private lateinit var previewView: JoystickTuningOverlayView
 
     private lateinit var touchLabel: TextView
     private lateinit var arrowDistLabel: TextView
@@ -74,13 +70,26 @@ class JoystickTuningActivity : AppCompatActivity() {
     private lateinit var scaleBar: WpMetroSlider
     private lateinit var customAnimCheck: CheckBox
     private lateinit var animBar: WpMetroSlider
+    private lateinit var animContainer: LinearLayout
     private lateinit var snapCheck: CheckBox
 
     private var isLandscape = false
 
+    private enum class LegendGlyph {
+        TOUCH_RADIUS,
+        HALO_RING,
+        CENTER_DOT,
+        SCALE_SIZE,
+        ARROW_DISTANCE,
+        STAGE2_DOUBLE_ARROW,
+        ARROW_SIZE,
+        ARROW_STROKE,
+        ARROW_CORNER,
+        ANIM_PULSE
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Keep IME hidden initially until the user taps the test EditText
         window.setSoftInputMode(
             WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN or
                 WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
@@ -107,7 +116,7 @@ class JoystickTuningActivity : AppCompatActivity() {
         val outer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.BLACK)
-            setPadding(0, dp(if (isLandscape) 10 else 30), 0, dp(8))
+            setPadding(0, dp(if (isLandscape) 8 else 28), 0, 0)
             isFocusableInTouchMode = true
             requestFocus()
         }
@@ -118,7 +127,7 @@ class JoystickTuningActivity : AppCompatActivity() {
         }
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(4), dp(18), dp(8))
+            setPadding(dp(16), dp(4), dp(16), dp(10))
         }
 
         val titleRow = LinearLayout(this).apply {
@@ -126,8 +135,8 @@ class JoystickTuningActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val title = TextView(this).apply {
-            text = "摇杆锚点与触发范围"
-            textSize = if (isLandscape) 20f else 26f
+            text = "摇杆可视化调校"
+            textSize = if (isLandscape) 19f else 24f
             setTextColor(Color.WHITE)
             typeface = WpMetroFonts.light(this@JoystickTuningActivity)
         }
@@ -142,7 +151,6 @@ class JoystickTuningActivity : AppCompatActivity() {
         titleRow.addView(snapCheck)
         controls.addView(titleRow)
 
-        // Crisp WP accent divider
         controls.addView(View(this).apply {
             setBackgroundColor(accentColor)
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(2)).apply {
@@ -156,18 +164,17 @@ class JoystickTuningActivity : AppCompatActivity() {
             setTextColor(Color.WHITE)
             setHintTextColor(0xFF777777.toInt())
             hint = "点击此处呼出真实键盘测试打字与小红点..."
-            textSize = 14f
+            textSize = 13.5f
             maxLines = 2
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setPadding(dp(10), dp(7), dp(10), dp(7))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 0f
                 setColor(0xFF101010.toInt())
-                setStroke(dp(1), 0xFF555555.toInt())
+                setStroke(dp(1), 0xFF444444.toInt())
             }
             setOnFocusChangeListener { v, hasFocus ->
                 if (hasFocus) {
-                    // Persist current live settings so the real IME opens with the exact parameters being tuned
                     persistCurrentSettings(silent = true)
                     val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
                     imm?.showSoftInput(v, InputMethodManager.SHOW_IMPLICIT)
@@ -181,7 +188,7 @@ class JoystickTuningActivity : AppCompatActivity() {
         }
         controls.addView(testBox, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(6) })
+        ).apply { bottomMargin = dp(4) })
 
         statusText = TextView(this).apply {
             textSize = 12f
@@ -190,17 +197,48 @@ class JoystickTuningActivity : AppCompatActivity() {
         }
         controls.addView(statusText)
 
+        fun addGroupHeader(groupTitle: String, topMarginDp: Int = 10) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(topMarginDp), 0, dp(4))
+            }
+            row.addView(View(this).apply {
+                setBackgroundColor(accentColor)
+            }, LinearLayout.LayoutParams(dp(3), dp(12)).apply { marginEnd = dp(8) })
+            row.addView(TextView(this).apply {
+                text = groupTitle
+                textSize = 12.5f
+                typeface = WpMetroFonts.semibold(this@JoystickTuningActivity)
+                setTextColor(accentColor)
+                letterSpacing = 0.04f
+            })
+            controls.addView(row)
+        }
+
         fun addSlider(
+            glyph: LegendGlyph,
             minVal: Int,
             maxVal: Int,
             initialVal: Int,
+            parent: LinearLayout = controls,
             onUpdate: (Int) -> Unit
         ): Pair<TextView, WpMetroSlider> {
+            val headerRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val icon = TuningGlyphView(this, glyph, accentColor)
+            headerRow.addView(icon, LinearLayout.LayoutParams(dp(18), dp(18)).apply {
+                marginEnd = dp(8)
+            })
             val label = TextView(this).apply {
-                textSize = 13.5f
+                textSize = 13f
                 typeface = WpMetroFonts.regular(this@JoystickTuningActivity)
                 setTextColor(Color.WHITE)
             }
+            headerRow.addView(label, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
             val span = (maxVal - minVal).coerceAtLeast(1)
             val bar = WpMetroSlider(this, accentColor).apply {
                 value = ((initialVal - minVal).toFloat() / span).coerceIn(0f, 1f)
@@ -211,10 +249,10 @@ class JoystickTuningActivity : AppCompatActivity() {
                     persistCurrentSettings(silent = true)
                 }
             }
-            controls.addView(label)
-            controls.addView(bar, LinearLayout.LayoutParams(
+            parent.addView(headerRow)
+            parent.addView(bar, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(2) })
+            ).apply { bottomMargin = dp(3) })
             return label to bar
         }
 
@@ -235,37 +273,61 @@ class JoystickTuningActivity : AppCompatActivity() {
         val initAnimCustom = kbd.wpJoystickAnimMode.getValue() == WpJoystickAnimMode.Custom
         val initAnimMs = kbd.wpJoystickAnimDuration.getValue()
 
-        val (tl, tb) = addSlider(25, 75, initTouch) { v ->
+        // === Group 1: 触发与定位 ===
+        addGroupHeader("1. 触发与定位", topMarginDp = 4)
+        val (tl, tb) = addSlider(LegendGlyph.TOUCH_RADIUS, 25, 75, initTouch) { v ->
             previewView.touchPct = v
             refreshLabels()
         }
         touchLabel = tl; touchBar = tb
 
-        val (adl, adb) = addSlider(24, 80, initArrowDist) { v ->
+        // === Group 2: 圆点与尺寸 ===
+        addGroupHeader("2. 圆点与尺寸", topMarginDp = 8)
+        val (hl, hb) = addSlider(LegendGlyph.HALO_RING, 22, 48, initHalo) { v ->
+            previewView.haloPct = v
+            refreshLabels()
+        }
+        haloLabel = hl; haloBar = hb
+
+        val (dl, db) = addSlider(LegendGlyph.CENTER_DOT, 7, 20, initDot) { v ->
+            previewView.dotPct = v
+            refreshLabels()
+        }
+        dotLabel = dl; dotBar = db
+
+        val (sl, sb) = addSlider(LegendGlyph.SCALE_SIZE, 50, 150, initScale) { v ->
+            previewView.scalePct = v
+            refreshLabels()
+        }
+        scaleLabel = sl; scaleBar = sb
+
+        // === Group 3: 四向箭头与二段加速 ===
+        addGroupHeader("3. 四向箭头与二段加速", topMarginDp = 8)
+        val (adl, adb) = addSlider(LegendGlyph.ARROW_DISTANCE, 24, 80, initArrowDist) { v ->
             previewView.arrowDistanceDp = v
             refreshLabels()
         }
         arrowDistLabel = adl; arrowDistBar = adb
 
-        val (s2l, s2b) = addSlider(4, 44, initStage2Extra) { v ->
+        val (s2l, s2b) = addSlider(LegendGlyph.STAGE2_DOUBLE_ARROW, 4, 44, initStage2Extra) { v ->
             previewView.stage2ExtraDp = v
             refreshLabels()
         }
         stage2ExtraLabel = s2l; stage2ExtraBar = s2b
 
-        val (asl, asb) = addSlider(6, 24, initArrowSize) { v ->
+        val (asl, asb) = addSlider(LegendGlyph.ARROW_SIZE, 6, 24, initArrowSize) { v ->
             previewView.arrowSizeDp = v
             refreshLabels()
         }
         arrowSizeLabel = asl; arrowSizeBar = asb
 
-        val (astl, astb) = addSlider(10, 60, initArrowStroke) { v ->
+        val (astl, astb) = addSlider(LegendGlyph.ARROW_STROKE, 10, 60, initArrowStroke) { v ->
             previewView.arrowStrokeTenthsDp = v
             refreshLabels()
         }
         arrowStrokeLabel = astl; arrowStrokeBar = astb
 
-        val (acl, acb) = addSlider(0, 40, initArrowCorner) { v ->
+        val (acl, acb) = addSlider(LegendGlyph.ARROW_CORNER, 0, 40, initArrowCorner) { v ->
             previewView.arrowCornerTenthsDp = v
             refreshLabels()
         }
@@ -285,24 +347,8 @@ class JoystickTuningActivity : AppCompatActivity() {
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = dp(2) })
 
-        val (hl, hb) = addSlider(22, 48, initHalo) { v ->
-            previewView.haloPct = v
-            refreshLabels()
-        }
-        haloLabel = hl; haloBar = hb
-
-        val (dl, db) = addSlider(7, 20, initDot) { v ->
-            previewView.dotPct = v
-            refreshLabels()
-        }
-        dotLabel = dl; dotBar = db
-
-        val (sl, sb) = addSlider(50, 150, initScale) { v ->
-            previewView.scalePct = v
-            refreshLabels()
-        }
-        scaleLabel = sl; scaleBar = sb
-
+        // === Group 4: 呼出动画 ===
+        addGroupHeader("4. 呼出动画", topMarginDp = 8)
         val animRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -311,28 +357,31 @@ class JoystickTuningActivity : AppCompatActivity() {
         customAnimCheck = CheckBox(this).apply {
             text = "自定义箭头呼出动画时长"
             isChecked = initAnimCustom
+            typeface = WpMetroFonts.regular(this@JoystickTuningActivity)
             setTextColor(Color.WHITE)
         }
         animRow.addView(customAnimCheck, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
-        val replayBtn = WpMetroViews.button(this, "预览呼出动画", filled = false, accent = accentColor) {
+        val replayBtn = WpMetroViews.button(this, "重播呼出", filled = false, accent = accentColor) {
             previewView.replayArrowBurst()
         }
         animRow.addView(replayBtn)
         controls.addView(animRow)
 
-        val (al, ab) = addSlider(0, 500, initAnimMs) { v ->
+        animContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = if (initAnimCustom) View.VISIBLE else View.GONE
+        }
+        val (al, ab) = addSlider(LegendGlyph.ANIM_PULSE, 0, 500, initAnimMs, parent = animContainer) { v ->
             previewView.animDurationMs = v.toLong()
             refreshLabels()
         }
         animLabel = al; animBar = ab
-        animLabel.visibility = if (initAnimCustom) View.VISIBLE else View.GONE
-        animBar.visibility = if (initAnimCustom) View.VISIBLE else View.GONE
+        controls.addView(animContainer)
 
         customAnimCheck.setOnCheckedChangeListener { _, checked ->
             previewView.useCustomAnimDuration = checked
-            animLabel.visibility = if (checked) View.VISIBLE else View.GONE
-            animBar.visibility = if (checked) View.VISIBLE else View.GONE
+            animContainer.visibility = if (checked) View.VISIBLE else View.GONE
             refreshLabels()
             previewView.replayArrowBurst()
             persistCurrentSettings(silent = true)
@@ -341,9 +390,9 @@ class JoystickTuningActivity : AppCompatActivity() {
         val btnRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END
-            setPadding(0, dp(6), 0, dp(4))
+            setPadding(0, dp(8), 0, dp(4))
         }
-        val resetBtn = WpMetroViews.button(this, "恢复默认 (Z/X/表情/逗号)", filled = false, accent = accentColor) {
+        val resetBtn = WpMetroViews.button(this, "恢复默认", filled = false, accent = accentColor) {
             previewView.anchorX = 0.25f
             previewView.anchorY = 0.75f
             previewView.snappedLabel = "Z / X / 表情 / 逗号 交界"
@@ -351,7 +400,7 @@ class JoystickTuningActivity : AppCompatActivity() {
             arrowDistBar.value = (40 - 24) / 56f
             stage2ExtraBar.value = (18 - 4) / 40f
             arrowSizeBar.value = (12 - 6) / 18f
-            arrowStrokeBar.value = (29 - 10) / 50f
+            arrowStrokeBar.value = (27 - 10) / 50f
             arrowCornerBar.value = 12 / 40f
             arrowOutlineCheck.isChecked = false
             haloBar.value = (36 - 22) / 26f
@@ -364,7 +413,7 @@ class JoystickTuningActivity : AppCompatActivity() {
             previewView.arrowDistanceDp = 40
             previewView.stage2ExtraDp = 18
             previewView.arrowSizeDp = 12
-            previewView.arrowStrokeTenthsDp = 29
+            previewView.arrowStrokeTenthsDp = 27
             previewView.arrowCornerTenthsDp = 12
             previewView.arrowOutlineEnabled = false
             previewView.haloPct = 36
@@ -392,6 +441,7 @@ class JoystickTuningActivity : AppCompatActivity() {
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
 
+        // === Real TextKeyboard embedded directly at the bottom + live transparent tuning overlay ===
         val kbdHeightPct = if (isLandscape) {
             kbd.keyboardHeightPercentLandscape.getValue().coerceIn(32, 56)
         } else {
@@ -399,7 +449,13 @@ class JoystickTuningActivity : AppCompatActivity() {
         }
         val kbdHeightPx = (resources.displayMetrics.heightPixels * kbdHeightPct / 100f).roundToInt()
 
-        previewView = JoystickPreviewKeyboardView(
+        val realKeyboard = TextKeyboard(this, theme).apply {
+            setBackgroundColor(theme.keyboardColor)
+            setInternalJoystickHidden(true)
+            setPreviewSpaceLabel("< 拼音 >")
+        }
+
+        previewView = JoystickTuningOverlayView(
             context = this,
             theme = theme,
             dotColor = dotColor,
@@ -414,7 +470,6 @@ class JoystickTuningActivity : AppCompatActivity() {
             arrowStrokeTenthsDp = initArrowStroke
             arrowCornerTenthsDp = initArrowCorner
             arrowOutlineEnabled = initArrowOutline
-            highlightEnterKey = kbd.wpHighlightEnterKey.getValue()
             haloPct = initHalo
             dotPct = initDot
             scalePct = initScale
@@ -431,7 +486,17 @@ class JoystickTuningActivity : AppCompatActivity() {
             previewView.invalidate()
         }
 
-        outer.addView(previewView, LinearLayout.LayoutParams(
+        val liveDeck = FrameLayout(this).apply {
+            setBackgroundColor(theme.keyboardColor)
+            addView(realKeyboard, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+            ))
+            addView(previewView, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+            ))
+        }
+
+        outer.addView(liveDeck, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, kbdHeightPx
         ))
 
@@ -473,35 +538,161 @@ class JoystickTuningActivity : AppCompatActivity() {
         val ax = (previewView.anchorX * 100f).roundToInt()
         val ay = (previewView.anchorY * 100f).roundToInt()
         val snapDesc = previewView.snappedLabel?.let { "已吸附：$it" } ?: "自由位置"
-        statusText.text = "拖动下方键盘上的小红点调整锚点 · $snapDesc ($ax%, $ay%) · 调完可直接点上方输入框试打"
+        statusText.text = "拖动下方真实键盘上的小红点调整锚点 · $snapDesc ($ax%, $ay%)"
 
         touchLabel.text = "触发范围半径（内圈红虚线）：${previewView.touchPct}%"
-        arrowDistLabel.text = "四向箭头弹出距离（白色单箭头）：${previewView.arrowDistanceDp} dp"
-        stage2ExtraLabel.text = "双箭头触发阈值（越过单箭头外侧蓝虚线）：+${previewView.stage2ExtraDp} dp"
+        arrowDistLabel.text = "四向箭头弹出距离：${previewView.arrowDistanceDp} dp"
+        stage2ExtraLabel.text = "双箭头触发阈值（外侧蓝虚线）：+${previewView.stage2ExtraDp} dp"
         arrowSizeLabel.text = "滑动箭头大小：${previewView.arrowSizeDp} dp"
-        arrowStrokeLabel.text = String.format("滑动箭头描边粗细：%.1f dp", previewView.arrowStrokeTenthsDp / 10f)
+        arrowStrokeLabel.text = String.format("滑动箭头线宽：%.1f dp", previewView.arrowStrokeTenthsDp / 10f)
         arrowCornerLabel.text = if (previewView.arrowCornerTenthsDp == 0) {
             "滑动箭头圆角：0.0 dp（直角）"
         } else {
             String.format("滑动箭头圆角：%.1f dp", previewView.arrowCornerTenthsDp / 10f)
         }
-        haloLabel.text = "外圈边框半径（凹槽圆环）：${previewView.haloPct}%"
+        haloLabel.text = "外圈凹槽半径：${previewView.haloPct}%"
         dotLabel.text = "中心圆点半径：${previewView.dotPct}%"
         val modeTag = if (isLandscape) "横屏" else "竖屏"
         scaleLabel.text = "摇杆整体大小（$modeTag）：${previewView.scalePct}%"
         animLabel.text = "自定义呼出动画时长：${previewView.animDurationMs} ms"
     }
 
-    private data class PreviewKey(
-        val label: String,
-        val altLabel: String = "",
-        @DrawableRes val iconRes: Int = 0,
-        val isSmileyComma: Boolean = false,
-        val row: Int,
-        val x0: Float,
-        val x1: Float,
-        val variant: Int // 0 = letter, 1 = alt, 2 = accent
-    )
+    /**
+     * Compact 18x18dp pure-white wireframe legend icon drawn before each slider so the user
+     * can tell at a glance which visual geometry parameter the slider controls.
+     */
+    @SuppressLint("ViewConstructor")
+    private class TuningGlyphView(
+        context: Context,
+        private val glyph: LegendGlyph,
+        private val accent: Int
+    ) : View(context) {
+        private val d = resources.displayMetrics.density
+        private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = Color.WHITE
+            strokeWidth = 1.4f * d
+            strokeCap = Paint.Cap.SQUARE
+            strokeJoin = Paint.Join.MITER
+        }
+        private val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = accent
+            strokeWidth = 1.4f * d
+            strokeCap = Paint.Cap.SQUARE
+            strokeJoin = Paint.Join.MITER
+        }
+        private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.WHITE
+        }
+        private val accentFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = accent
+        }
+        private val dashedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = 0xFFFF6655.toInt()
+            strokeWidth = 1.3f * d
+            pathEffect = DashPathEffect(floatArrayOf(2.4f * d, 2.0f * d), 0f)
+        }
+        private val path = Path()
+
+        override fun onDraw(canvas: Canvas) {
+            val w = width.toFloat()
+            val h = height.toFloat()
+            val cx = w / 2f
+            val cy = h / 2f
+            val r = minOf(w, h) * 0.42f
+
+            when (glyph) {
+                LegendGlyph.TOUCH_RADIUS -> {
+                    canvas.drawCircle(cx, cy, r, dashedPaint)
+                    canvas.drawCircle(cx, cy, r * 0.28f, accentFill)
+                }
+                LegendGlyph.HALO_RING -> {
+                    canvas.drawCircle(cx, cy, r * 0.92f, strokePaint)
+                    canvas.drawCircle(cx, cy, r * 0.26f, fillPaint)
+                }
+                LegendGlyph.CENTER_DOT -> {
+                    strokePaint.alpha = 110
+                    canvas.drawCircle(cx, cy, r * 0.92f, strokePaint)
+                    strokePaint.alpha = 255
+                    canvas.drawCircle(cx, cy, r * 0.46f, accentFill)
+                }
+                LegendGlyph.SCALE_SIZE -> {
+                    // Diagonal resize arrows
+                    canvas.drawLine(cx - r * 0.7f, cy + r * 0.7f, cx + r * 0.7f, cy - r * 0.7f, strokePaint)
+                    path.reset()
+                    path.moveTo(cx + r * 0.15f, cy - r * 0.7f)
+                    path.lineTo(cx + r * 0.7f, cy - r * 0.7f)
+                    path.lineTo(cx + r * 0.7f, cy - r * 0.15f)
+                    canvas.drawPath(path, strokePaint)
+                    path.reset()
+                    path.moveTo(cx - r * 0.15f, cy + r * 0.7f)
+                    path.lineTo(cx - r * 0.7f, cy + r * 0.7f)
+                    path.lineTo(cx - r * 0.7f, cy + r * 0.15f)
+                    canvas.drawPath(path, strokePaint)
+                }
+                LegendGlyph.ARROW_DISTANCE -> {
+                    canvas.drawCircle(cx - r * 0.55f, cy, r * 0.22f, accentFill)
+                    canvas.drawLine(cx - r * 0.25f, cy, cx + r * 0.45f, cy, accentPaint)
+                    path.reset()
+                    path.moveTo(cx + r * 0.2f, cy - r * 0.48f)
+                    path.lineTo(cx + r * 0.75f, cy)
+                    path.lineTo(cx + r * 0.2f, cy + r * 0.48f)
+                    canvas.drawPath(path, strokePaint)
+                }
+                LegendGlyph.STAGE2_DOUBLE_ARROW -> {
+                    path.reset()
+                    path.moveTo(cx - r * 0.65f, cy - r * 0.5f)
+                    path.lineTo(cx - r * 0.1f, cy)
+                    path.lineTo(cx - r * 0.65f, cy + r * 0.5f)
+                    canvas.drawPath(path, strokePaint)
+                    path.reset()
+                    path.moveTo(cx + r * 0.05f, cy - r * 0.5f)
+                    path.lineTo(cx + r * 0.65f, cy)
+                    path.lineTo(cx + r * 0.05f, cy + r * 0.5f)
+                    canvas.drawPath(path, accentPaint)
+                }
+                LegendGlyph.ARROW_SIZE -> {
+                    path.reset()
+                    path.moveTo(cx - r * 0.45f, cy - r * 0.72f)
+                    path.lineTo(cx + r * 0.52f, cy)
+                    path.lineTo(cx - r * 0.45f, cy + r * 0.72f)
+                    canvas.drawPath(path, strokePaint)
+                }
+                LegendGlyph.ARROW_STROKE -> {
+                    val saved = strokePaint.strokeWidth
+                    strokePaint.strokeWidth = 2.8f * d
+                    path.reset()
+                    path.moveTo(cx - r * 0.4f, cy - r * 0.58f)
+                    path.lineTo(cx + r * 0.48f, cy)
+                    path.lineTo(cx - r * 0.4f, cy + r * 0.58f)
+                    canvas.drawPath(path, strokePaint)
+                    strokePaint.strokeWidth = saved
+                }
+                LegendGlyph.ARROW_CORNER -> {
+                    val savedEffect = strokePaint.pathEffect
+                    strokePaint.pathEffect = CornerPathEffect(3.5f * d)
+                    path.reset()
+                    path.moveTo(cx - r * 0.5f, cy - r * 0.62f)
+                    path.lineTo(cx + r * 0.55f, cy)
+                    path.lineTo(cx - r * 0.5f, cy + r * 0.62f)
+                    canvas.drawPath(path, strokePaint)
+                    strokePaint.pathEffect = savedEffect
+                }
+                LegendGlyph.ANIM_PULSE -> {
+                    canvas.drawCircle(cx, cy, r * 0.25f, accentFill)
+                    strokePaint.alpha = 190
+                    canvas.drawCircle(cx, cy, r * 0.6f, strokePaint)
+                    strokePaint.alpha = 100
+                    canvas.drawCircle(cx, cy, r * 0.95f, strokePaint)
+                    strokePaint.alpha = 255
+                }
+            }
+        }
+    }
 
     private data class SnapPoint(
         val x: Float,
@@ -509,8 +700,13 @@ class JoystickTuningActivity : AppCompatActivity() {
         val label: String
     )
 
+    /**
+     * Transparent interactive overlay placed directly over the real TextKeyboard.
+     * Renders magnetic snap points, trigger circle, Stage-2 overshoot ring, pointing stick dot,
+     * and stationary 4-way + outer double-arrow preview with live pop-out animation.
+     */
     @SuppressLint("ViewConstructor")
-    private class JoystickPreviewKeyboardView(
+    private class JoystickTuningOverlayView(
         context: Context,
         private val theme: Theme,
         private val dotColor: Int,
@@ -527,13 +723,11 @@ class JoystickTuningActivity : AppCompatActivity() {
             set(value) { field = value; invalidate() }
         var arrowSizeDp: Int = 12
             set(value) { field = value; invalidate() }
-        var arrowStrokeTenthsDp: Int = 29
+        var arrowStrokeTenthsDp: Int = 27
             set(value) { field = value; invalidate() }
         var arrowCornerTenthsDp: Int = 12
             set(value) { field = value; invalidate() }
         var arrowOutlineEnabled: Boolean = false
-            set(value) { field = value; invalidate() }
-        var highlightEnterKey: Boolean = false
             set(value) { field = value; invalidate() }
         var haloPct: Int = 36
             set(value) { field = value; invalidate() }
@@ -559,15 +753,16 @@ class JoystickTuningActivity : AppCompatActivity() {
                 if (!bursting || dur <= 0L || (SystemClock.uptimeMillis() - burstStartMs) >= dur) {
                     bursting = false
                     invalidate()
-                    return
+                } else {
+                    invalidate()
+                    postOnAnimation(this)
                 }
-                invalidate()
-                postOnAnimation(this)
             }
         }
 
         private fun effectiveAnimDurationMs(): Long =
-            if (useCustomAnimDuration) animDurationMs else CaretArrowOverlayView.DEFAULT_APPEAR_DURATION_MS
+            if (useCustomAnimDuration) animDurationMs.coerceIn(0L, 500L)
+            else CaretArrowOverlayView.DEFAULT_APPEAR_DURATION_MS
 
         fun replayArrowBurst() {
             removeCallbacks(burstTick)
@@ -583,45 +778,13 @@ class JoystickTuningActivity : AppCompatActivity() {
             postOnAnimation(burstTick)
         }
 
-        private val iconCache = HashMap<Int, Drawable?>()
-
-        private fun getTintedIcon(@DrawableRes resId: Int, color: Int): Drawable? {
-            val d = iconCache.getOrPut(resId) {
-                ContextCompat.getDrawable(context, resId)?.mutate()
-            } ?: return null
-            d.setTint(color)
-            return d
-        }
-
-        // Exact 1:1 visual parity with TextKeyboard.Layout (vector icons + sub-labels + compact comma/smiley)
-        private val previewKeys: List<PreviewKey> = buildList {
-            val row0Alts = "1234567890"
-            "qwertyuiop".forEachIndexed { i, c ->
-                add(PreviewKey(c.toString(), row0Alts[i].toString(), row = 0, x0 = i * 0.1f, x1 = (i + 1) * 0.1f, variant = 0))
-            }
-            val row1Alts = "@*+-/=#()"
-            "asdfghjkl".forEachIndexed { i, c ->
-                add(PreviewKey(c.toString(), row1Alts[i].toString(), row = 1, x0 = 0.05f + i * 0.1f, x1 = 0.15f + i * 0.1f, variant = 0))
-            }
-            add(PreviewKey("", iconRes = R.drawable.ic_capslock_none, row = 2, x0 = 0f, x1 = 0.15f, variant = 1))
-            val row2Alts = "':\"?!~\\"
-            "zxcvbnm".forEachIndexed { i, c ->
-                add(PreviewKey(c.toString(), row2Alts[i].toString(), row = 2, x0 = 0.15f + i * 0.1f, x1 = 0.25f + i * 0.1f, variant = 0))
-            }
-            add(PreviewKey("", iconRes = R.drawable.ic_baseline_backspace_24, row = 2, x0 = 0.85f, x1 = 1f, variant = 1))
-            add(PreviewKey("&123", row = 3, x0 = 0f, x1 = 0.13f, variant = 1))
-            add(PreviewKey("", iconRes = R.drawable.ic_baseline_tag_faces_24, row = 3, x0 = 0.13f, x1 = 0.22f, variant = 1))
-            add(PreviewKey(",", row = 3, x0 = 0.22f, x1 = 0.31f, variant = 0))
-            add(PreviewKey("< 拼音 >", row = 3, x0 = 0.31f, x1 = 0.69f, variant = 0))
-            add(PreviewKey(".", row = 3, x0 = 0.69f, x1 = 0.81f, variant = 0))
-            add(PreviewKey("", iconRes = R.drawable.ic_baseline_keyboard_return_24, row = 3, x0 = 0.81f, x1 = 1f, variant = 2))
-        }
+        private val density = resources.displayMetrics.density
 
         private val snapPoints: List<SnapPoint> = buildList {
             add(SnapPoint(0.25f, 0.75f, "Z / X / 表情 / 逗号 交界"))
             add(SnapPoint(0.15f, 0.75f, "Shift / Z / &123 交界"))
-            add(SnapPoint(0.31f, 0.75f, "逗号 / 空格 交界"))
-            add(SnapPoint(0.69f, 0.75f, "空格 / 句号 交界"))
+            add(SnapPoint(0.32f, 0.75f, "逗号 / 空格 交界"))
+            add(SnapPoint(0.68f, 0.75f, "空格 / 句号 交界"))
             add(SnapPoint(0.85f, 0.75f, "M / 退格 / 回车 交界"))
             listOf(0.45f to "C / V 边角", 0.55f to "V / B 边角", 0.65f to "B / N 边角").forEach { (x, name) ->
                 add(SnapPoint(x, 0.75f, name))
@@ -634,358 +797,241 @@ class JoystickTuningActivity : AppCompatActivity() {
             }
         }
 
-        private val bgPaint = Paint()
-        private val keyPaint = Paint()
-        private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        private val snapDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x99FFFFFF.toInt()
+            style = Paint.Style.FILL
         }
-        private val altTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        private val snapActivePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF00E5FF.toInt()
+            style = Paint.Style.STROKE
+            strokeWidth = 2f * density
         }
-        private val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val touchFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
+            color = ColorUtils.setAlphaComponent(dotColor, 54)
         }
         private val touchStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
+            strokeWidth = 1.8f * density
+            color = ColorUtils.setAlphaComponent(dotColor, 225)
+            pathEffect = DashPathEffect(floatArrayOf(6f * density, 4f * density), 0f)
         }
-        private val snapDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x88FFFFFF.toInt()
-        }
-        private val crosshairPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        private val stage2RingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
+            strokeWidth = 1.6f * density
+            color = 0xCC00B7FF.toInt()
+            pathEffect = DashPathEffect(floatArrayOf(5f * density, 4f * density), 0f)
         }
-        private val previewArrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-        }
-        private val previewArrowShadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        private val arrowOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
+            color = if (theme.isDark) 0xD8000000.toInt() else 0xD8FFFFFF.toInt()
+        }
+        private val arrowPreviewPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            color = if (theme.isDark) 0xE6FFFFFF.toInt() else 0xD8202020.toInt()
+        }
+        private val doubleArrowPreviewPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            color = ColorUtils.setAlphaComponent(dotColor, 225)
+        }
+        private val haloFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = theme.keyboardColor
+        }
+        private val haloRimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.4f * density
+            color = ColorUtils.setAlphaComponent(theme.keyTextColor, 85)
+        }
+        private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = dotColor
         }
         private val arrowPath = Path()
-        private val rectF = RectF()
-        private val textBounds = Rect()
 
         fun detectInitialSnapLabel() {
             snappedLabel = snapPoints.firstOrNull {
-                hypot((it.x - anchorX).toDouble(), (it.y - anchorY).toDouble()) < 0.008
+                hypot((it.x - anchorX).toDouble(), (it.y - anchorY).toDouble()) < 0.015
             }?.label
         }
 
-        private fun computeMetricPx(): Float {
-            if (width <= 0 || height <= 0) return 0f
-            val rowH = height / 4f
-            val base = if (isLandscape) {
-                minOf(width / 10f, rowH * 0.86f)
-            } else {
-                minOf(width / 10f, rowH * 0.92f)
-            }
-            return base * (scalePct / 100f)
-        }
-
         override fun onDraw(canvas: Canvas) {
-            if (width <= 0 || height <= 0) return
-            val density = resources.displayMetrics.density
-            val rowH = height / 4f
-            val gapX = 2f * density
-            val gapY = 3f * density
+            val w = width.toFloat()
+            val h = height.toFloat()
+            if (w <= 0f || h <= 0f) return
 
-            // 1. Keyboard ground
-            bgPaint.color = theme.keyboardColor
-            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
+            val rowH = h / 4f
 
-            // 2. 4-row WP flat Metro keys with real vector icons matching TextKeyboard
-            altTextPaint.color = if (theme.isWindowsPhone) theme.candidateCommentColor else theme.altKeyTextColor
-            altTextPaint.textSize = (rowH * 0.16f).coerceIn(14f, 24f)
-
-            for (k in previewKeys) {
-                val top = k.row * rowH
-                rectF.set(k.x0 * width + gapX, top + gapY, k.x1 * width - gapX, top + rowH - gapY)
-                val effectiveVar = if (k.variant == 2 && !highlightEnterKey) 1 else k.variant
-                keyPaint.color = when (effectiveVar) {
-                    2 -> theme.accentKeyBackgroundColor
-                    1 -> theme.altKeyBackgroundColor
-                    else -> theme.keyBackgroundColor
-                }
-                canvas.drawRect(rectF, keyPaint)
-
-                val fgColor = when (effectiveVar) {
-                    2 -> theme.accentKeyTextColor
-                    1 -> theme.altKeyTextColor
-                    else -> theme.keyTextColor
-                }
-
-                if (k.isSmileyComma) {
-                    // Tight packed smiley + comma matching updated ImageTextKeyView
-                    val iconSize = (15f * density).roundToInt()
-                    val half = iconSize / 2
-                    val iconCx = rectF.centerX().roundToInt()
-                    val iconCy = (rectF.centerY() - 7f * density).roundToInt()
-                    getTintedIcon(k.iconRes, fgColor)?.apply {
-                        setBounds(iconCx - half, iconCy - half, iconCx + half, iconCy + half)
-                        draw(canvas)
-                    }
-                    textPaint.color = fgColor
-                    textPaint.textSize = (rowH * 0.32f).coerceIn(20f, 44f)
-                    textPaint.getTextBounds(k.label, 0, k.label.length, textBounds)
-                    canvas.drawText(
-                        k.label,
-                        rectF.centerX(),
-                        rectF.centerY() + 12f * density - (textBounds.top + textBounds.bottom) * 0.5f,
-                        textPaint
-                    )
-                } else if (k.iconRes != 0) {
-                    val iconSize = (22f * density).roundToInt().coerceAtMost((rowH * 0.52f).roundToInt())
-                    val half = iconSize / 2
-                    val icx = rectF.centerX().roundToInt()
-                    val icy = rectF.centerY().roundToInt()
-                    getTintedIcon(k.iconRes, fgColor)?.apply {
-                        setBounds(icx - half, icy - half, icx + half, icy + half)
-                        draw(canvas)
-                    }
-                } else {
-                    textPaint.color = fgColor
-                    val ts = if (k.label.length > 1) (rowH * 0.23f).coerceIn(18f, 34f) else (rowH * 0.34f).coerceIn(22f, 48f)
-                    textPaint.textSize = ts
-                    textPaint.getTextBounds(k.label, 0, k.label.length, textBounds)
-                    canvas.drawText(
-                        k.label,
-                        rectF.centerX(),
-                        rectF.centerY() - (textBounds.top + textBounds.bottom) * 0.5f,
-                        textPaint
-                    )
-                    if (k.altLabel.isNotEmpty()) {
-                        canvas.drawText(
-                            k.altLabel,
-                            rectF.centerX(),
-                            rectF.bottom - 5f * density,
-                            altTextPaint
-                        )
-                    }
-                }
-            }
-
-            // 3. Magnetic anchor guides while dragging
-            if (dragging && snapEnabled) {
-                val r = 2.6f * density
+            // Magnetic snap points shown lightly over the real keyboard corners
+            if (snapEnabled) {
                 for (sp in snapPoints) {
-                    canvas.drawCircle(sp.x * width, sp.y * height, r, snapDotPaint)
+                    val sx = sp.x * w
+                    val sy = sp.y * h
+                    val isCurrent = snappedLabel == sp.label &&
+                        hypot((sp.x - anchorX).toDouble(), (sp.y - anchorY).toDouble()) < 0.015
+                    canvas.drawCircle(sx, sy, (if (dragging) 3.5f else 2.4f) * density, snapDotPaint)
+                    if (isCurrent) {
+                        canvas.drawCircle(sx, sy, 8f * density, snapActivePaint)
+                    }
                 }
             }
 
-            val cx = anchorX * width
-            val cy = anchorY * height
-            val metric = computeMetricPx()
-            val haloFrac = (haloPct / 100f).coerceIn(0.22f, 0.48f)
-            val dotFrac = (dotPct / 100f).coerceIn(0.07f, (haloFrac * 0.62f).coerceAtLeast(0.08f))
-            val touchFrac = (touchPct / 100f).coerceIn(0.25f, 0.75f)
-
-            val idealFace = haloFrac * 0.64f
-            val minFace = dotFrac * 1.38f
-            val maxFace = haloFrac - 0.045f
-            val faceFrac = idealFace.coerceIn(minFace.coerceAtMost(maxFace), maxFace)
-
-            val haloR = metric * haloFrac
-            val faceR = metric * faceFrac
-            val dotR = metric * dotFrac
-            val touchR = metric * touchFrac
-
-            // 4. Trigger radius visualization
-            touchFillPaint.color = ColorUtils.setAlphaComponent(dotColor, 46)
-            canvas.drawCircle(cx, cy, touchR, touchFillPaint)
-
-            touchStrokePaint.color = ColorUtils.setAlphaComponent(dotColor, 225)
-            touchStrokePaint.strokeWidth = 1.8f * density
-            touchStrokePaint.pathEffect = DashPathEffect(floatArrayOf(6f * density, 4f * density), 0f)
-            canvas.drawCircle(cx, cy, touchR, touchStrokePaint)
-            touchStrokePaint.pathEffect = null
-
-            // 5. Magnetic snap crosshair
-            if (snappedLabel != null && dragging) {
-                crosshairPaint.color = ColorUtils.setAlphaComponent(Color.WHITE, 190)
-                crosshairPaint.strokeWidth = 1.2f * density
-                val arm = touchR + 10f * density
-                canvas.drawLine(cx - arm, cy, cx + arm, cy, crosshairPaint)
-                canvas.drawLine(cx, cy - arm, cx, cy + arm, crosshairPaint)
+            // Compute exact same geometry as TextKeyboard.onLayout
+            val baseMetric = if (isLandscape) {
+                minOf(w / 10f, rowH * 0.86f)
+            } else {
+                minOf(w / 10f, rowH * 0.92f)
             }
+            val metric = baseMetric * (scalePct / 100f)
+            val haloR = metric * (haloPct / 100f)
+            val dotR = metric * (dotPct / 100f)
+            val touchR = maxOf(haloR + 3f * density, metric * (touchPct / 100f))
 
-            // 6. Real-time 4-way popup arrow distance preview (with burst replay)
-            val minClear = haloR + 6f * density
-            val idealRing = maxOf(minClear, arrowDistanceDp * density)
-            val maxRoom = minOf(
-                (height - cy - 10f * density).coerceAtLeast(minClear),
-                (cy - 10f * density).coerceAtLeast(minClear),
-                (cx - 10f * density).coerceAtLeast(minClear),
-                (width - cx - 10f * density).coerceAtLeast(minClear)
-            )
-            val finalRing = idealRing.coerceAtMost(maxRoom).coerceAtLeast(minClear)
+            val cx = anchorX * w
+            val cy = anchorY * h
 
-            val animDur = effectiveAnimDurationMs()
-            val burstT = if (bursting && animDur > 0L) {
-                ((SystemClock.uptimeMillis() - burstStartMs).toFloat() / animDur.toFloat()).coerceIn(0f, 1f)
+            // Trigger area circle (red/dot-color dashed)
+            canvas.drawCircle(cx, cy, touchR, touchFillPaint)
+            canvas.drawCircle(cx, cy, touchR, touchStrokePaint)
+
+            // 4-way pop-out arrows & outer Stage-2 double-arrow preview
+            val burstT = if (bursting) {
+                val dur = effectiveAnimDurationMs().coerceAtLeast(1L).toFloat()
+                val raw = ((SystemClock.uptimeMillis() - burstStartMs) / dur).coerceIn(0f, 1f)
+                val inv = 1f - raw
+                1f - inv * inv * inv
             } else {
                 1f
             }
-            val invT = 1f - burstT
-            val burstPos = 1f - invT * invT * invT + (burstT * invT * invT * 0.42f)
-            val burstScale = (0.36f + 0.64f * burstPos).coerceIn(0.36f, 1.06f)
-            val curRing = dotR * 0.4f + (finalRing - dotR * 0.4f) * burstPos
 
-            // 6b. Visual Stage-2 double-arrow trigger boundary (outer dashed ring beyond single arrow)
-            val stage2Ring = finalRing + stage2ExtraDp * density
-            touchStrokePaint.color = ColorUtils.setAlphaComponent(theme.accentKeyBackgroundColor, 200)
-            touchStrokePaint.strokeWidth = 1.5f * density
-            touchStrokePaint.pathEffect = DashPathEffect(floatArrayOf(8f * density, 5f * density), 0f)
-            canvas.drawCircle(cx, cy, stage2Ring, touchStrokePaint)
-            touchStrokePaint.pathEffect = null
+            val ringPx = maxOf(haloR + 12f * density, arrowDistanceDp * density)
+            val stage2RingPx = ringPx + stage2ExtraDp * density
+            canvas.drawCircle(cx, cy, stage2RingPx, stage2RingPaint)
 
-            val arrowColor = if (theme.isDark) ColorUtils.setAlphaComponent(Color.WHITE, 225)
-            else ColorUtils.setAlphaComponent(0xFF1A1A1A.toInt(), 225)
-            val arrowOutline = if (theme.isDark) ColorUtils.setAlphaComponent(Color.BLACK, 185)
-            else ColorUtils.setAlphaComponent(Color.WHITE, 195)
-            val strokeDp = (arrowStrokeTenthsDp / 10f).coerceIn(1.0f, 6.0f)
-            val sizeDp = arrowSizeDp.toFloat().coerceIn(6f, 24f)
-            val cornerDp = (arrowCornerTenthsDp / 10f).coerceIn(0f, 4.0f)
-            val arrowStroke = strokeDp * density
-            val wBack = sizeDp * density * burstScale
-            val wSpread = (sizeDp * 1.07f) * density * burstScale
+            val arm = arrowSizeDp.coerceIn(6, 24) * density
+            val strokePx = (arrowStrokeTenthsDp.coerceIn(10, 60) / 10f) * density
+            val cornerPx = (arrowCornerTenthsDp.coerceIn(0, 40) / 10f) * density
+            val effect = if (cornerPx > 0.25f) CornerPathEffect(cornerPx) else null
+            arrowPreviewPaint.strokeWidth = strokePx
+            arrowPreviewPaint.pathEffect = effect
+            doubleArrowPreviewPaint.strokeWidth = strokePx
+            doubleArrowPreviewPaint.pathEffect = effect
+            arrowOutlinePaint.strokeWidth = strokePx + 2.4f * density
+            arrowOutlinePaint.pathEffect = effect
 
-            val cap = if (cornerDp <= 0.05f) Paint.Cap.BUTT else Paint.Cap.ROUND
-            val join = if (cornerDp <= 0.05f) Paint.Join.MITER else Paint.Join.ROUND
-            val cornerEffect = if (cornerDp * density > 0.2f) CornerPathEffect(cornerDp * density) else null
+            val curDist = ringPx * burstT
+            val alpha = (230 * burstT).roundToInt().coerceIn(0, 230)
+            arrowPreviewPaint.alpha = alpha
+            arrowOutlinePaint.alpha = if (arrowOutlineEnabled) (190 * burstT).roundToInt().coerceIn(0, 190) else 0
 
-            previewArrowShadow.strokeCap = cap
-            previewArrowShadow.strokeJoin = join
-            previewArrowShadow.pathEffect = cornerEffect
-            previewArrowShadow.color = arrowOutline
-            previewArrowShadow.strokeWidth = arrowStroke + 2.8f * density
-
-            previewArrowPaint.strokeCap = cap
-            previewArrowPaint.strokeJoin = join
-            previewArrowPaint.pathEffect = cornerEffect
-            previewArrowPaint.color = arrowColor
-            previewArrowPaint.strokeWidth = arrowStroke
-
-            for (dir in arrayOf(floatArrayOf(-1f, 0f), floatArrayOf(1f, 0f), floatArrayOf(0f, -1f), floatArrayOf(0f, 1f))) {
-                val dx = dir[0]
-                val dy = dir[1]
-                val tipX = cx + dx * curRing
-                val tipY = cy + dy * curRing
-                val px = -dy
-                val py = dx
-                arrowPath.reset()
-                arrowPath.moveTo(tipX - dx * wBack + px * wSpread, tipY - dy * wBack + py * wSpread)
-                arrowPath.lineTo(tipX, tipY)
-                arrowPath.lineTo(tipX - dx * wBack - px * wSpread, tipY - dy * wBack - py * wSpread)
-                if (arrowOutlineEnabled) {
-                    canvas.drawPath(arrowPath, previewArrowShadow)
-                }
-                canvas.drawPath(arrowPath, previewArrowPaint)
+            val dirs = arrayOf(1f to 0f, -1f to 0f, 0f to -1f, 0f to 1f)
+            for ((dx, dy) in dirs) {
+                val tx = cx + dx * curDist
+                val ty = cy + dy * curDist
+                drawPreviewChevron(canvas, tx, ty, dx, dy, arm, arrowPreviewPaint)
+            }
+            // Preview outer Stage-2 double arrow on the right direction
+            if (burstT > 0.9f) {
+                val gap = maxOf(arm * 0.85f, strokePx * 2.2f)
+                drawPreviewChevron(canvas, cx + ringPx + gap, cy, 1f, 0f, arm, doubleArrowPreviewPaint)
             }
 
-            // Preview outer 2nd chevron on the right arrow so user sees the outer double-arrow spacing live
-            val outerGapPx = ((sizeDp * 0.56f) + (strokeDp * 1.15f)).coerceAtLeast(8.5f) * density
-            val ox = cx + curRing + outerGapPx
-            val oy = cy
-            if (ox < width - 4f * density) {
-                arrowPath.reset()
-                arrowPath.moveTo(ox - wBack, oy + wSpread)
-                arrowPath.lineTo(ox, oy)
-                arrowPath.lineTo(ox - wBack, oy - wSpread)
-                previewArrowPaint.color = ColorUtils.setAlphaComponent(dotColor, 185)
-                if (arrowOutlineEnabled) {
-                    canvas.drawPath(arrowPath, previewArrowShadow)
-                }
-                canvas.drawPath(arrowPath, previewArrowPaint)
+            // Pointing stick halo & center dot
+            canvas.drawCircle(cx, cy, haloR, haloFillPaint)
+            canvas.drawCircle(cx, cy, haloR, haloRimPaint)
+            canvas.drawCircle(cx, cy, dotR, dotPaint)
+        }
+
+        private fun drawPreviewChevron(
+            canvas: Canvas,
+            tipX: Float,
+            tipY: Float,
+            dx: Float,
+            dy: Float,
+            arm: Float,
+            paint: Paint
+        ) {
+            val bx = -dx
+            val by = -dy
+            val px = -dy
+            val py = dx
+            val leg = arm * 0.72f
+            arrowPath.reset()
+            arrowPath.moveTo(tipX + bx * leg + px * leg, tipY + by * leg + py * leg)
+            arrowPath.lineTo(tipX, tipY)
+            arrowPath.lineTo(tipX + bx * leg - px * leg, tipY + by * leg - py * leg)
+            if (arrowOutlineEnabled) {
+                canvas.drawPath(arrowPath, arrowOutlinePaint)
             }
-
-            // 7. True-scale 3-circle pointing stick
-            circlePaint.color = theme.keyboardColor
-            canvas.drawCircle(cx, cy, haloR, circlePaint)
-
-            circlePaint.color = if (dragging) {
-                ColorUtils.blendARGB(theme.keyBackgroundColor, theme.keyboardColor, 0.34f)
-            } else {
-                theme.keyBackgroundColor
-            }
-            canvas.drawCircle(cx, cy, faceR, circlePaint)
-
-            circlePaint.color = dotColor
-            canvas.drawCircle(cx, cy, dotR, circlePaint)
+            canvas.drawPath(arrowPath, paint)
         }
 
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(event: MotionEvent): Boolean {
-            if (width <= 0 || height <= 0) return false
+            val w = width.toFloat().coerceAtLeast(1f)
+            val h = height.toFloat().coerceAtLeast(1f)
             when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
-                    if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                        dragging = true
-                        parent?.requestDisallowInterceptTouchEvent(true)
+                MotionEvent.ACTION_DOWN -> {
+                    dragging = true
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    updateAnchorFromTouch(event.x / w, event.y / h)
+                    return true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (dragging) {
+                        updateAnchorFromTouch(event.x / w, event.y / h)
                     }
-                    val rawX = (event.x / width).coerceIn(0.05f, 0.95f)
-                    val rawY = (event.y / height).coerceIn(0.08f, 0.94f)
-                    updateAnchorWithSnap(rawX, rawY)
-                    invalidate()
-                    onAnchorChanged?.invoke()
                     return true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    dragging = false
-                    parent?.requestDisallowInterceptTouchEvent(false)
-                    invalidate()
-                    onAnchorCommitted?.invoke()
+                    if (dragging) {
+                        dragging = false
+                        parent?.requestDisallowInterceptTouchEvent(false)
+                        invalidate()
+                        onAnchorCommitted?.invoke()
+                    }
                     return true
                 }
             }
-            return true
+            return super.onTouchEvent(event)
         }
 
-        private fun updateAnchorWithSnap(rawX: Float, rawY: Float) {
-            if (!snapEnabled) {
-                anchorX = rawX
-                anchorY = rawY
-                snappedLabel = null
-                lastSnapId = null
-                return
-            }
-            val snapDistPx = 18f * resources.displayMetrics.density
-            var best: SnapPoint? = null
-            var bestDist = Float.MAX_VALUE
-            val px = rawX * width
-            val py = rawY * height
-            for (sp in snapPoints) {
-                val d = hypot(px - sp.x * width, py - sp.y * height)
-                if (d <= snapDistPx && d < bestDist) {
-                    bestDist = d
-                    best = sp
+        private fun updateAnchorFromTouch(rawX: Float, rawY: Float) {
+            var nx = rawX.coerceIn(0.05f, 0.95f)
+            var ny = rawY.coerceIn(0.08f, 0.94f)
+            var snapped: SnapPoint? = null
+
+            if (snapEnabled) {
+                var bestDist = 0.048
+                for (sp in snapPoints) {
+                    val dist = hypot((sp.x - nx).toDouble(), (sp.y - ny).toDouble())
+                    if (dist < bestDist) {
+                        bestDist = dist
+                        snapped = sp
+                    }
+                }
+                if (snapped != null) {
+                    nx = snapped.x
+                    ny = snapped.y
                 }
             }
-            if (best != null) {
-                anchorX = best.x
-                anchorY = best.y
-                snappedLabel = best.label
-                val id = "${best.x},${best.y}"
-                if (id != lastSnapId) {
-                    lastSnapId = id
-                    InputFeedbacks.caretDetentFeedback(
-                        this,
-                        kind = InputFeedbacks.CaretHapticKind.HoldActivate,
-                        vertical = false,
-                        direction = 0
-                    )
-                }
-            } else {
-                anchorX = rawX
-                anchorY = rawY
-                snappedLabel = null
-                lastSnapId = null
+
+            anchorX = nx
+            anchorY = ny
+            snappedLabel = snapped?.label
+            val snapId = snapped?.let { "${it.x},${it.y}" }
+            if (snapId != null && snapId != lastSnapId) {
+                InputFeedbacks.hapticFeedback(this)
             }
+            lastSnapId = snapId
+            invalidate()
+            onAnchorChanged?.invoke()
         }
     }
 }

@@ -92,9 +92,15 @@ class MainActivity : AppCompatActivity() {
         }
         navController.addOnDestinationChangedListener { _, dest, _ ->
             dest.label?.let { viewModel.setToolbarTitle(it.toString()) }
-            // Home hub & About page render their own borderless WP Metro 36sp headers
-            val useCustomHeader = dest.hasRoute<SettingsRoute.Index>() || dest.hasRoute<SettingsRoute.About>()
+            // Home hub, Category hubs & About page render their own borderless WP Metro 36sp headers
+            val useCustomHeader = dest.hasRoute<SettingsRoute.Index>() ||
+                dest.hasRoute<SettingsRoute.Category>() ||
+                dest.hasRoute<SettingsRoute.About>()
             binding.toolbar.visibility = if (useCustomHeader) android.view.View.GONE else android.view.View.VISIBLE
+            binding.wpAccentDivider.visibility = if (useCustomHeader) android.view.View.GONE else android.view.View.VISIBLE
+            if (!useCustomHeader) {
+                binding.wpAccentDivider.setBackgroundColor(WpMetroStyle.currentAccent())
+            }
             if (dest.hasRoute<SettingsRoute.Theme>()) {
                 viewModel.disableToolbarShadow()
             } else {

@@ -76,6 +76,33 @@ Metro Keyboard provides full English UI localization across its custom Metro set
 
 ---
 
+## Roadmap / TODO
+
+Planned features and improvements grouped by area (no fixed delivery dates):
+
+### Updates, Backup & CI
+- [ ] **In-App Update Download & Install**: Download the matching-ABI APK directly inside the app, verify its SHA-256 checksum, and hand it off to the Android package installer without leaving for a browser.
+- [ ] **All-in-One Config Backup & Migration**: Bundle Fcitx5 data together with Metro-specific preferences (pointing stick tuning, touch calibration offsets, custom kaomoji, imported font/sound mappings, and dictionary metadata) into a single exportable archive.
+- [ ] **GitHub Actions Build Checks (CI)**: Automated compile checks for pull requests.
+
+### Themes, Layout & Customization
+- [ ] **Full Custom Theme Editor**: Custom background images (with blur and dim overlay), per-element key fill/opacity/border/corner radius, primary/secondary label and accent colors, additional light & Material You presets, and import/export sharing.
+- [ ] **One-Handed & Floating / Split Modes**: W10M-style left/right docked one-handed shrinking for large phones, plus floating or split layouts for tablets and landscape mode.
+- [ ] **Toolbar & Keycap Customization**: Reorderable quick toolbar actions, customizable long-press popup ordering, and finer candidate bar density controls.
+
+### Input Features (Longer-Term)
+- [ ] **Windows Phone Style Chinese T9 (12-Key Pinyin)**: Metro-styled 9-key Chinese Pinyin layout referencing W10M `Chs12Key` with a side scrollable syllable/symbol strip.
+- [ ] **English Swipe / Glide Typing**: Optional glide typing isolated to English mode without conflicting with Chinese direct handwriting or swipe-up symbols.
+- [ ] **Shuangpin Keycap Hints**: Optional display of Shuangpin finals on keycaps (Microsoft, Xiaohe, Ziranma, etc.) in place of secondary symbol labels.
+- [ ] **Enhanced Offline Handwriting**: Smoother multi-character writing flow, customizable ink color/width, and pronunciation lookup hints for rare characters.
+
+### Dictionaries, Clipboard & Device Compatibility
+- [ ] **Custom Online Dictionary Subscriptions**: Allow adding user-supplied `.dict` or Rime `.dict.yaml` URLs alongside the built-in catalog under the same update checker.
+- [ ] **Clipboard Grouping & Privacy Filters**: Pin protection, custom groups, verification code extraction, and password manager exclusion.
+- [ ] **Device & ROM Polish**: Ongoing gesture-bar inset, high-refresh-rate animation, and linear haptic tuning across Android OEM skins (Nebula AIOS, HyperOS, ColorOS, OriginOS, OneUI, etc.).
+
+---
+
 ## License, Community Policy & Credits
 
 - **License**: Distributed under **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)** — see [LICENSE](LICENSE).

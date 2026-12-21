@@ -143,6 +143,7 @@ class FcitxApplication : Application() {
         }
         if (!isDirectBootMode) {
             org.fcitx.fcitx5.android.updater.WpUpdateChecker.syncSchedule(this)
+            org.fcitx.fcitx5.android.data.pinyin.OnlineDictCatalog.syncWeeklyWifiSchedule(this)
         }
         ContextCompat.registerReceiver(
             this,

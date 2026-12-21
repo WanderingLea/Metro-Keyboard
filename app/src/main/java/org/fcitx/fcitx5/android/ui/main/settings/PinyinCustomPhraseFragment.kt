@@ -87,7 +87,11 @@ class PinyinCustomPhraseFragment : Fragment(), OnItemChangedListener<PinyinCusto
             if (result == null || result.entries.isEmpty()) {
                 Toast.makeText(
                     ctx,
-                    "未识别到有效自定义短语（支持 Fcitx5 / 小狼毫 Rime / 讯飞格式）",
+                    org.fcitx.fcitx5.android.input.wp.WpL10n.t(
+                        ctx,
+                        "未识别到有效自定义短语（支持 Fcitx5 / 小狼毫 Rime / 讯飞格式）",
+                        "No valid custom phrases found (supports Fcitx5 / Rime / iFlytek)"
+                    ),
                     Toast.LENGTH_LONG
                 ).show()
                 return@launch
@@ -95,20 +99,26 @@ class PinyinCustomPhraseFragment : Fragment(), OnItemChangedListener<PinyinCusto
             val fmtLabel = result.detectedFormats.joinToString(" / ") {
                 when (it) {
                     CustomPhraseFormat.Fcitx5 -> "Fcitx5"
-                    CustomPhraseFormat.Rime -> "小狼毫 Rime"
-                    CustomPhraseFormat.Iflytek -> "讯飞"
+                    CustomPhraseFormat.Rime -> org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "小狼毫 Rime", "Rime / Weasel")
+                    CustomPhraseFormat.Iflytek -> org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "讯飞", "iFlytek")
                 }
             }
-            val msg = "解析到 ${result.entries.size} 条短语（识别格式：$fmtLabel" +
-                (if (result.skippedLines > 0) "，忽略 ${result.skippedLines} 行" else "") +
-                "）。请选择导入方式："
+            val msg = org.fcitx.fcitx5.android.input.wp.WpL10n.t(
+                ctx,
+                "解析到 ${result.entries.size} 条短语（识别格式：$fmtLabel" +
+                    (if (result.skippedLines > 0) "，忽略 ${result.skippedLines} 行" else "") +
+                    "）。请选择导入方式：",
+                "Parsed ${result.entries.size} phrases (format: $fmtLabel" +
+                    (if (result.skippedLines > 0) ", skipped ${result.skippedLines} lines" else "") +
+                    "). Choose import mode:"
+            )
             AlertDialog.Builder(ctx)
-                .setTitle("导入自定义短语")
+                .setTitle(org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "导入自定义短语", "Import Custom Phrases"))
                 .setMessage(msg)
-                .setPositiveButton("合并追加") { _, _ ->
+                .setPositiveButton(org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "合并追加", "Merge")) { _, _ ->
                     applyImportedPhrases(result.entries, replaceExisting = false)
                 }
-                .setNeutralButton("覆盖全部") { _, _ ->
+                .setNeutralButton(org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "覆盖全部", "Overwrite")) { _, _ ->
                     applyImportedPhrases(result.entries, replaceExisting = true)
                 }
                 .setNegativeButton(android.R.string.cancel, null)
@@ -150,7 +160,11 @@ class PinyinCustomPhraseFragment : Fragment(), OnItemChangedListener<PinyinCusto
                 if (ui.entries.isNotEmpty()) ButtonMode.EDIT else ButtonMode.NONE
             Toast.makeText(
                 ctx,
-                if (replaceExisting) "已覆盖导入 ${merged.size} 条短语" else "已新增 $addedCount 条短语（共 ${merged.size} 条）",
+                if (replaceExisting) {
+                    org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "已覆盖导入 ${merged.size} 条短语", "Replaced with ${merged.size} phrases")
+                } else {
+                    org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "已新增 $addedCount 条短语（共 ${merged.size} 条）", "Added $addedCount phrases (${merged.size} total)")
+                },
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -159,13 +173,13 @@ class PinyinCustomPhraseFragment : Fragment(), OnItemChangedListener<PinyinCusto
     private fun showExportDialog() {
         val ctx = context ?: return
         if (ui.entries.isEmpty()) {
-            Toast.makeText(ctx, "当前没有可导出的自定义短语", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "当前没有可导出的自定义短语", "No custom phrases to export"), Toast.LENGTH_SHORT).show()
             return
         }
         val formats = CustomPhraseFormat.entries.toTypedArray()
         val labels = formats.map { it.displayName }.toTypedArray()
         AlertDialog.Builder(ctx)
-            .setTitle("选择导出格式")
+            .setTitle(org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "选择导出格式", "Choose Export Format"))
             .setItems(labels) { _, which ->
                 pendingExportFormat = formats[which]
                 exportLauncher.launch(pendingExportFormat.defaultFileName)
@@ -189,7 +203,11 @@ class PinyinCustomPhraseFragment : Fragment(), OnItemChangedListener<PinyinCusto
             }
             Toast.makeText(
                 ctx,
-                if (ok) "已导出 ${snapshot.size} 条短语（${format.displayName}）" else "导出失败",
+                if (ok) {
+                    org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "已导出 ${snapshot.size} 条短语（${format.displayName}）", "Exported ${snapshot.size} phrases (${format.displayName})")
+                } else {
+                    org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "导出失败", "Export failed")
+                },
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -324,7 +342,12 @@ class PinyinCustomPhraseFragment : Fragment(), OnItemChangedListener<PinyinCusto
             setBackgroundColor(Color.BLACK)
             setPadding(padH, padV, padH, padV)
             addView(
-                WpMetroViews.button(ctx, "导入 (原生/小狼毫/讯飞)", filled = true, accent = accent) {
+                WpMetroViews.button(
+                    ctx,
+                    org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "导入 (原生/小狼毫/讯飞)", "Import (Fcitx5/Rime/iFlytek)"),
+                    filled = true,
+                    accent = accent
+                ) {
                     importLauncher.launch(arrayOf("text/*", "application/octet-stream", "*/*"))
                 },
                 LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
@@ -332,7 +355,12 @@ class PinyinCustomPhraseFragment : Fragment(), OnItemChangedListener<PinyinCusto
                 }
             )
             addView(
-                WpMetroViews.button(ctx, "导出短语", filled = false, accent = accent) {
+                WpMetroViews.button(
+                    ctx,
+                    org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "导出短语", "Export"),
+                    filled = false,
+                    accent = accent
+                ) {
                     showExportDialog()
                 },
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)

@@ -111,7 +111,8 @@ class LayoutSwitchKey(
     displayText: String,
     val to: String = "",
     percentWidth: Float = 0.15f,
-    variant: Variant = Variant.Alternative
+    variant: Variant = Variant.Alternative,
+    val longPressTo: String? = null
 ) : KeyDef(
     Appearance.Text(
         displayText,
@@ -120,9 +121,12 @@ class LayoutSwitchKey(
         percentWidth = percentWidth,
         variant = variant
     ),
-    setOf(
-        Behavior.Press(KeyAction.LayoutSwitchAction(to))
-    )
+    buildSet {
+        add(Behavior.Press(KeyAction.LayoutSwitchAction(to)))
+        if (longPressTo != null) {
+            add(Behavior.LongPress(KeyAction.LayoutSwitchAction(longPressTo)))
+        }
+    }
 )
 
 class BackspaceKey(
@@ -340,10 +344,10 @@ class TextPickerSwitchKey(
     )
 )
 
-class MiniSpaceKey : KeyDef(
+class MiniSpaceKey(percentWidth: Float = 0.15f) : KeyDef(
     Appearance.Image(
         src = R.drawable.ic_baseline_space_bar_24,
-        percentWidth = 0.15f,
+        percentWidth = percentWidth,
         variant = Variant.Alternative,
         viewId = R.id.button_mini_space
     ),

@@ -412,4 +412,14 @@
     <string name="wp_update_notify_title">Metro Keyboard 发现新版本 %1$s</string>
     <string name="wp_update_notify_text">当前 %1$s，可升级至 %2$s，点击查看更新详情</string>
     <string name="wp_update_open_release">前往下载</string>
+    <string name="wp_english_auto_cap">英文句首自动大写</string>
+    <string name="wp_english_auto_cap_summary">英文模式下在句首或句末标点后自动切为首字母大写</string>
+    <string name="wp_double_space_period">英文双击空格输入句号</string>
+    <string name="wp_double_space_period_summary">英文模式下连续按两次空格自动替换为句号加空格（. ）</string>
+    <string name="wp_numpad_symbol_strip">启用滑动条式小键盘符号输入</string>
+    <string name="wp_numpad_symbol_strip_summary">关闭时使用 Windows 10 Mobile 默认数字小键盘；开启后在左侧显示可上下滚动的符号条</string>
+    <string name="wp_title_sound_haptic">声音与触感</string>
+    <string name="wp_title_joystick_settings">光标小红点</string>
+    <string name="wp_title_font_settings">字体设置</string>
+    <string name="wp_title_online_dicts">在线开源词库</string>
 </resources>

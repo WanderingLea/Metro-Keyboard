@@ -134,8 +134,9 @@ class JoystickTuningActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        fun tr(zh: String, en: String) = WpL10n.t(this, zh, en)
         val title = TextView(this).apply {
-            text = "摇杆可视化调校"
+            text = tr("摇杆可视化调校", "Pointing Stick Tuning")
             textSize = if (isLandscape) 19f else 24f
             setTextColor(Color.WHITE)
             typeface = WpMetroFonts.light(this@JoystickTuningActivity)
@@ -143,7 +144,7 @@ class JoystickTuningActivity : AppCompatActivity() {
         titleRow.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
         snapCheck = CheckBox(this).apply {
-            text = "边角吸附"
+            text = tr("边角吸附", "Snap corners")
             isChecked = true
             typeface = WpMetroFonts.regular(this@JoystickTuningActivity)
             setTextColor(0xFFCCCCCC.toInt())
@@ -160,10 +161,13 @@ class JoystickTuningActivity : AppCompatActivity() {
 
         // Built-in live typing & joystick test box: tapping summons the real IME keyboard immediately
         val testBox = EditText(this).apply {
-            setText("Windows Phone 10 键盘实测输入框\n点此呼出真实键盘，直接打字或拖动小红点测试手感。")
+            setText(tr(
+                "Windows Phone 10 键盘实测输入框\n点此呼出真实键盘，直接打字或拖动小红点测试手感。",
+                "Live keyboard test box\nTap here to summon the real keyboard and test typing or the pointing stick."
+            ))
             setTextColor(Color.WHITE)
             setHintTextColor(0xFF777777.toInt())
-            hint = "点击此处呼出真实键盘测试打字与小红点..."
+            hint = tr("点击此处呼出真实键盘测试打字与小红点...", "Tap here to test the live keyboard...")
             textSize = 13.5f
             maxLines = 2
             setPadding(dp(10), dp(7), dp(10), dp(7))
@@ -274,7 +278,7 @@ class JoystickTuningActivity : AppCompatActivity() {
         val initAnimMs = kbd.wpJoystickAnimDuration.getValue()
 
         // === Group 1: 触发与定位 ===
-        addGroupHeader("1. 触发与定位", topMarginDp = 4)
+        addGroupHeader(tr("1. 触发与定位", "1. Trigger & Positioning"), topMarginDp = 4)
         val (tl, tb) = addSlider(LegendGlyph.TOUCH_RADIUS, 25, 75, initTouch) { v ->
             previewView.touchPct = v
             refreshLabels()
@@ -282,7 +286,7 @@ class JoystickTuningActivity : AppCompatActivity() {
         touchLabel = tl; touchBar = tb
 
         // === Group 2: 圆点与尺寸 ===
-        addGroupHeader("2. 圆点与尺寸", topMarginDp = 8)
+        addGroupHeader(tr("2. 圆点与尺寸", "2. Dot & Size"), topMarginDp = 8)
         val (hl, hb) = addSlider(LegendGlyph.HALO_RING, 22, 48, initHalo) { v ->
             previewView.haloPct = v
             refreshLabels()
@@ -302,7 +306,7 @@ class JoystickTuningActivity : AppCompatActivity() {
         scaleLabel = sl; scaleBar = sb
 
         // === Group 3: 四向箭头与二段加速 ===
-        addGroupHeader("3. 四向箭头与二段加速", topMarginDp = 8)
+        addGroupHeader(tr("3. 四向箭头与二段加速", "3. 4-Way Arrows & Stage-2"), topMarginDp = 8)
         val (adl, adb) = addSlider(LegendGlyph.ARROW_DISTANCE, 24, 80, initArrowDist) { v ->
             previewView.arrowDistanceDp = v
             refreshLabels()
@@ -334,7 +338,7 @@ class JoystickTuningActivity : AppCompatActivity() {
         arrowCornerLabel = acl; arrowCornerBar = acb
 
         arrowOutlineCheck = CheckBox(this).apply {
-            text = "滑动箭头外描边（关闭为纯平线框）"
+            text = tr("滑动箭头外描边（关闭为纯平线框）", "Arrow outer outline (off = flat wireframe)")
             isChecked = initArrowOutline
             typeface = WpMetroFonts.regular(this@JoystickTuningActivity)
             setTextColor(Color.WHITE)
@@ -348,21 +352,21 @@ class JoystickTuningActivity : AppCompatActivity() {
         ).apply { bottomMargin = dp(2) })
 
         // === Group 4: 呼出动画 ===
-        addGroupHeader("4. 呼出动画", topMarginDp = 8)
+        addGroupHeader(tr("4. 呼出动画", "4. Burst Animation"), topMarginDp = 8)
         val animRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(2), 0, dp(2))
         }
         customAnimCheck = CheckBox(this).apply {
-            text = "自定义箭头呼出动画时长"
+            text = tr("自定义箭头呼出动画时长", "Custom arrow burst duration")
             isChecked = initAnimCustom
             typeface = WpMetroFonts.regular(this@JoystickTuningActivity)
             setTextColor(Color.WHITE)
         }
         animRow.addView(customAnimCheck, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
-        val replayBtn = WpMetroViews.button(this, "重播呼出", filled = false, accent = accentColor) {
+        val replayBtn = WpMetroViews.button(this, tr("重播呼出", "Replay"), filled = false, accent = accentColor) {
             previewView.replayArrowBurst()
         }
         animRow.addView(replayBtn)
@@ -392,10 +396,10 @@ class JoystickTuningActivity : AppCompatActivity() {
             gravity = Gravity.END
             setPadding(0, dp(8), 0, dp(4))
         }
-        val resetBtn = WpMetroViews.button(this, "恢复默认", filled = false, accent = accentColor) {
+        val resetBtn = WpMetroViews.button(this, tr("恢复默认", "Reset"), filled = false, accent = accentColor) {
             previewView.anchorX = 0.25f
             previewView.anchorY = 0.75f
-            previewView.snappedLabel = "Z / X / 表情 / 逗号 交界"
+            previewView.snappedLabel = tr("Z / X / 表情 / 逗号 交界", "Z / X / Emoji / Comma cross")
             touchBar.value = (48 - 25) / 50f
             arrowDistBar.value = (40 - 24) / 56f
             stage2ExtraBar.value = (18 - 4) / 40f
@@ -429,7 +433,7 @@ class JoystickTuningActivity : AppCompatActivity() {
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { marginEnd = dp(10) })
 
-        val saveBtn = WpMetroViews.button(this, "保存并应用", filled = true, accent = accentColor) {
+        val saveBtn = WpMetroViews.button(this, tr("保存并应用", "Save & Apply"), filled = true, accent = accentColor) {
             persistCurrentSettings(silent = false)
             finish()
         }
@@ -452,7 +456,7 @@ class JoystickTuningActivity : AppCompatActivity() {
         val realKeyboard = TextKeyboard(this, theme).apply {
             setBackgroundColor(theme.keyboardColor)
             setInternalJoystickHidden(true)
-            setPreviewSpaceLabel("< 拼音 >")
+            setPreviewSpaceLabel(tr("< 拼音 >", "< English >"))
         }
 
         previewView = JoystickTuningOverlayView(
@@ -530,31 +534,41 @@ class JoystickTuningActivity : AppCompatActivity() {
         )
         kbd.wpJoystickAnimDuration.setValue(previewView.animDurationMs.toInt().coerceIn(0, 500))
         if (!silent) {
-            Toast.makeText(this, "已保存摇杆锚点、触发范围与箭头设置", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, WpL10n.t(this, "已保存摇杆锚点、触发范围与箭头设置", "Pointing-stick tuning saved"), Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun refreshLabels() {
+        fun tr(zh: String, en: String) = WpL10n.t(this, zh, en)
         val ax = (previewView.anchorX * 100f).roundToInt()
         val ay = (previewView.anchorY * 100f).roundToInt()
-        val snapDesc = previewView.snappedLabel?.let { "已吸附：$it" } ?: "自由位置"
-        statusText.text = "拖动下方真实键盘上的小红点调整锚点 · $snapDesc ($ax%, $ay%)"
+        val snapDesc = previewView.snappedLabel?.let { tr("已吸附：$it", "Snapped: $it") } ?: tr("自由位置", "Free position")
+        statusText.text = tr(
+            "拖动下方真实键盘上的小红点调整锚点 · $snapDesc ($ax%, $ay%)",
+            "Drag the dot on the live keyboard below · $snapDesc ($ax%, $ay%)"
+        )
 
-        touchLabel.text = "触发范围半径（内圈红虚线）：${previewView.touchPct}%"
-        arrowDistLabel.text = "四向箭头弹出距离：${previewView.arrowDistanceDp} dp"
-        stage2ExtraLabel.text = "双箭头触发阈值（外侧蓝虚线）：+${previewView.stage2ExtraDp} dp"
-        arrowSizeLabel.text = "滑动箭头大小：${previewView.arrowSizeDp} dp"
-        arrowStrokeLabel.text = String.format("滑动箭头线宽：%.1f dp", previewView.arrowStrokeTenthsDp / 10f)
+        touchLabel.text = tr("触发范围半径（内圈红虚线）：${previewView.touchPct}%", "Touch radius (inner red dashed): ${previewView.touchPct}%")
+        arrowDistLabel.text = tr("四向箭头弹出距离：${previewView.arrowDistanceDp} dp", "Arrow ring distance: ${previewView.arrowDistanceDp} dp")
+        stage2ExtraLabel.text = tr("双箭头触发阈值（外侧蓝虚线）：+${previewView.stage2ExtraDp} dp", "Stage-2 threshold (outer blue dashed): +${previewView.stage2ExtraDp} dp")
+        arrowSizeLabel.text = tr("滑动箭头大小：${previewView.arrowSizeDp} dp", "Arrow size: ${previewView.arrowSizeDp} dp")
+        arrowStrokeLabel.text = tr(
+            String.format("滑动箭头线宽：%.1f dp", previewView.arrowStrokeTenthsDp / 10f),
+            String.format("Arrow stroke width: %.1f dp", previewView.arrowStrokeTenthsDp / 10f)
+        )
         arrowCornerLabel.text = if (previewView.arrowCornerTenthsDp == 0) {
-            "滑动箭头圆角：0.0 dp（直角）"
+            tr("滑动箭头圆角：0.0 dp（直角）", "Arrow corner radius: 0.0 dp (sharp)")
         } else {
-            String.format("滑动箭头圆角：%.1f dp", previewView.arrowCornerTenthsDp / 10f)
+            tr(
+                String.format("滑动箭头圆角：%.1f dp", previewView.arrowCornerTenthsDp / 10f),
+                String.format("Arrow corner radius: %.1f dp", previewView.arrowCornerTenthsDp / 10f)
+            )
         }
-        haloLabel.text = "外圈凹槽半径：${previewView.haloPct}%"
-        dotLabel.text = "中心圆点半径：${previewView.dotPct}%"
-        val modeTag = if (isLandscape) "横屏" else "竖屏"
-        scaleLabel.text = "摇杆整体大小（$modeTag）：${previewView.scalePct}%"
-        animLabel.text = "自定义呼出动画时长：${previewView.animDurationMs} ms"
+        haloLabel.text = tr("外圈凹槽半径：${previewView.haloPct}%", "Halo ring radius: ${previewView.haloPct}%")
+        dotLabel.text = tr("中心圆点半径：${previewView.dotPct}%", "Center dot radius: ${previewView.dotPct}%")
+        val modeTag = if (isLandscape) tr("横屏", "Landscape") else tr("竖屏", "Portrait")
+        scaleLabel.text = tr("摇杆整体大小（$modeTag）：${previewView.scalePct}%", "Overall scale ($modeTag): ${previewView.scalePct}%")
+        animLabel.text = tr("自定义呼出动画时长：${previewView.animDurationMs} ms", "Custom burst duration: ${previewView.animDurationMs} ms")
     }
 
     /**
@@ -781,19 +795,28 @@ class JoystickTuningActivity : AppCompatActivity() {
         private val density = resources.displayMetrics.density
 
         private val snapPoints: List<SnapPoint> = buildList {
-            add(SnapPoint(0.25f, 0.75f, "Z / X / 表情 / 逗号 交界"))
-            add(SnapPoint(0.15f, 0.75f, "Shift / Z / &123 交界"))
-            add(SnapPoint(0.32f, 0.75f, "逗号 / 空格 交界"))
-            add(SnapPoint(0.68f, 0.75f, "空格 / 句号 交界"))
-            add(SnapPoint(0.85f, 0.75f, "M / 退格 / 回车 交界"))
-            listOf(0.45f to "C / V 边角", 0.55f to "V / B 边角", 0.65f to "B / N 边角").forEach { (x, name) ->
-                add(SnapPoint(x, 0.75f, name))
+            // Exact bottom-row & 4-way intersections matching TextKeyboard layout:
+            // Row 2: [Shift 0.15][Z 0.10][X 0.10][C 0.10][V 0.10][B 0.10][N 0.10][M 0.10][⌫ 0.15]
+            // Row 3: [&123 0.15][☺ 0.10][, 0.09][Space 0.32][. 0.09][↵ 0.25]
+            add(SnapPoint(0.25f, 0.75f, WpL10n.t(context, "Z / X / 表情 / 逗号 四键交界", "Z / X / Emoji / Comma cross")))
+            add(SnapPoint(0.15f, 0.75f, WpL10n.t(context, "Shift / Z / &123 / 表情 四键交界", "Shift / Z / &123 / Emoji cross")))
+            add(SnapPoint(0.34f, 0.75f, WpL10n.t(context, "逗号 / 空格 交界", "Comma / Space seam")))
+            add(SnapPoint(0.66f, 0.75f, WpL10n.t(context, "空格 / 句号 交界", "Space / Period seam")))
+            add(SnapPoint(0.75f, 0.75f, WpL10n.t(context, "N / M / 句号 / 回车 四键交界", "N / M / Period / Enter cross")))
+            add(SnapPoint(0.85f, 0.75f, WpL10n.t(context, "M / 退格 交界", "M / Backspace seam")))
+            listOf(
+                0.35f to "X / C",
+                0.45f to "C / V",
+                0.55f to "V / B",
+                0.65f to "B / N"
+            ).forEach { (x, name) ->
+                add(SnapPoint(x, 0.75f, WpL10n.t(context, "$name 边角", "$name corner")))
             }
             listOf(0.15f, 0.25f, 0.35f, 0.45f, 0.55f, 0.65f, 0.75f, 0.85f).forEach { x ->
-                add(SnapPoint(x, 0.50f, "中排按键交界"))
+                add(SnapPoint(x, 0.50f, WpL10n.t(context, "中排按键交界", "Middle row seam")))
             }
             listOf(0.10f, 0.20f, 0.30f, 0.40f, 0.50f, 0.60f, 0.70f, 0.80f, 0.90f).forEach { x ->
-                add(SnapPoint(x, 0.25f, "上排按键交界"))
+                add(SnapPoint(x, 0.25f, WpL10n.t(context, "上排按键交界", "Top row seam")))
             }
         }
 

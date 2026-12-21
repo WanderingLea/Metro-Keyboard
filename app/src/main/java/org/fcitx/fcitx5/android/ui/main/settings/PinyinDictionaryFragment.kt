@@ -154,7 +154,10 @@ class PinyinDictionaryFragment : Fragment(), OnItemChangedListener<PinyinDiction
                 ctx.importErrorDialog(R.string.invalid_dict)
                 return@launch
             }
-            val entryName = fileName.substringBeforeLast('.')
+            val entryName = fileName
+                .removeSuffix(".dict.yaml")
+                .removeSuffix(".dict.disable")
+                .substringBeforeLast('.')
             if (ui.entries.any { it.name == entryName }) {
                 ctx.importErrorDialog(R.string.dict_already_exists)
                 return@launch

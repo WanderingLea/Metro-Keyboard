@@ -173,9 +173,21 @@ object WpUpdateChecker {
             val code = conn.responseCode
             if (code !in 200..299) {
                 val msg = when (code) {
-                    403, 429 -> "GitHub API 请求频率受限（HTTP $code），请稍后再试"
-                    404 -> "未找到发布记录（HTTP 404）"
-                    else -> "服务器返回异常（HTTP $code）"
+                    403, 429 -> org.fcitx.fcitx5.android.input.wp.WpL10n.t(
+                        appCtx,
+                        "GitHub API 请求频率受限（HTTP $code），请稍后再试",
+                        "GitHub API rate limit exceeded (HTTP $code). Please try again later"
+                    )
+                    404 -> org.fcitx.fcitx5.android.input.wp.WpL10n.t(
+                        appCtx,
+                        "未找到发布记录（HTTP 404）",
+                        "No releases found (HTTP 404)"
+                    )
+                    else -> org.fcitx.fcitx5.android.input.wp.WpL10n.t(
+                        appCtx,
+                        "服务器返回异常（HTTP $code）",
+                        "Server returned error (HTTP $code)"
+                    )
                 }
                 return@withContext CheckResult.Error(msg)
             }
@@ -236,7 +248,13 @@ object WpUpdateChecker {
         } catch (e: Exception) {
             Timber.w(e, "WpUpdateChecker: check failed")
             val detail = e.localizedMessage?.take(80) ?: e.javaClass.simpleName
-            CheckResult.Error("无法连接 GitHub：$detail")
+            CheckResult.Error(
+                org.fcitx.fcitx5.android.input.wp.WpL10n.t(
+                    appCtx,
+                    "无法连接 GitHub：$detail",
+                    "Cannot connect to GitHub: $detail"
+                )
+            )
         } finally {
             conn?.disconnect()
         }

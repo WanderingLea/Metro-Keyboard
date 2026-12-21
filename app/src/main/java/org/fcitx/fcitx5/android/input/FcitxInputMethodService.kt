@@ -864,6 +864,39 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         }
     }
 
+    /**
+     * Converts a trailing space after a letter/digit into ". " when double-tapping Space in English mode.
+     */
+    fun tryDoubleSpacePeriod(): Boolean {
+        val ic = currentInputConnection ?: return false
+        val info = currentInputEditorInfo ?: return false
+        if ((info.inputType and android.text.InputType.TYPE_MASK_CLASS) != android.text.InputType.TYPE_CLASS_TEXT) {
+            return false
+        }
+        val variation = info.inputType and android.text.InputType.TYPE_MASK_VARIATION
+        if (variation == android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+            variation == android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+            variation == android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+            variation == android.text.InputType.TYPE_TEXT_VARIATION_URI ||
+            variation == android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+            variation == android.text.InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
+        ) {
+            return false
+        }
+        val before = runCatching { ic.getTextBeforeCursor(3, 0)?.toString() }.getOrNull() ?: return false
+        if (before.length < 2 || before.last() != ' ') return false
+        val prev = before[before.length - 2]
+        if (!prev.isLetterOrDigit() && prev != ')' && prev != '"' && prev != '\'') return false
+        ic.beginBatchEdit()
+        try {
+            ic.deleteSurroundingText(1, 0)
+            ic.commitText(". ", 1)
+        } finally {
+            ic.endBatchEdit()
+        }
+        return true
+    }
+
     private lateinit var lastKnownConfig: Configuration
 
     override fun onConfigurationChanged(newConfig: Configuration) {

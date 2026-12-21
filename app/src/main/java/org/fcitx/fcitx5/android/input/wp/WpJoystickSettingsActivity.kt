@@ -57,7 +57,9 @@ class WpJoystickSettingsActivity : AppCompatActivity() {
             insets
         }
 
-        root.addView(WpMetroViews.pageHeader(this, "METRO KEYBOARD", "光标小红点", accentColor) {
+        fun tr(zh: String, en: String) = WpL10n.t(this, zh, en)
+
+        root.addView(WpMetroViews.pageHeader(this, "METRO KEYBOARD", tr("光标小红点", "Pointing Stick"), accentColor) {
             finish()
         })
 
@@ -68,12 +70,12 @@ class WpJoystickSettingsActivity : AppCompatActivity() {
         }
 
         // --- Section 1: Enable & Visual Tuning ---
-        body.addView(WpMetroViews.sectionHeader(this, "基础与可视化调整", accentColor, topMarginDp = 8))
+        body.addView(WpMetroViews.sectionHeader(this, tr("基础与可视化调整", "Basics & Visual Tuning"), accentColor, topMarginDp = 8))
 
         val (enableRow, _) = WpMetroViews.toggleRow(
             context = this,
-            title = "显示 W10M 光标小红点摇杆",
-            summary = "按住呼出四向箭头，轻拖慢移、越过单箭头外侧双箭头快移",
+            title = tr("显示 W10M 光标小红点摇杆", "Show W10M cursor pointing stick"),
+            summary = tr("按住呼出四向箭头，轻拖慢移、越过单箭头外侧双箭头快移", "Hold for 4-way arrows; drag for step movement, drag past threshold for Stage-2"),
             initial = kbd.wpCaretJoystick.getValue(),
             accent = accentColor
         ) { on ->
@@ -90,55 +92,55 @@ class WpJoystickSettingsActivity : AppCompatActivity() {
         body.addView(anchorSummaryTv)
 
         body.addView(
-            WpMetroViews.button(this, "可视化拖拽锚点、触发范围与实测打字", filled = true, accent = accentColor) {
+            WpMetroViews.button(this, tr("可视化拖拽锚点、触发范围与实测打字", "Open Live Visual Tuning & Test Box"), filled = true, accent = accentColor) {
                 startActivity(Intent(this, JoystickTuningActivity::class.java))
             },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         )
 
         // --- Section 1.5: Cursor, Composing & Selection Behavior ---
-        body.addView(WpMetroViews.sectionHeader(this, "光标与选区操作逻辑", accentColor, topMarginDp = 24))
+        body.addView(WpMetroViews.sectionHeader(this, tr("光标与选区操作逻辑", "Cursor & Selection Behavior"), accentColor, topMarginDp = 24))
 
         body.addView(WpMetroViews.toggleRow(
             context = this,
-            title = "预输入时光标跟随在后方",
-            summary = "输入拼音未选候选字时，光标随预输入内容一起向后移动，而非锁在最前面",
+            title = tr("预输入时光标跟随在后方", "Keep cursor after composing text"),
+            summary = tr("输入拼音未选候选字时，光标随预输入内容一起向后移动，而非锁在最前面", "Places the cursor at the end of unconfirmed composing text"),
             initial = kbd.wpComposingCursorAtEnd.getValue(),
             accent = accentColor
         ) { on -> kbd.wpComposingCursorAtEnd.setValue(on) }.first)
 
         body.addView(WpMetroViews.toggleRow(
             context = this,
-            title = "摇杆整体搬运预输入内容",
-            summary = "拼音组词未确认时拖动摇杆，可将光标连同预输入文字整体移动到输入框不同位置",
+            title = tr("摇杆整体搬运预输入内容", "Move unconfirmed text with stick"),
+            summary = tr("拼音组词未确认时拖动摇杆，可将光标连同预输入文字整体移动到输入框不同位置", "Drag the stick while composing to relocate preedit text together with the cursor"),
             initial = kbd.wpJoystickMoveComposing.getValue(),
             accent = accentColor
         ) { on -> kbd.wpJoystickMoveComposing.setValue(on) }.first)
 
         body.addView(WpMetroViews.toggleRow(
             context = this,
-            title = "选中内容时用摇杆搬运选区",
-            summary = "已选中一段文字时拖动摇杆，将选中的内容连同光标一起平移搬运；未选中时正常移动光标",
+            title = tr("选中内容时用摇杆搬运选区", "Move selected text with stick"),
+            summary = tr("已选中一段文字时拖动摇杆，将选中的内容连同光标一起平移搬运；未选中时正常移动光标", "Drag the stick while text is selected to move the selection block"),
             initial = kbd.wpJoystickMoveSelection.getValue(),
             accent = accentColor
         ) { on -> kbd.wpJoystickMoveSelection.setValue(on) }.first)
 
         body.addView(WpMetroViews.toggleRow(
             context = this,
-            title = "双击小红点取消选择 / 全选",
-            summary = "有选中文本时双击小红点取消选择；未选中时双击小红点全选全部文字",
+            title = tr("双击小红点取消选择 / 全选", "Double-tap dot to deselect / select all"),
+            summary = tr("有选中文本时双击小红点取消选择；未选中时双击小红点全选全部文字", "Clears active selection on double-tap, or selects all when nothing is selected"),
             initial = kbd.wpJoystickDoubleTapSelection.getValue(),
             accent = accentColor
         ) { on -> kbd.wpJoystickDoubleTapSelection.setValue(on) }.first)
 
         // --- Section 2: Dot Color ---
-        body.addView(WpMetroViews.sectionHeader(this, "摇杆圆点配色", accentColor, topMarginDp = 24))
+        body.addView(WpMetroViews.sectionHeader(this, tr("摇杆圆点配色", "Pointing Stick Color"), accentColor, topMarginDp = 24))
 
         val colorModes = listOf(
-            WpJoystickColorMode.DynamicSystem to "动态取色（跟随系统主题色）",
-            WpJoystickColorMode.ThinkPadRed to "ThinkPad 经典小红点 (#E51400)",
-            WpJoystickColorMode.FollowAccent to "跟随当前 WP 主题强调色",
-            WpJoystickColorMode.Custom to "自定义颜色"
+            WpJoystickColorMode.DynamicSystem to tr("动态取色（跟随系统主题色）", "Dynamic system accent color"),
+            WpJoystickColorMode.ThinkPadRed to tr("ThinkPad 经典小红点 (#E51400)", "ThinkPad Classic Red (#E51400)"),
+            WpJoystickColorMode.FollowAccent to tr("跟随当前 WP 主题强调色", "Follow Metro theme accent"),
+            WpJoystickColorMode.Custom to tr("自定义颜色", "Custom color")
         )
         colorRadios.clear()
         colorModes.forEach { (mode, label) ->
@@ -166,7 +168,7 @@ class WpJoystickSettingsActivity : AppCompatActivity() {
             body.addView(row)
         }
 
-        customColorBtn = WpMetroViews.button(this, "打开自定义调色盘", filled = false, accent = accentColor) {
+        customColorBtn = WpMetroViews.button(this, tr("打开自定义调色盘", "Open Custom Color Picker"), filled = false, accent = accentColor) {
             showColorPickerDialog()
         }
         body.addView(customColorBtn, LinearLayout.LayoutParams(
@@ -174,64 +176,64 @@ class WpJoystickSettingsActivity : AppCompatActivity() {
         ).apply { topMargin = dp(8) })
 
         // --- Section 3: Radii & Scale ---
-        body.addView(WpMetroViews.sectionHeader(this, "半径与尺寸（用户自定义）", accentColor, topMarginDp = 26))
+        body.addView(WpMetroViews.sectionHeader(this, tr("半径与尺寸（用户自定义）", "Radii & Scale"), accentColor, topMarginDp = 26))
 
         body.addView(WpMetroViews.sliderRow(
-            this, "触发范围半径", 25, 75, kbd.wpJoystickTouchRadius.getValue(), "%", accentColor,
+            this, tr("触发范围半径", "Touch radius"), 25, 75, kbd.wpJoystickTouchRadius.getValue(), "%", accentColor,
             onLiveChange = {}, onCommit = { kbd.wpJoystickTouchRadius.setValue(it) }
         ).first)
         body.addView(WpMetroViews.sliderRow(
-            this, "外圈边框半径（凹槽圆环）", 22, 48, kbd.wpJoystickHaloRadius.getValue(), "%", accentColor,
+            this, tr("外圈边框半径（凹槽圆环）", "Outer halo ring radius"), 22, 48, kbd.wpJoystickHaloRadius.getValue(), "%", accentColor,
             onLiveChange = {}, onCommit = { kbd.wpJoystickHaloRadius.setValue(it) }
         ).first)
         body.addView(WpMetroViews.sliderRow(
-            this, "中心圆点半径", 7, 20, kbd.wpJoystickDotRadius.getValue(), "%", accentColor,
+            this, tr("中心圆点半径", "Center dot radius"), 7, 20, kbd.wpJoystickDotRadius.getValue(), "%", accentColor,
             onLiveChange = {}, onCommit = { kbd.wpJoystickDotRadius.setValue(it) }
         ).first)
         body.addView(WpMetroViews.sliderRow(
-            this, "竖屏整体大小", 50, 150, kbd.wpJoystickScalePortrait.getValue(), "%", accentColor,
+            this, tr("竖屏整体大小", "Portrait scale"), 50, 150, kbd.wpJoystickScalePortrait.getValue(), "%", accentColor,
             onLiveChange = {}, onCommit = { kbd.wpJoystickScalePortrait.setValue(it) }
         ).first)
         body.addView(WpMetroViews.sliderRow(
-            this, "横屏整体大小", 50, 150, kbd.wpJoystickScaleLandscape.getValue(), "%", accentColor,
+            this, tr("横屏整体大小", "Landscape scale"), 50, 150, kbd.wpJoystickScaleLandscape.getValue(), "%", accentColor,
             onLiveChange = {}, onCommit = { kbd.wpJoystickScaleLandscape.setValue(it) }
         ).first)
 
         // --- Section 4: 4-Way Arrows, Animation & Detent Haptics ---
-        body.addView(WpMetroViews.sectionHeader(this, "四向箭头、呼出动画与段落振动", accentColor, topMarginDp = 24))
+        body.addView(WpMetroViews.sectionHeader(this, tr("四向箭头、呼出动画与段落振动", "4-Way Arrows, Animation & Haptics"), accentColor, topMarginDp = 24))
 
         body.addView(WpMetroViews.sliderRow(
-            this, "四向箭头弹出距离", 24, 80, kbd.wpJoystickArrowDistance.getValue(), " dp", accentColor,
+            this, tr("四向箭头弹出距离", "Arrow ring distance"), 24, 80, kbd.wpJoystickArrowDistance.getValue(), " dp", accentColor,
             onLiveChange = {}, onCommit = { kbd.wpJoystickArrowDistance.setValue(it) }
         ).first)
 
         body.addView(WpMetroViews.sliderRow(
-            this, "滑动箭头大小", 6, 24, kbd.wpJoystickArrowSize.getValue(), " dp", accentColor,
+            this, tr("滑动箭头大小", "Arrow size"), 6, 24, kbd.wpJoystickArrowSize.getValue(), " dp", accentColor,
             onLiveChange = {}, onCommit = { kbd.wpJoystickArrowSize.setValue(it) }
         ).first)
 
         body.addView(WpMetroViews.sliderRow(
-            this, "滑动箭头描边粗细", 10, 60, kbd.wpJoystickArrowStroke.getValue(), " dp", accentColor,
+            this, tr("滑动箭头描边粗细", "Arrow stroke width"), 10, 60, kbd.wpJoystickArrowStroke.getValue(), " dp", accentColor,
             valueFormatter = { v -> String.format("%.1f dp", v / 10f) },
             onLiveChange = {}, onCommit = { kbd.wpJoystickArrowStroke.setValue(it) }
         ).first)
 
         body.addView(WpMetroViews.sliderRow(
-            this, "滑动箭头圆角", 0, 40, kbd.wpJoystickArrowCornerRadius.getValue(), " dp", accentColor,
-            valueFormatter = { v -> if (v == 0) "0.0 dp（直角）" else String.format("%.1f dp", v / 10f) },
+            this, tr("滑动箭头圆角", "Arrow corner radius"), 0, 40, kbd.wpJoystickArrowCornerRadius.getValue(), " dp", accentColor,
+            valueFormatter = { v -> if (v == 0) tr("0.0 dp（直角）", "0.0 dp (sharp)") else String.format("%.1f dp", v / 10f) },
             onLiveChange = {}, onCommit = { kbd.wpJoystickArrowCornerRadius.setValue(it) }
         ).first)
 
         body.addView(WpMetroViews.sliderRow(
-            this, "双箭头触发距离（越过单箭头外侧）", 4, 44, kbd.wpJoystickStage2Extra.getValue(), " dp", accentColor,
+            this, tr("双箭头触发距离（越过单箭头外侧）", "Stage-2 double-arrow extra distance"), 4, 44, kbd.wpJoystickStage2Extra.getValue(), " dp", accentColor,
             valueFormatter = { v -> "+$v dp" },
             onLiveChange = {}, onCommit = { kbd.wpJoystickStage2Extra.setValue(it) }
         ).first)
 
         val (outlineRow, _) = WpMetroViews.toggleRow(
             context = this,
-            title = "滑动箭头外描边",
-            summary = "默认关闭（纯平极简线框）；开启后为箭头添加深色/浅色对比描边",
+            title = tr("滑动箭头外描边", "Arrow outer outline"),
+            summary = tr("默认关闭（纯平极简线框）；开启后为箭头添加深色/浅色对比描边", "Default off (flat wireframe); enables contrasting outline around arrows"),
             initial = kbd.wpJoystickArrowOutline.getValue(),
             accent = accentColor
         ) { on ->
@@ -241,8 +243,8 @@ class WpJoystickSettingsActivity : AppCompatActivity() {
 
         animRadios.clear()
         listOf(
-            WpJoystickAnimMode.Default to "默认呼出动画时长（165 ms）",
-            WpJoystickAnimMode.Custom to "自定义呼出动画时长（0–500 ms）"
+            WpJoystickAnimMode.Default to tr("默认呼出动画时长（165 ms）", "Default burst animation (165 ms)"),
+            WpJoystickAnimMode.Custom to tr("自定义呼出动画时长（0–500 ms）", "Custom burst animation (0–500 ms)")
         ).forEach { (mode, label) ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -268,7 +270,7 @@ class WpJoystickSettingsActivity : AppCompatActivity() {
         }
 
         val (animSliderRow, _, _) = WpMetroViews.sliderRow(
-            this, "自定义呼出动画时长", 0, 500, kbd.wpJoystickAnimDuration.getValue(), " ms", accentColor,
+            this, tr("自定义呼出动画时长", "Custom animation duration"), 0, 500, kbd.wpJoystickAnimDuration.getValue(), " ms", accentColor,
             onLiveChange = {}, onCommit = { kbd.wpJoystickAnimDuration.setValue(it) }
         )
         customAnimSliderBox = animSliderRow
@@ -276,8 +278,8 @@ class WpJoystickSettingsActivity : AppCompatActivity() {
 
         val (joyHapticRow, _) = WpMetroViews.toggleRow(
             context = this,
-            title = "小红点分档段落振动",
-            summary = "按住、单箭头慢速、双箭头切档触发差异化振动反馈",
+            title = tr("小红点分档段落振动", "Tiered pointing-stick vibration"),
+            summary = tr("按住、单箭头慢速、双箭头切档触发差异化振动反馈", "Distinct vibration cues for hold, Stage-1 step and Stage-2 fast mode"),
             initial = kbd.wpJoystickHaptic.getValue(),
             accent = accentColor
         ) { on ->
@@ -306,14 +308,18 @@ class WpJoystickSettingsActivity : AppCompatActivity() {
         val ay = prefs.internal.wpJoystickAnchorY.getValue() / 10
         val tr = kbd.wpJoystickTouchRadius.getValue()
         val ad = kbd.wpJoystickArrowDistance.getValue()
-        anchorSummaryTv.text = "当前锚点 ($ax%, $ay%) · 触发半径 $tr% · 箭头距离 ${ad}dp"
+        anchorSummaryTv.text = WpL10n.t(
+            this,
+            "当前锚点 ($ax%, $ay%) · 触发半径 $tr% · 箭头距离 ${ad}dp",
+            "Anchor ($ax%, $ay%) · Touch radius $tr% · Arrow distance ${ad}dp"
+        )
 
         val curColorMode = kbd.wpJoystickColor.getValue()
         colorRadios.forEach { (mode, view) ->
             view.background = WpMetroViews.radioMarkerDrawable(this, accentColor, mode == curColorMode)
         }
         val hex = String.format("#%06X", 0xFFFFFF and prefs.internal.wpJoystickCustomColor.getValue())
-        customColorBtn.text = "打开自定义调色盘（当前：$hex）"
+        customColorBtn.text = WpL10n.t(this, "打开自定义调色盘（当前：$hex）", "Open Custom Color Picker ($hex)")
 
         val curAnimMode = kbd.wpJoystickAnimMode.getValue()
         animRadios.forEach { (mode, view) ->
@@ -435,7 +441,7 @@ class WpJoystickSettingsActivity : AppCompatActivity() {
                 AppPrefs.getInstance().internal.wpJoystickCustomColor.setValue(pickedColor)
                 AppPrefs.getInstance().keyboard.wpJoystickColor.setValue(WpJoystickColorMode.Custom)
                 refreshDynamicUi()
-                Toast.makeText(this, "已应用自定义摇杆颜色", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, WpL10n.t(this, "已应用自定义摇杆颜色", "Custom pointing-stick color applied"), Toast.LENGTH_SHORT).show()
             }
             .show()
     }

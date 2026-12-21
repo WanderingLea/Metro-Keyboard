@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.3.0-rc.1 (Release Candidate)
+
+### Highlights
+- **Bottom-Row 4-Key Intersection Alignment & `&123` Tap/Long-Press Swap**:
+  - Rebalanced bottom row to `[&123 15%] [☺ 10%] [, 9%] [Space 32% centered] [. 9%] [↵ 25%]` so the default pointing stick at `(25%, 75%)` sits directly at the 4-way cross of `Z / X / ☺ / ,`, while keeping Comma & Period equal width and the Spacebar centered.
+  - Swapped `&123` key action: single tap now opens the 10-key numeric keypad directly, while long-press opens the special symbol picker.
+- **Dual-Mode 10-Key Numeric Keypad (Authentic W10M + Optional Scrollable Symbol Strip)**:
+  - Updated the default 10-key numeric keypad to the 4×4 Windows 10 Mobile `FingerKB` numeric layout (`1 2 3 ⌫ / 4 5 6 - / 7 8 9 ␣ / ABC 0 . ↵`, long-press `ABC` for symbols).
+  - Added optional toggle **Scrollable Numpad Symbol Strip** (`启用滑动条式小键盘符号输入`) switching to a 5-column layout with a vertically scrollable left symbol roller (`+ - * / , . = : ; ( ) % @ # ? ! _ ~ ￥ $`) separated by hairline dividers.
+- **6-Category Settings Hub & Icon Cleanup**:
+  - Split `拼音词库与短语` into two focused categories: **拼音与词库** and **短语与表情** (moved Custom Kaomoji & Emoji into `短语与表情`).
+  - Removed the duplicate About entry from **剪贴板与系统** and created a dedicated wireframe `i` icon (`ic_wp_info_24`) for About to visually separate it from Clipboard & System (`ic_wp_clipboard_24`).
+- **English Native-Speaker Experience & Full Bilingual UI**:
+  - Localized all custom Metro settings pages, visual tuning, sound/font pickers, emoji/kaomoji emotion tabs, update checker, and About screen to follow system language (Chinese / English).
+  - Added English **Sentence-Start Auto-Capitalization** (default on), **Double-Space to Period** (`". "`, default on), **Auto-Space after English Word Selection** (default on in native `androidkeyboard`), and localized English touch calibration sentences.
+- **Dictionary Ecosystem Upgrade (Rime `.dict.yaml`, User Habit Export & Online Open-Source Dict Hub)**:
+  - Added direct import for **Rime / Rime-Ice (雾凇) / Wanxiang (万象) `.dict.yaml`** dictionaries with Unicode tone-mark normalization (`ā → a`, `ǜ → v`) and auxiliary code stripping compiled via `libime`.
+  - Added C++ JNI export for personal user dictionary & frequency history (`user.dict` + `user.history`) to **Universal TSV**, **Rime `.dict.yaml`**, or **Fcitx5 `.txt`** for cross-IME migration.
+  - Added user-triggered **Online Open-Source Dictionary Hub** (`在线开源词库中心`, zero background residency) indexing 17 categorized open-source GitHub dictionaries (Wikipedia, Wiktionary, Moegirl, CustomPinyinDictionary, Rime-Ice, Wanxiang domain packs for places/people/medicine/science/poetry/dialects, etc.) with search, download/compile progress, uninstall, lightweight **HEAD / Release metadata update checking**, **one-tap Update All**, and an optional **weekly Wi-Fi-only `JobScheduler` check** (off by default).
+
 ## v0.2.0-rc.1 (Release Candidate)
 
 ### Highlights

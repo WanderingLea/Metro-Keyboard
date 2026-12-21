@@ -23,7 +23,7 @@
 
 Metro Keyboard is a fork of [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) that brings a Windows 10 Mobile styled layout, virtual cursor pointing stick, offline Chinese Pinyin & handwriting input, English keyboard with offline word hints, and a dark AMOLED Metro settings UI to Android.
 
-- **Current Version**: `0.2.0-rc.1` (Release Candidate)
+- **Current Version**: `0.3.0-rc.1` (Release Candidate)
 - **Repository**: [WanderingLea/Metro-Keyboard](https://github.com/WanderingLea/Metro-Keyboard)
 - **License**: **GNU GPL-3.0-or-later** ([LICENSE](LICENSE)) with a separate non-binding community policy ([AI_POLICY.md](AI_POLICY.md))
 - **Package Name**: `org.metrokeyboard.android` (debug builds use `org.metrokeyboard.android.debug` and can coexist with upstream fcitx5-android)
@@ -40,29 +40,31 @@ Metro Keyboard is a fork of [fcitx5-android](https://github.com/fcitx5-android/f
 - **Live Visual Tuning**: Adjust anchor position (with key-corner snapping), touch radius, dot size, arrow size/stroke/outline/corner radius, ring distance, Stage-2 threshold, and animation duration directly over the real keyboard.
 - **Haptics & Color**: Separate vibration feedback for hold, Stage-1 step, and Stage-2 fast movement. Dot color supports dynamic system accent, ThinkPad red, WP accent, or custom hex color.
 
-### 2. Layout, Gestures & Direct Handwriting
-- **W10M Dark Layout**: Bottom row `[&123] [☺] [,] [ < Lang > ] [.] [↵]` with equal comma/period widths and a centered spacebar; removes excess bottom gesture-bar padding on Android 15/16.
+### 2. Layout, Numeric Keypad, Gestures & Handwriting
+- **W10M Dark Layout & 4-Key Intersection**: Bottom row `[&123 15%] [☺ 10%] [, 9%] [Space 32% centered] [. 9%] [↵ 25%]` keeps comma and period equal width, centers the spacebar, and places the default pointing stick `(25%, 75%)` directly on the `Z / X / ☺ / ,` 4-way seam. Removes excess bottom gesture-bar padding on Android 15/16.
+- **Dual-Mode 10-Key Numeric Keypad**: Tap `&123` to open the 10-key numeric keypad; long-press `&123` to open the special symbol picker. Defaults to the Windows 10 Mobile 1709 4×4 numeric layout (`1 2 3 ⌫ / 4 5 6 - / 7 8 9 ␣ / ABC 0 . ↵`), with an optional setting (**Scrollable Numpad Symbol Strip**) that replaces the left column with a vertically scrollable symbol roller.
 - **Quick Gestures**: Long-press or swipe horizontally on the spacebar to switch languages; swipe up on letter keys to enter the secondary digit or symbol shown on the keycap.
+- **English Typing Assistants**: Includes sentence-start auto-capitalization (on by default), double-space to insert `". "` (on by default), auto-space after accepting an English word suggestion (on by default), and localized English touch calibration sentences.
 - **Offline Chinese Handwriting**: Bundles a compact ~1.13 MB stroke recognizer compiled from MakeMeAHanzi (9,574 simplified and traditional characters) allowing direct handwriting over the letter area in Chinese mode without conflicting with the pointing stick or swipe-up symbols.
 - **Touch Offset Calibration**: Guided touch calibration plus gradual live offset adaptation without shifting visual key positions.
 
-### 3. Input Engines, Custom Phrases & Picker
-- **Offline Engines**: Powered by Fcitx5, libime, and OpenCC for Chinese Pinyin, Shuangpin, custom dictionaries, clipboard history, and English word hints (`en_dict.fscd`).
+### 3. Dictionaries, User Habit Export, Phrases & Picker
+- **Offline Engines & Multi-Format Dictionary Import**: Powered by Fcitx5, libime, and OpenCC for Chinese Pinyin, Shuangpin, clipboard history, and English word hints (`en_dict.fscd`). Supports local import of Fcitx5 `.dict`, Sogou `.scel`, plain `.txt`, and **Rime / Rime-Ice / Wanxiang `.dict.yaml`** dictionaries.
+- **Online Open-Source Dictionary Hub (On-Demand Download & Updates)**: Browse, search, and install 17 curated open-source GitHub dictionaries (Wikipedia, Wiktionary, Moegirl, CustomPinyinDictionary, Rime-Ice, and Wanxiang topic packs) directly inside the app, with lightweight `ETag` / GitHub Release update checking, one-tap Update All, and an optional weekly Wi-Fi-only `JobScheduler` update check (off by default, never auto-downloads large files).
+- **Universal User Habit Export**: Exports your local learned dictionary and word-frequency history (`user.dict` + `user.history`) sorted by frequency to **Universal TSV**, **Rime `.dict.yaml`**, or **Fcitx5 `.txt`** for migration to other IMEs.
 - **Custom Phrase Import / Export**: Auto-detects and imports/exports Fcitx5 native, Rime / Weasel (`custom_phrase.txt`), and iFlytek phrase formats with UTF-8 / GB18030 support.
 - **Emoji & Kaomoji Picker**: Vertical scrolling picker with standard Emoji groups (filtered via `Paint.hasGlyph()`), 10 emotion-based Kaomoji tabs, and user favorites.
 
-### 4. Settings, Custom Fonts, Sound Packs & Update Checker
-- **Unified Dark Metro Settings**: Consolidates custom Metro options and upstream Fcitx5 preferences into 5 main categories on pure-black AMOLED surfaces with 38 white wireframe vector icons.
+### 4. Bilingual Settings, Custom Fonts, Sound Packs & Update Checker
+- **Unified 6-Category Dark Metro Settings**: Consolidates custom Metro options and upstream Fcitx5 preferences into 6 categories (Appearance & Layout, Input / Gestures & Feel, Cursor & Pointing Stick, Pinyin & Dictionaries, Phrases & Emoji, Clipboard & System) plus a dedicated About page on pure-black AMOLED surfaces with 39 white wireframe vector icons. Full Chinese and English localization follows the system locale.
 - **Open-Source Fonts & Sound Packs**: Ships with Microsoft's open-source [Selawik](https://github.com/microsoft/Selawik) (`SIL OFL 1.1`) and 6 recorded open-source mechanical/tick sound packs from [dusklinux/wayclick_soundpacks](https://github.com/dusklinux/wayclick_soundpacks). Users can also import local `.ttf` / `.otf` fonts and external `.zip` sound packs or single audio files.
-- **Zero-Residency Update Checker**: Manual update checks in the About page plus 48-hour automatic checks scheduled via Android's native `JobScheduler` (no persistent background service, foreground notification, or boot receiver). Uses a dedicated low-priority silent notification channel (`IMPORTANCE_LOW`) and can be disabled independently. Network access is used solely for one-way GitHub Releases queries; all typing and dictionaries remain offline.
+- **Zero-Residency Update Checker**: Manual update checks in the About page plus 48-hour automatic checks scheduled via Android's native `JobScheduler` (no persistent background service, foreground notification, or boot receiver). Uses a dedicated low-priority silent notification channel (`IMPORTANCE_LOW`) and can be disabled independently. Network access is used solely for GitHub Releases queries and user-initiated online dictionary downloads; all typing remains offline.
 
 ---
 
 ## English Usage Notes
 
-Metro Keyboard is primarily developed with Chinese Pinyin users in mind, and also supports English typing via Fcitx5's `keyboard-us` engine (`en_dict.fscd` offline spell/word hints). Please note the following current limitations for English-only users:
-- **Settings UI Localization**: While upstream Fcitx5 settings pages support English, most custom Metro settings screens (hub categories, visual tuning, sound/font pages, About) currently display Chinese text and have not yet been fully localized to English.
-- **English Typing Features**: Offline word suggestions, long-press diacritics, swipe-up digits/symbols, and the pointing stick all work in English mode, but auto-capitalization, double-space-to-period, and swipe/glide typing are not currently implemented.
+Metro Keyboard provides full English UI localization across its custom Metro settings screens and upstream Fcitx5 screens, along with offline English word hints (`en_dict.fscd`), auto-capitalization, double-space-to-period, auto-space after English word selection, long-press diacritics, swipe-up digits/symbols, and the pointing stick. Swipe/glide typing is not currently implemented.
 
 ---
 

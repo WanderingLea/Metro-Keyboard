@@ -94,8 +94,9 @@ class AboutFragment : Fragment() {
         }
 
         // Authentic W10M Metro oversized page header
+        fun tr(zh: String, en: String) = org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, zh, en)
         root.addView(
-            WpMetroViews.pageHeader(ctx, "METRO KEYBOARD", "关于", accent) {
+            WpMetroViews.pageHeader(ctx, "METRO KEYBOARD", tr("关于", "About"), accent) {
                 findNavController().navigateUp()
             }
         )
@@ -132,14 +133,14 @@ class AboutFragment : Fragment() {
             typeface = WpMetroFonts.semibold(ctx)
         })
         heroText.addView(TextView(ctx).apply {
-            text = "Windows Phone / W10M 风格中文拼音输入法"
+            text = tr("Windows Phone / W10M 风格中文拼音输入法", "Windows Phone / W10M styled keyboard for Android")
             textSize = 13f
             setTextColor(0xFFAAAAAA.toInt())
             typeface = WpMetroFonts.regular(ctx)
             setPadding(0, dp(2), 0, dp(4))
         })
         heroText.addView(TextView(ctx).apply {
-            text = "版本 ${Const.versionName}  ·  ${BuildConfig.APPLICATION_ID}"
+            text = tr("版本 ${Const.versionName}  ·  ${BuildConfig.APPLICATION_ID}", "Version ${Const.versionName}  ·  ${BuildConfig.APPLICATION_ID}")
             textSize = 11.5f
             setTextColor(accent)
             typeface = WpMetroFonts.regular(ctx)
@@ -153,24 +154,24 @@ class AboutFragment : Fragment() {
         })
 
         // === 0. 软件更新（GitHub Releases，无后台驻留） ===
-        body.addView(WpMetroViews.sectionHeader(ctx, "软件更新", accent, topMarginDp = 16))
+        body.addView(WpMetroViews.sectionHeader(ctx, tr("软件更新", "Software Updates"), accent, topMarginDp = 16))
         body.addView(buildUpdateSection(ctx, accent))
 
         // === 1. 开发者 ===
-        body.addView(WpMetroViews.sectionHeader(ctx, "开发者", accent, topMarginDp = 16))
+        body.addView(WpMetroViews.sectionHeader(ctx, tr("开发者", "Developers"), accent, topMarginDp = 16))
         body.addView(buildInfoRow(
             ctx,
-            "鲤愚",
-            "产品设计、交互标准与实机调校"
+            tr("鲤愚", "WanderingLea (鲤愚)"),
+            tr("产品设计、交互标准与实机调校", "Product design, interaction specs & device tuning")
         ))
         body.addView(buildInfoRow(
             ctx,
-            "谷同光（Google Gemini 4 Neon）",
-            "架构实现、视觉图标重绘与工程协作"
+            tr("谷同光（Google Gemini 4 Neon）", "Google Gemini 4 Neon (谷同光)"),
+            tr("架构实现、视觉图标重绘与工程协作", "Architecture, vector iconography & engineering collaboration")
         ))
 
         // === 2. 核心开源项目 ===
-        body.addView(WpMetroViews.sectionHeader(ctx, "核心开源引擎与框架", accent, topMarginDp = 22))
+        body.addView(WpMetroViews.sectionHeader(ctx, tr("核心开源引擎与框架", "Core Open-Source Engines"), accent, topMarginDp = 22))
         val coreCredits = listOf(
             CreditItem(
                 name = "fcitx5-android",
@@ -214,41 +215,68 @@ class AboutFragment : Fragment() {
         }
 
         // === 3. 音效、表情、颜文字与设计资产 ===
-        body.addView(WpMetroViews.sectionHeader(ctx, "音效、词表与设计资产", accent, topMarginDp = 22))
+        body.addView(WpMetroViews.sectionHeader(ctx, tr("音效、词表与设计资产", "Audio, Dictionaries & Assets"), accent, topMarginDp = 22))
         val assetCredits = listOf(
             CreditItem(
-                name = "Microsoft Selawik 字体",
+                name = tr("Microsoft Selawik 字体", "Microsoft Selawik Font"),
                 license = "SIL OFL 1.1",
-                role = "微软官方开源 Segoe UI 等度量替代字体（Light / Regular / Semibold）；亦支持用户自行导入本地 .ttf / .otf 字体",
+                role = tr(
+                    "微软官方开源 Segoe UI 等度量替代字体（Light / Regular / Semibold）；亦支持用户自行导入本地 .ttf / .otf 字体",
+                    "Microsoft open-source Segoe UI metric-compatible typeface (Light / Regular / Semibold); custom .ttf / .otf import also supported"
+                ),
                 url = "https://github.com/microsoft/Selawik"
             ),
             CreditItem(
                 name = "wayclick_soundpacks (dusklinux)",
-                license = "社区开源 / 含 GPL-3.0 (Tealios V2)",
-                role = "内置 6 套真实录制机械轴与轻触键盘音效：Minimal Tick、NK Cream、Kailh Box White、Cherry MX Brown/Red PBT、Tealios V2；亦支持用户自行导入外部 .zip 音效包",
+                license = tr("社区开源 / 含 GPL-3.0 (Tealios V2)", "Open-Source / GPL-3.0 (Tealios V2)"),
+                role = tr(
+                    "内置 6 套真实录制机械轴与轻触键盘音效：Minimal Tick、NK Cream、Kailh Box White、Cherry MX Brown/Red PBT、Tealios V2；亦支持用户自行导入外部 .zip 音效包",
+                    "6 bundled recorded keyboard sound packs (Minimal Tick, NK Cream, Kailh Box White, Cherry MX Brown/Red PBT, Tealios V2); external .zip packs also supported"
+                ),
                 url = "https://github.com/dusklinux/wayclick_soundpacks"
             ),
             CreditItem(
-                name = "MakeMeAHanzi 中文笔画库",
+                name = tr("MakeMeAHanzi 中文笔画库", "MakeMeAHanzi Stroke Data"),
                 license = "Arphic Public License / LGPL",
-                role = "内置 9,574 简繁汉字离线笔画矢量数据（1.1 MB），驱动拼音键盘直接手写识别",
+                role = tr(
+                    "内置 9,574 简繁汉字离线笔画矢量数据（1.1 MB），驱动拼音键盘直接手写识别",
+                    "Bundled 1.1 MB offline stroke data covering 9,574 simplified & traditional Chinese characters for direct keyboard handwriting"
+                ),
                 url = "https://github.com/skishore/makemeahanzi"
             ),
             CreditItem(
-                name = "Unicode Emoji / Google Noto Emoji 字符表",
+                name = tr("在线开源词库社区源（按需下载）", "Online Open-Source Dictionary Feeds (On-Demand)"),
+                license = "GPL-3.0 / CC-BY-SA-4.0 / CC0 / MIT",
+                role = tr(
+                    "在线词库中心提供按需下载与本地编译的开源词库索引：fcitx5-pinyin-zhwiki、mw2fcitx (萌娘百科)、CustomPinyinDictionary、雾凇拼音 (rime-ice) 与万象拼音分类词库 (rime-wanxiang-data)",
+                    "On-demand downloadable open-source dictionaries: fcitx5-pinyin-zhwiki, mw2fcitx (Moegirl), CustomPinyinDictionary, rime-ice, and rime-wanxiang-data"
+                ),
+                url = "https://github.com/iDvel/rime-ice"
+            ),
+            CreditItem(
+                name = tr("Unicode Emoji / Google Noto Emoji 字符表", "Unicode Emoji / Google Noto Emoji"),
                 license = "Unicode License v3 / Apache-2.0",
-                role = "全量标准 Emoji 分组字符索引，结合系统字体能力过滤防豆腐块",
+                role = tr(
+                    "全量标准 Emoji 分组字符索引，结合系统字体能力过滤防豆腐块",
+                    "Standard grouped Emoji index dynamically filtered by system font glyph support"
+                ),
                 url = "https://github.com/googlefonts/noto-emoji"
             ),
             CreditItem(
-                name = "A岛 / X岛匿名版颜文字归档",
-                license = "社区公开整理",
-                role = "10 大情感分类经典匿名版颜文字库（哈·开心、惊·震惊、怒·生气、悲·哭泣、無·无奈、躲·观察等）"
+                name = tr("A岛 / X岛匿名版颜文字归档", "A-Island / X-Island Kaomoji Archive"),
+                license = tr("社区公开整理", "Community Curated"),
+                role = tr(
+                    "10 大情感分类经典匿名版颜文字库（哈·开心、惊·震惊、怒·生气、悲·哭泣、無·无奈、躲·观察等）",
+                    "10 emotion-categorized classic kaomoji collections curated from public community archives"
+                )
             ),
             CreditItem(
-                name = "Metro / Fluent 设计风格致敬声明",
-                license = "非商业开源致敬",
-                role = "界面排版、38 枚纯白直角线框矢量图标与无框 3D 键盘图标致敬经典 Windows Phone / W10M 与 Fluent Design 交互理念；安装包不内置微软受版权保护的专有音效或专有字体。Windows 与 Segoe 商标归 Microsoft Corporation 所有，本项目与微软公司无隶属关系。"
+                name = tr("Metro / Fluent 设计风格致敬声明", "Metro / Fluent Design Tribute Notice"),
+                license = tr("非商业开源致敬", "Non-Commercial Open-Source"),
+                role = tr(
+                    "界面排版、39 枚纯白直角线框矢量图标与无框 3D 键盘图标致敬经典 Windows Phone / W10M 与 Fluent Design 交互理念；安装包不内置微软受版权保护的专有音效或专有字体。Windows 与 Segoe 商标归 Microsoft Corporation 所有，本项目与微软公司无隶属关系。",
+                    "UI typography, 39 white wireframe vector icons, and frameless 3D keyboard icon pay tribute to Windows Phone / W10M and Fluent Design. No proprietary Microsoft audio or font binaries are bundled. Windows and Segoe are trademarks of Microsoft Corporation; this project is not affiliated with Microsoft."
+                )
             )
         )
         for (item in assetCredits) {
@@ -256,24 +284,30 @@ class AboutFragment : Fragment() {
         }
 
         // === 4. 开源许可证与构建信息 ===
-        body.addView(WpMetroViews.sectionHeader(ctx, "许可证与构建信息", accent, topMarginDp = 22))
-        body.addView(WpMetroViews.button(ctx, "查看全部第三方开源库许可证清单", filled = true, accent = accent) {
+        body.addView(WpMetroViews.sectionHeader(ctx, tr("许可证与构建信息", "License & Build Info"), accent, topMarginDp = 22))
+        body.addView(WpMetroViews.button(ctx, tr("查看全部第三方开源库许可证清单", "View All Third-Party Licenses"), filled = true, accent = accent) {
             navigateWithAnim(SettingsRoute.License)
         })
         body.addView(View(ctx), LinearLayout.LayoutParams(1, dp(8)))
-        body.addView(WpMetroViews.button(ctx, "查看 GNU GPL-3.0 开源许可文本", filled = false, accent = accent) {
+        body.addView(WpMetroViews.button(ctx, tr("查看 GNU GPL-3.0 开源许可文本", "View GNU GPL-3.0 License Text"), filled = false, accent = accent) {
             openUrl(Const.licenseUrl)
         })
 
         body.addView(buildInfoRow(
             ctx,
-            "开源协议与社区政策说明",
-            "Metro Keyboard 发行版整体遵循 GNU GPL-3.0-or-later（符合 OSI 通用开源定义，依据上游 fcitx5-android 的 LGPL-2.1-or-later 第 3/13 条合法转换）；内置 Selawik 字体遵循 SIL OFL 1.1；内置 Tealios V2 音效遵循 GPL-3.0。\n社区政策（AI_POLICY.md / CLAUDE.md）：维护者拒绝接收由 Claude / Anthropic 工具生成的贡献，并反对 Anthropic / Claude 读取、修改或训练本仓库（属于非法律约束的社区规范，不修改 GPLv3 授权）。"
+            tr("开源协议与社区政策说明", "License & Community Policy"),
+            tr(
+                "Metro Keyboard 发行版整体遵循 GNU GPL-3.0-or-later（符合 OSI 通用开源定义，依据上游 fcitx5-android 的 LGPL-2.1-or-later 第 3/13 条合法转换）；内置 Selawik 字体遵循 SIL OFL 1.1；内置 Tealios V2 音效遵循 GPL-3.0。\n社区政策（AI_POLICY.md / CLAUDE.md）：维护者拒绝接收由 Claude / Anthropic 工具生成的贡献，并反对 Anthropic / Claude 读取、修改或训练本仓库（属于非法律约束的社区规范，不修改 GPLv3 授权）。",
+                "Metro Keyboard is distributed under GNU GPL-3.0-or-later (converted from upstream LGPL-2.1-or-later per Sections 3 & 13, OSI compliant). Selawik font is under SIL OFL 1.1; Tealios V2 audio is under GPL-3.0.\nCommunity Policy (AI_POLICY.md / CLAUDE.md): Maintainers reject contributions generated by Claude / Anthropic tools and express opposition to Anthropic / Claude reading, modifying, or training on this repo (non-binding community policy, does not modify GPLv3)."
+            )
         ))
         body.addView(buildInfoRow(
             ctx,
-            "构建信息",
-            "版本：${Const.versionName}\nGit 提交：${BuildConfig.BUILD_GIT_HASH}\n构建时间：${formatDateTime(BuildConfig.BUILD_TIME)}"
+            tr("构建信息", "Build Information"),
+            tr(
+                "版本：${Const.versionName}\nGit 提交：${BuildConfig.BUILD_GIT_HASH}\n构建时间：${formatDateTime(BuildConfig.BUILD_TIME)}",
+                "Version: ${Const.versionName}\nGit commit: ${BuildConfig.BUILD_GIT_HASH}\nBuild time: ${formatDateTime(BuildConfig.BUILD_TIME)}"
+            )
         ))
 
         root.addView(body)
@@ -378,6 +412,7 @@ class AboutFragment : Fragment() {
     private fun buildUpdateSection(ctx: android.content.Context, accent: Int): View {
         val d = resources.displayMetrics.density
         fun dp(v: Int) = (v * d).roundToInt()
+        fun tr(zh: String, en: String) = org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, zh, en)
         val internal = AppPrefs.getInstance().internal
 
         val section = LinearLayout(ctx).apply {
@@ -418,7 +453,7 @@ class AboutFragment : Fragment() {
         }
 
         var currentDownloadUrl = WpUpdateChecker.RELEASES_WEB_URL
-        val downloadBtn = WpMetroViews.button(ctx, "前往 GitHub 下载 ↗", filled = true, accent = accent) {
+        val downloadBtn = WpMetroViews.button(ctx, tr("前往 GitHub 下载 ↗", "Download on GitHub ↗"), filled = true, accent = accent) {
             openUrl(currentDownloadUrl)
         }.apply {
             visibility = View.GONE
@@ -426,7 +461,7 @@ class AboutFragment : Fragment() {
 
         val fallbackBrowserBtn = WpMetroViews.button(
             ctx,
-            "在浏览器打开 Releases 页面 ↗",
+            tr("在浏览器打开 Releases 页面 ↗", "Open Releases in Browser ↗"),
             filled = false,
             accent = accent
         ) {
@@ -460,7 +495,7 @@ class AboutFragment : Fragment() {
 
         fun formatLastCheckText(): String {
             val ts = WpUpdateChecker.lastCheckTimeMs()
-            return if (ts > 0L) "上次检查：${formatDateTime(ts)}" else "尚未检查更新"
+            return if (ts > 0L) tr("上次检查：${formatDateTime(ts)}", "Last checked: ${formatDateTime(ts)}") else tr("尚未检查更新", "Never checked")
         }
 
         fun renderIdleState() {
@@ -468,22 +503,22 @@ class AboutFragment : Fragment() {
             val cached = WpUpdateChecker.getCachedUpdate()
             if (cached != null) {
                 currentDownloadUrl = cached.htmlUrl
-                statusTitleTv.text = "发现新版本 ${cached.tagName}"
+                statusTitleTv.text = tr("发现新版本 ${cached.tagName}", "New version available: ${cached.tagName}")
                 statusTitleTv.setTextColor(accent)
-                statusSubTv.text = "当前版本 ${WpUpdateChecker.currentVersion()} · ${formatLastCheckText()}"
+                statusSubTv.text = tr("当前版本 ${WpUpdateChecker.currentVersion()} · ${formatLastCheckText()}", "Current ${WpUpdateChecker.currentVersion()} · ${formatLastCheckText()}")
                 if (cached.body.isNotBlank()) {
                     statusNotesTv.text = cached.body
                     statusNotesTv.visibility = View.VISIBLE
                 } else {
                     statusNotesTv.visibility = View.GONE
                 }
-                downloadBtn.text = "前往 GitHub 下载 (${cached.tagName}) ↗"
+                downloadBtn.text = tr("前往 GitHub 下载 (${cached.tagName}) ↗", "Download ${cached.tagName} on GitHub ↗")
                 downloadBtn.visibility = View.VISIBLE
             } else {
                 statusTitleTv.text = if (WpUpdateChecker.lastCheckTimeMs() > 0L) {
-                    "当前已是最新版本（${WpUpdateChecker.currentVersion()}）"
+                    tr("当前已是最新版本（${WpUpdateChecker.currentVersion()}）", "Up to date (${WpUpdateChecker.currentVersion()})")
                 } else {
-                    "当前版本 ${WpUpdateChecker.currentVersion()}"
+                    tr("当前版本 ${WpUpdateChecker.currentVersion()}", "Current version ${WpUpdateChecker.currentVersion()}")
                 }
                 statusTitleTv.setTextColor(Color.WHITE)
                 statusSubTv.text = formatLastCheckText()
@@ -495,15 +530,15 @@ class AboutFragment : Fragment() {
 
         var isChecking = false
         lateinit var checkBtn: TextView
-        checkBtn = WpMetroViews.button(ctx, "立即检查更新", filled = false, accent = accent) {
+        checkBtn = WpMetroViews.button(ctx, tr("立即检查更新", "Check for Updates"), filled = false, accent = accent) {
             if (isChecking) return@button
             isChecking = true
             checkBtn.isEnabled = false
             checkBtn.alpha = 0.6f
-            checkBtn.text = "正在检查更新…"
-            statusTitleTv.text = "正在连接 GitHub Releases…"
+            checkBtn.text = tr("正在检查更新…", "Checking...")
+            statusTitleTv.text = tr("正在连接 GitHub Releases…", "Connecting to GitHub Releases...")
             statusTitleTv.setTextColor(accent)
-            statusSubTv.text = "仅发起单向版本查询请求，不上传任何个人或输入数据"
+            statusSubTv.text = tr("仅发起单向版本查询请求，不上传任何个人或输入数据", "Read-only version check; no personal or typing data is sent")
             statusNotesTv.visibility = View.GONE
             downloadBtn.visibility = View.GONE
             fallbackBrowserBtn.visibility = View.GONE
@@ -514,23 +549,23 @@ class AboutFragment : Fragment() {
                 isChecking = false
                 checkBtn.isEnabled = true
                 checkBtn.alpha = 1f
-                checkBtn.text = "立即检查更新"
+                checkBtn.text = tr("立即检查更新", "Check for Updates")
 
                 when (result) {
                     is WpUpdateChecker.CheckResult.UpdateAvailable -> {
                         renderIdleState()
                     }
                     is WpUpdateChecker.CheckResult.UpToDate -> {
-                        statusTitleTv.text = "当前已是最新版本（${result.currentVersion}）"
+                        statusTitleTv.text = tr("当前已是最新版本（${result.currentVersion}）", "Up to date (${result.currentVersion})")
                         statusTitleTv.setTextColor(Color.WHITE)
-                        val latestHint = result.latestTag?.let { " · 远端最新 $it" } ?: ""
+                        val latestHint = result.latestTag?.let { tr(" · 远端最新 $it", " · Latest $it") } ?: ""
                         statusSubTv.text = "${formatLastCheckText()}$latestHint"
                         statusNotesTv.visibility = View.GONE
                         downloadBtn.visibility = View.GONE
                         fallbackBrowserBtn.visibility = View.GONE
                     }
                     is WpUpdateChecker.CheckResult.Error -> {
-                        statusTitleTv.text = "检查更新失败"
+                        statusTitleTv.text = tr("检查更新失败", "Update Check Failed")
                         statusTitleTv.setTextColor(0xFFFF7A7A.toInt())
                         statusSubTv.text = "${result.message}\n${formatLastCheckText()}"
                         statusNotesTv.visibility = View.GONE
@@ -550,8 +585,8 @@ class AboutFragment : Fragment() {
         // Toggle 1: 48-hour automatic check via OS JobScheduler (zero background residency)
         val (autoCheckRow, _) = WpMetroViews.toggleRow(
             context = ctx,
-            title = "每 48 小时自动检查更新",
-            summary = "交由系统 JobScheduler 每 48 小时按需调度，不增加后台驻留；仅访问 GitHub Releases",
+            title = tr("每 48 小时自动检查更新", "Auto-check updates every 48 hours"),
+            summary = tr("交由系统 JobScheduler 每 48 小时按需调度，不增加后台驻留；仅访问 GitHub Releases", "Scheduled via Android JobScheduler every 48h with zero background residency"),
             initial = internal.wpAutoCheckUpdate.getValue(),
             accent = accent
         ) { enabled ->
@@ -563,8 +598,8 @@ class AboutFragment : Fragment() {
         // Toggle 2: Low-priority system notification
         val (notifyRow, _) = WpMetroViews.toggleRow(
             context = ctx,
-            title = "新版本低优先级通知",
-            summary = "自动检查发现新版本时，通过系统低优先级渠道静默提醒（无声无震动，可随时关闭）",
+            title = tr("新版本低优先级通知", "Low-priority update notification"),
+            summary = tr("自动检查发现新版本时，通过系统低优先级渠道静默提醒（无声无震动，可随时关闭）", "Silent low-priority system notification when a newer release is found"),
             initial = internal.wpUpdateNotification.getValue(),
             accent = accent
         ) { enabled ->
@@ -585,7 +620,7 @@ class AboutFragment : Fragment() {
         // System notification channel link (Android 8.0+)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channelLink = TextView(ctx).apply {
-                text = "管理「软件更新」系统通知渠道 ↗"
+                text = tr("管理「软件更新」系统通知渠道 ↗", "Manage Update Notification Channel ↗")
                 textSize = 13f
                 typeface = WpMetroFonts.regular(ctx)
                 setTextColor(accent)

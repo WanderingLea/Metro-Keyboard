@@ -68,7 +68,9 @@ class TouchCalibrationActivity : AppCompatActivity() {
             insets
         }
 
-        root.addView(WpMetroViews.pageHeader(this, "METRO KEYBOARD", "手指落点校准", accentColor) {
+        fun tr(zh: String, en: String) = WpL10n.t(this, zh, en)
+
+        root.addView(WpMetroViews.pageHeader(this, "METRO KEYBOARD", tr("手指落点校准", "Touch Calibration"), accentColor) {
             finish()
         })
 
@@ -114,24 +116,27 @@ class TouchCalibrationActivity : AppCompatActivity() {
             gravity = Gravity.END
         }
 
-        resetBtn = WpMetroViews.button(this, "清除校准", filled = false, accent = accentColor) {
+        resetBtn = WpMetroViews.button(this, tr("清除校准", "Reset"), filled = false, accent = accentColor) {
             TouchCalibrationManager.resetAll()
-            Toast.makeText(this@TouchCalibrationActivity, "已重置落点校准数据", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this@TouchCalibrationActivity, tr("已重置落点校准数据", "Touch calibration reset"), Toast.LENGTH_SHORT).show()
             finish()
         }
         btnRow.addView(resetBtn, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { marginEnd = dp(10) })
 
-        saveBtn = WpMetroViews.button(this, "保存并应用", filled = true, accent = accentColor) {
+        saveBtn = WpMetroViews.button(this, tr("保存并应用", "Save & Apply"), filled = true, accent = accentColor) {
             if (!saveBtn.isEnabled) return@button
             val res = finalResult ?: calibrator.fit(min = 20)
             TouchCalibrationManager.saveGuidedBias(res?.bias)
             AppPrefs.getInstance().keyboard.wpTouchCalibration.setValue(true)
             val msg = if (res?.bias != null) {
-                "校准已生效（平均误差 %.1fpx → %.1fpx）".format(res.errBeforePx, res.errAfterPx)
+                tr(
+                    "校准已生效（平均误差 %.1fpx → %.1fpx）".format(res.errBeforePx, res.errAfterPx),
+                    "Calibration applied (avg error %.1fpx -> %.1fpx)".format(res.errBeforePx, res.errAfterPx)
+                )
             } else {
-                "你的落点已经很准，已启用实时微调"
+                tr("你的落点已经很准，已启用实时微调", "Your typing is already accurate; live adaptation enabled")
             }
             Toast.makeText(this@TouchCalibrationActivity, msg, Toast.LENGTH_LONG).show()
             finish()
@@ -153,7 +158,7 @@ class TouchCalibrationActivity : AppCompatActivity() {
         realKeyboard = TextKeyboard(this, theme).apply {
             setBackgroundColor(theme.keyboardColor)
             setInternalJoystickHidden(true)
-            setPreviewSpaceLabel("< 拼音 >")
+            setPreviewSpaceLabel(tr("< 拼音 >", "< English >"))
         }
 
         touchOverlay = CalibrationTouchOverlayView(this, accentColor, { realKeyboard.getLetterKeyBoxes() }) { rawX, rawY, keys, w, h, hitChar ->
@@ -183,30 +188,47 @@ class TouchCalibrationActivity : AppCompatActivity() {
     }
 
     private fun refreshUi() {
+        fun tr(zh: String, en: String) = WpL10n.t(this, zh, en)
         if (calibrator.done) {
             finalResult = calibrator.fit(min = 20)
-            progressText.text = "校准完成 · 共采样 ${calibrator.sampleCount} 次敲击"
-            zhHintText.text = "校准已完成"
+            progressText.text = tr(
+                "校准完成 · 共采样 ${calibrator.sampleCount} 次敲击",
+                "Done · ${calibrator.sampleCount} taps sampled"
+            )
+            zhHintText.text = tr("校准已完成", "Calibration Complete")
             pinyinText.text = ""
             val r = finalResult
             resultText.text = if (r != null) {
                 if (r.bias != null) {
-                    "平均偏移: dx=%.1fpx, dy=%.1fpx\n纠偏前误差: %.1fpx (误触 %.1f%%)\n纠偏后误差: %.1fpx (误触 %.1f%%)".format(
-                        r.meanDxPx, r.meanDyPx,
-                        r.errBeforePx, r.missBefore * 100.0,
-                        r.errAfterPx, r.missAfter * 100.0
+                    tr(
+                        "平均偏移: dx=%.1fpx, dy=%.1fpx\n纠偏前误差: %.1fpx (误触 %.1f%%)\n纠偏后误差: %.1fpx (误触 %.1f%%)".format(
+                            r.meanDxPx, r.meanDyPx,
+                            r.errBeforePx, r.missBefore * 100.0,
+                            r.errAfterPx, r.missAfter * 100.0
+                        ),
+                        "Avg offset: dx=%.1fpx, dy=%.1fpx\nBefore: %.1fpx (miss %.1f%%)\nAfter: %.1fpx (miss %.1f%%)".format(
+                            r.meanDxPx, r.meanDyPx,
+                            r.errBeforePx, r.missBefore * 100.0,
+                            r.errAfterPx, r.missAfter * 100.0
+                        )
                     )
                 } else {
-                    "你的手指落点本来就很精准（平均误差 %.1fpx），无需额外偏置，可开启日常实时微调。".format(r.errBeforePx)
+                    tr(
+                        "你的手指落点本来就很精准（平均误差 %.1fpx），无需额外偏置，可开启日常实时微调。".format(r.errBeforePx),
+                        "Your taps are already accurate (avg %.1fpx). Live adaptation can still be enabled.".format(r.errBeforePx)
+                    )
                 }
             } else {
-                "采样不足，请重新测试"
+                tr("采样不足，请重新测试", "Not enough samples, please try again")
             }
             saveBtn.isEnabled = true
             saveBtn.alpha = 1f
         } else {
             val p = calibrator.currentPrompt
-            progressText.text = "第 ${calibrator.promptNumber}/${calibrator.promptCount} 句 · 已采集 ${calibrator.sampleCount} 次（像平时一样自然盲打即可）"
+            progressText.text = tr(
+                "第 ${calibrator.promptNumber}/${calibrator.promptCount} 句 · 已采集 ${calibrator.sampleCount} 次（像平时一样自然盲打即可）",
+                "Sentence ${calibrator.promptNumber}/${calibrator.promptCount} · ${calibrator.sampleCount} taps (type naturally)"
+            )
             zhHintText.text = p.zhHint
             val span = SpannableString(p.pinyin)
             val pos = calibrator.position.coerceIn(0, p.pinyin.length)
@@ -219,11 +241,17 @@ class TouchCalibrationActivity : AppCompatActivity() {
             pinyinText.text = span
             val r = calibrator.fit(min = 25)
             if (r != null) {
-                resultText.text = "实时拟合中：误差 %.1fpx → %.1fpx".format(r.errBeforePx, r.errAfterPx)
+                resultText.text = tr(
+                    "实时拟合中：误差 %.1fpx → %.1fpx".format(r.errBeforePx, r.errAfterPx),
+                    "Live fit: error %.1fpx -> %.1fpx".format(r.errBeforePx, r.errAfterPx)
+                )
                 saveBtn.isEnabled = true
                 saveBtn.alpha = 1f
             } else {
-                resultText.text = "请按高亮字母顺序敲击下方真实键盘（敲错会自动记录偏差）"
+                resultText.text = tr(
+                    "请按高亮字母顺序敲击下方真实键盘（敲错会自动记录偏差）",
+                    "Tap the highlighted letters on the keyboard below naturally"
+                )
             }
         }
     }

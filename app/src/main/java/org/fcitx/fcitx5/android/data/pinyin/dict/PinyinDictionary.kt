@@ -9,7 +9,7 @@ import java.io.File
 abstract class PinyinDictionary {
 
     enum class Type(val ext: String) {
-        LibIME("dict"), Sougou("scel"), Text("txt");
+        LibIME("dict"), Sougou("scel"), Text("txt"), RimeYaml("yaml");
 
         companion object {
             fun fromFileName(name: String): Type? =
@@ -18,6 +18,8 @@ abstract class PinyinDictionary {
                     name.endsWith(".dict") -> LibIME
                     name.endsWith(".scel") -> Sougou
                     name.endsWith(".txt") -> Text
+                    name.endsWith(".dict.yaml", ignoreCase = true) -> RimeYaml
+                    name.endsWith(".yaml", ignoreCase = true) -> RimeYaml
                     else -> null
                 }
         }
@@ -68,6 +70,7 @@ abstract class PinyinDictionary {
             Type.LibIME -> LibIMEDictionary(it)
             Type.Sougou -> SougouDictionary(it)
             Type.Text -> TextDictionary(it)
+            Type.RimeYaml -> RimeYamlDictionary(it)
             null -> null
         }
     }

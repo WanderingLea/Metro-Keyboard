@@ -260,9 +260,10 @@ object PickerData {
         )
     )
 
-    val Emoticon: List<Pair<Category, Array<String>>> = listOf(
+    val Emoticon: List<Pair<Category, Array<String>>>
+        get() = listOf(
         // Reclassified strictly by the 10 emotion categories while preserving all original standard kaomoji strings untouched
-        Category("哈·开心与沙雕") to arrayOf(
+        Category(org.fcitx.fcitx5.android.input.wp.WpL10n.t("哈·开心与沙雕", "Happy")) to arrayOf(
             "( ﾟ∀ﾟ)", "(*´∀`)", "(〃∀〃)", "(ゝ∀･)",
             "ﾟ ∀ﾟ)ノ", "(ノﾟ∀ﾟ)ノ", "(*ﾟ∇ﾟ)", "ᕕ( ᐛ )ᕗ",
             "(`ヮ´ )", "σ`∀´)", "･ﾟ( ﾉヮ´ )", "(;´ヮ`)7\"",
@@ -272,48 +273,48 @@ object PickerData {
             "( ´∀｀)", "(＾o＾)ﾉ", "(｡◕∀◕｡)", "/( ◕‿‿◕ )\\",
             "(￣∇￣)", "(￣︶￣)", "(*´ω`*)", "(*´ω｀*)"
         ),
-        Category("呵·阴阳怪气") to arrayOf(
+        Category(org.fcitx.fcitx5.android.input.wp.WpL10n.t("呵·阴阳怪气", "Smug")) to arrayOf(
             "(・∀・)", "(　^ω^)", "（ ・∀・）", "（；^ω^）",
             "(　ﾟ 3ﾟ)", "(￣3￣)"
         ),
-        Category("惊·震惊") to arrayOf(
+        Category(org.fcitx.fcitx5.android.input.wp.WpL10n.t("惊·震惊", "Shocked")) to arrayOf(
             "( ﾟдﾟ)", "( ;ﾟдﾟ)", "Σ( ﾟдﾟ)", "Σ(ﾟдﾟ;)",
             "(´ﾟДﾟ`)", "(|||ﾟдﾟ)", "(|||ﾟДﾟ)", "(　д ) ﾟ ﾟ",
             "(つд⊂)", "(((　ﾟдﾟ)))", "(ﾟДﾟ≡ﾟДﾟ)", "(ﾟДﾟ≡ﾟдﾟ)!?",
             "( ☉д⊙)", "(σﾟдﾟ)σ", "ﾟÅﾟ )　", "(ﾟДﾟ)",
             "(✽ ﾟдﾟ ✽)", "Σ( ￣□￣||)"
         ),
-        Category("怒·生气") to arrayOf(
+        Category(org.fcitx.fcitx5.android.input.wp.WpL10n.t("怒·生气", "Angry")) to arrayOf(
             "( `д´)", "m9( `д´)", "(╬ﾟдﾟ)", "( ｣ﾟДﾟ)｣＜",
             "(╬ﾟдﾟ)▄︻┻┳═一", "( ` ・´)", "( `ー´)", "( `_っ´)",
             "(￣皿￣)", "(￣︿￣)", "(｀･ω･)", "(`・ω・´)",
             "(# ﾟДﾟ)", "ヽ(`Д´)ﾉ"
         ),
-        Category("悲·低落与哭泣") to arrayOf(
+        Category(org.fcitx.fcitx5.android.input.wp.WpL10n.t("悲·低落与哭泣", "Sad")) to arrayOf(
             "(>д<)", "( ´д`)", "(;´Д`)", "(；´Д｀)",
             "(*´д`)", "( TдT)", "(TдT)", "ﾟ(つд`ﾟ)",
             "･ﾟ( ﾉд`ﾟ)", "( ;´д`)", "(´；ω；｀)", "(´；ω；`)",
             "(´・ω・`)", "(´・ω・｀)", "( ´・ω)", "( -д-)",
             "( ´Д｀)=3", "｡･ﾟ･(ﾉД`)･ﾟ･｡"
         ),
-        Category("無·冷淡与无奈") to arrayOf(
+        Category(org.fcitx.fcitx5.android.input.wp.WpL10n.t("無·冷淡与无奈", "Helpless")) to arrayOf(
             "( ・_ゝ・)", "( ´_ゝ`)", "( ´_ゝ｀)", "( ´_ゝ`)旦",
             "( ´ー`)", "(*ﾟーﾟ)", "(・ー・)", "(￣ｰ￣)",
             "(￣ . ￣)", "(￣艸￣)", "( ´_っ`)", "(・ω・)",
             "( ﾟωﾟ)", "(oﾟωﾟo)", "(=ﾟωﾟ)=", "(｀・ω)"
         ),
-        Category("躲·暗中观察") to arrayOf(
+        Category(org.fcitx.fcitx5.android.input.wp.WpL10n.t("躲·暗中观察", "Peek")) to arrayOf(
             "|∀ﾟ", "|∀` )", "|дﾟ )", "|д` )",
             "|ー` )", "|-` )", "| ω・´)"
         ),
-        Category("亲·撒娇亲昵") to arrayOf(
+        Category(org.fcitx.fcitx5.android.input.wp.WpL10n.t("亲·撒娇亲昵", "Affection")) to arrayOf(
             "(`ε´ )", "ヾ(´ε`ヾ)", "( ´ρ`)", "σ( ᑒ )",
             "ヾ(´ωﾟ｀)", "(♡ε♡ )۶", "(๑´3｀๑)۶", "( ♥д♥)"
         ),
-        Category("拳·被打") to arrayOf(
+        Category(org.fcitx.fcitx5.android.input.wp.WpL10n.t("拳·被打", "Slap")) to arrayOf(
             "⊂彡☆))д´)", "⊂彡☆))д`)", "⊂彡☆))∀`)", "(´∀((☆ミつ"
         ),
-        Category("其他·探头与道具") to arrayOf(
+        Category(org.fcitx.fcitx5.android.input.wp.WpL10n.t("其他·探头与道具", "Misc")) to arrayOf(
             "ᐕ)⁾⁾", "ᐕ)b", "( ﾟπ。)", "( ﾟᯅ 。)",
             "┃電柱┃"
         ),

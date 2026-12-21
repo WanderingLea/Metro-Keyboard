@@ -523,8 +523,10 @@ object WpMetroViews {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        val onLabel = WpL10n.t(context, "开", "On")
+        val offLabel = WpL10n.t(context, "关", "Off")
         val stateLabel = TextView(context).apply {
-            text = if (initial) "开" else "关"
+            text = if (initial) onLabel else offLabel
             textSize = 14f
             typeface = WpMetroFonts.regular(context)
             setTextColor(if (initial) Color.WHITE else 0xFF9A9A9A.toInt())
@@ -533,13 +535,14 @@ object WpMetroViews {
         val toggle = WpMetroToggle(context, accent).apply {
             setChecked(initial, animated = false)
             this.onChanged = { now ->
-                stateLabel.text = if (now) "开" else "关"
+                stateLabel.text = if (now) onLabel else offLabel
                 stateLabel.setTextColor(if (now) Color.WHITE else 0xFF9A9A9A.toInt())
                 onChanged(now)
             }
         }
         switchRow.addView(toggle)
         switchRow.addView(stateLabel)
+        switchRow.setOnClickListener { toggle.performClick() }
         container.addView(switchRow)
         return container to toggle
     }

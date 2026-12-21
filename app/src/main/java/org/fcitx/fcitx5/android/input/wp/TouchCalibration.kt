@@ -105,7 +105,7 @@ data class CalibrationResult(
 )
 
 class GuidedTouchCalibrator(
-    private val prompts: List<CalibrationPrompt> = DefaultPrompts
+    private val prompts: List<CalibrationPrompt> = if (WpL10n.isChinese()) DefaultPrompts else EnglishPrompts
 ) {
     private class Sample(val ch: Char, val dx: Float, val dy: Float)
     private class Pt(val key: KeyBox, val x: Float, val y: Float)
@@ -294,6 +294,16 @@ class GuidedTouchCalibrator(
             CalibrationPrompt("剪贴板和自定义短语", "jiantieban he zidingyi duanyu"),
             CalibrationPrompt("风吹草低见牛羊", "fengchui caodi jian niuyang"),
             CalibrationPrompt("键盘落点自动校准", "jianpan luodian zidong jiaozhun")
+        )
+
+        // 6 natural English sentences covering all 26 letters (a-z) for English locale users
+        val EnglishPrompts = listOf(
+            CalibrationPrompt("Quick calibration sentence 1", "the quick brown fox jumps over"),
+            CalibrationPrompt("Quick calibration sentence 2", "pack my box with five dozen"),
+            CalibrationPrompt("Quick calibration sentence 3", "bright vixens jump dozy fowl"),
+            CalibrationPrompt("Quick calibration sentence 4", "waltz bad nymph for quick jigs"),
+            CalibrationPrompt("Quick calibration sentence 5", "metro keyboard touch tuning"),
+            CalibrationPrompt("Quick calibration sentence 6", "natural thumb typing accuracy")
         )
 
         internal fun gauss(a: Array<DoubleArray>, b: DoubleArray, n: Int): DoubleArray {
@@ -673,7 +683,7 @@ object TouchCalibrationManager {
     }
 
     @Synchronized
-    fun statusSummary(): String {
+    fun statusSummary(ctx: android.content.Context? = null): String {
         val internal = AppPrefs.getInstance().internal
         if (!loaded) {
             baseBias = TouchBias.decode(internal.wpTouchBias.getValue())
@@ -685,10 +695,22 @@ object TouchCalibrationManager {
             raw.split('|').getOrNull(2)?.toIntOrNull() ?: 0
         }
         return when {
-            hasGuided && samples > 0 -> "已引导校准 · 实时自适应 $samples 次"
-            hasGuided -> "已完成引导校准"
-            samples > 0 -> "实时自适应学习中 ($samples 次)"
-            else -> "未校准（点击开始中文拼音引导校准）"
+            hasGuided && samples > 0 -> WpL10n.t(
+                ctx,
+                "已引导校准 · 实时自适应 $samples 次",
+                "Guided calibrated · $samples live adaptations"
+            )
+            hasGuided -> WpL10n.t(ctx, "已完成引导校准", "Guided calibration active")
+            samples > 0 -> WpL10n.t(
+                ctx,
+                "实时自适应学习中 ($samples 次)",
+                "Live adapting ($samples samples)"
+            )
+            else -> WpL10n.t(
+                ctx,
+                "未校准（点击开始引导校准）",
+                "Not calibrated (tap to run guided calibration)"
+            )
         }
     }
 

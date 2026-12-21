@@ -412,4 +412,14 @@
     <string name="wp_update_notify_title">Metro Keyboard %1$s available</string>
     <string name="wp_update_notify_text">Current %1$s -> %2$s. Tap to view release details</string>
     <string name="wp_update_open_release">Download</string>
+    <string name="wp_english_auto_cap">Auto-capitalization (English)</string>
+    <string name="wp_english_auto_cap_summary">Automatically capitalize the first letter of sentences in English mode</string>
+    <string name="wp_double_space_period">Double-space period (English)</string>
+    <string name="wp_double_space_period_summary">Double-tapping Space after a word inserts a period followed by a space</string>
+    <string name="wp_numpad_symbol_strip">Scrollable symbol strip on numpad</string>
+    <string name="wp_numpad_symbol_strip_summary">Off uses the default Windows 10 Mobile 4x4 numpad; on adds a scrollable vertical symbol strip on the left</string>
+    <string name="wp_title_sound_haptic">Sound &amp; Haptics</string>
+    <string name="wp_title_joystick_settings">Pointing Stick</string>
+    <string name="wp_title_font_settings">Font Settings</string>
+    <string name="wp_title_online_dicts">Online Open-Source Dictionaries</string>
 </resources>

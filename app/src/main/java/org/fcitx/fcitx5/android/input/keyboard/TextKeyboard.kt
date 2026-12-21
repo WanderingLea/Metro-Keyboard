@@ -12,12 +12,14 @@ import android.view.View
 import androidx.annotation.Keep
 import androidx.core.view.allViews
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.core.FcitxKeyMapping
 import org.fcitx.fcitx5.android.core.InputMethodEntry
 import org.fcitx.fcitx5.android.core.KeyState
 import org.fcitx.fcitx5.android.core.KeyStates
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.theme.Theme
+import org.fcitx.fcitx5.android.input.picker.PickerWindow
 import org.fcitx.fcitx5.android.input.popup.PopupAction
 import org.fcitx.fcitx5.android.input.wp.CaretArrowOverlayView
 import org.fcitx.fcitx5.android.input.wp.CaretJoystickView
@@ -78,14 +80,23 @@ class TextKeyboard(
                 BackspaceKey()
             ),
             listOf(
-                // Symmetric left (0.125 + 0.095 + 0.10 = 0.32) and right (0.10 + 0.22 = 0.32)
-                // Comma and Period are identical width (0.10), Spacebar (0.36, 0.32..0.68) stays dead-center at 50.0%
-                LayoutSwitchKey("&123", "", percentWidth = 0.125f),
-                EmojiPickerKey(0.095f, KeyDef.Appearance.Variant.Alternative),
-                SymbolKey(",", 0.10f, KeyDef.Appearance.Variant.Normal),
+                // Exact 4-key vertical seam alignment:
+                // - x=0.15 aligns Shift|Z with &123|☺
+                // - x=0.25 aligns Z|X with ☺|, (exact 4-way cross for Pointing Stick default 25%, 75%)
+                // - x=0.75 aligns N|M with .|↵
+                // - Equal Comma & Period (0.09 each), Spacebar (0.32, 0.34..0.66) dead-center at 50.0%
+                // - Single tap &123 -> 10-key NumberKeyboard; Long press &123 -> Symbol picker
+                LayoutSwitchKey(
+                    "&123",
+                    NumberKeyboard.Name,
+                    percentWidth = 0.15f,
+                    longPressTo = PickerWindow.Key.Symbol.name
+                ),
+                EmojiPickerKey(0.10f, KeyDef.Appearance.Variant.Alternative),
+                SymbolKey(",", 0.09f, KeyDef.Appearance.Variant.Normal),
                 SpaceKey(),
-                SymbolKey(".", 0.10f, KeyDef.Appearance.Variant.Normal),
-                ReturnKey(0.22f)
+                SymbolKey(".", 0.09f, KeyDef.Appearance.Variant.Normal),
+                ReturnKey(0.25f)
             )
         )
     }
@@ -140,6 +151,14 @@ class TextKeyboard(
             field = value
             handwritingOverlay.onReplaceLastChar = value
         }
+
+    var doubleSpacePeriodHandler: (() -> Boolean)? = null
+
+    private val wpEnglishAutoCap by AppPrefs.getInstance().keyboard.wpEnglishAutoCap
+    private val wpDoubleSpacePeriod by AppPrefs.getInstance().keyboard.wpDoubleSpacePeriod
+    private var capsSetAutomatically = false
+    private var lastSpaceTapMs = 0L
+    private var lastKeyWasSpace = false
 
     var joystickHorizontalHandler: ((Int) -> Int)? = null
         set(value) {
@@ -489,6 +508,25 @@ class TextKeyboard(
     private fun transformPunctuation(p: String) = punctuationMapping.getOrDefault(p, p)
 
     override fun onAction(action: KeyAction, source: KeyActionListener.Source) {
+        val isSpaceTap = (action is KeyAction.SymAction && action.sym.sym == FcitxKeyMapping.FcitxKey_space) ||
+            (action is KeyAction.FcitxKeyAction && action.act == " ")
+        if (isSpaceTap && source == KeyActionListener.Source.Keyboard) {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (!currentImeIsChinese && !isComposing && wpDoubleSpacePeriod &&
+                lastKeyWasSpace && (now - lastSpaceTapMs) <= 450L
+            ) {
+                lastKeyWasSpace = false
+                lastSpaceTapMs = 0L
+                if (doubleSpacePeriodHandler?.invoke() == true) {
+                    return
+                }
+            }
+            lastKeyWasSpace = true
+            lastSpaceTapMs = now
+        } else if (action !is KeyAction.CapsAction) {
+            lastKeyWasSpace = false
+        }
+
         var transformed = action
         when (action) {
             is KeyAction.FcitxKeyAction -> when (source) {
@@ -518,14 +556,45 @@ class TextKeyboard(
                     }
                 }
             }
-            is KeyAction.CapsAction -> switchCapsState(action.lock)
+            is KeyAction.CapsAction -> {
+                capsSetAutomatically = false
+                switchCapsState(action.lock)
+            }
             else -> {}
         }
         super.onAction(transformed, source)
     }
 
+    override fun onAutoCapsUpdate(capsMode: Int) {
+        if (currentImeIsChinese || !wpEnglishAutoCap) {
+            if (capsSetAutomatically && capsState == CapsState.Once) {
+                capsSetAutomatically = false
+                capsState = CapsState.None
+                updateCapsButtonIcon()
+                updateAlphabetKeys()
+            }
+            return
+        }
+        if (capsState == CapsState.Lock) return
+        if (capsMode != 0) {
+            if (capsState == CapsState.None) {
+                capsSetAutomatically = true
+                capsState = CapsState.Once
+                updateCapsButtonIcon()
+                updateAlphabetKeys()
+            }
+        } else if (capsSetAutomatically && capsState == CapsState.Once) {
+            capsSetAutomatically = false
+            capsState = CapsState.None
+            updateCapsButtonIcon()
+            updateAlphabetKeys()
+        }
+    }
+
     override fun onAttach() {
         capsState = CapsState.None
+        capsSetAutomatically = false
+        lastKeyWasSpace = false
         updateCapsButtonIcon()
         updateAlphabetKeys()
     }
@@ -597,6 +666,7 @@ class TextKeyboard(
     }
 
     private fun switchCapsState(lock: Boolean = false) {
+        capsSetAutomatically = false
         capsState =
             if (lock) {
                 when (capsState) {

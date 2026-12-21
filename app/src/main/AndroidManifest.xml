@@ -83,15 +83,19 @@
         <activity
             android:name=".input.wp.WpSoundHapticActivity"
             android:exported="false"
-            android:label="声音与触感" />
+            android:label="@string/wp_title_sound_haptic" />
         <activity
             android:name=".input.wp.WpJoystickSettingsActivity"
             android:exported="false"
-            android:label="光标小红点" />
+            android:label="@string/wp_title_joystick_settings" />
         <activity
             android:name=".input.wp.WpFontSettingsActivity"
             android:exported="false"
-            android:label="字体设置" />
+            android:label="@string/wp_title_font_settings" />
+        <activity
+            android:name=".input.wp.WpOnlineDictActivity"
+            android:exported="false"
+            android:label="@string/wp_title_online_dicts" />
         <activity
             android:name=".ui.main.MainActivity"
             android:exported="true"
@@ -134,6 +138,7 @@
                 <data android:pathSuffix=".dict" />
                 <data android:pathSuffix=".scel" />
                 <data android:pathSuffix=".txt" />
+                <data android:pathSuffix=".yaml" />
             </intent-filter>
         </activity>
 
@@ -175,6 +180,11 @@
 
         <service
             android:name=".updater.WpUpdateJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service
+            android:name=".updater.WpDictUpdateJobService"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 

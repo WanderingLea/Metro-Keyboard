@@ -662,6 +662,10 @@ abstract class BaseKeyboard(
         // do nothing by default
     }
 
+    open fun onAutoCapsUpdate(capsMode: Int) {
+        // do nothing by default
+    }
+
     open fun onDetach() {
         releaseAllTouchTargets()
     }

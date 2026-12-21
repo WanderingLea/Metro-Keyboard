@@ -18,9 +18,19 @@ import java.io.InputStream
 
 object PinyinDictManager {
 
-    private val pinyinDicDir = File(
-        appContext.getExternalFilesDir(null)!!, "data/pinyin/dictionaries"
+    private val pinyinDataDir = File(
+        appContext.getExternalFilesDir(null)!!, "data/pinyin"
     ).also { it.mkdirs() }
+
+    private val pinyinDicDir = File(
+        pinyinDataDir, "dictionaries"
+    ).also { it.mkdirs() }
+
+    fun pinyinDictionariesDir(): File = pinyinDicDir.also { it.mkdirs() }
+
+    fun userDictFile(): File = File(pinyinDataDir, "user.dict")
+
+    fun userHistoryFile(): File = File(pinyinDataDir, "user.history")
 
     private val builtinPinyinDictDir = File(
         DataManager.dataDir, "usr/share/fcitx5/pinyin/dictionaries"
@@ -54,11 +64,12 @@ object PinyinDictManager {
         val raw =
             PinyinDictionary.new(file) ?: errorArg(R.string.exception_dict_filename, file.path)
         // convert to libime format in dictionaries dir
-        // preserve original file name
+        // preserve original file name (strip `.dict.yaml` cleanly)
+        val baseName = raw.name
         val new = raw.toLibIMEDictionary(
             File(
                 pinyinDicDir,
-                file.nameWithoutExtension + ".${PinyinDictionary.Type.LibIME.ext}"
+                baseName + ".${PinyinDictionary.Type.LibIME.ext}"
             )
         )
         Timber.d("Converted $raw to $new")
@@ -89,6 +100,12 @@ object PinyinDictManager {
 
     @JvmStatic
     external fun pinyinDictConv(src: String, dest: String, mode: Boolean)
+
+    @JvmStatic
+    external fun exportUserDictText(src: String, dest: String)
+
+    @JvmStatic
+    external fun exportUserHistoryText(src: String, dest: String)
 
     const val MODE_BIN_TO_TXT = true
     const val MODE_TXT_TO_BIN = false

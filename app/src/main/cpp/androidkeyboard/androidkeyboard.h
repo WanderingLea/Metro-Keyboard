@@ -39,7 +39,7 @@ FCITX_CONFIGURATION(
         OptionWithAnnotation<ChooseModifier, ChooseModifierI18NAnnotation>
             chooseModifier{this, "ChooseModifier", _("Choose key modifier"), ChooseModifier::Alt};
         Option<bool>
-            insertSpace{this, "InsertSpace", _("Insert space between words"), false};
+            insertSpace{this, "InsertSpace", _("Insert space between words"), true};
 )
 
 class AndroidKeyboardEngine;

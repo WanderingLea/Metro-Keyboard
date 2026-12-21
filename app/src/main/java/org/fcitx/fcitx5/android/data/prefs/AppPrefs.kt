@@ -54,6 +54,8 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val wpUpdateLatestUrl = string("wp_update_latest_url", "")
         val wpUpdateLatestNotes = string("wp_update_latest_notes", "")
         val wpUpdateLastNotifiedVersion = string("wp_update_last_notified_version", "")
+        val wpAutoCheckDictUpdate = bool("wp_auto_check_dict_update", false)
+        val wpDictUpdateLastCheckMs = string("wp_dict_update_last_check_ms", "0")
     }
 
     inner class Advanced : ManagedPreferenceCategory(R.string.advanced, sharedPreferences) {
@@ -331,6 +333,24 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             "wp_keyboard_handwriting",
             true,
             summary = R.string.wp_keyboard_handwriting_summary
+        )
+        val wpEnglishAutoCap = switch(
+            R.string.wp_english_auto_cap,
+            "wp_english_auto_cap",
+            true,
+            summary = R.string.wp_english_auto_cap_summary
+        )
+        val wpDoubleSpacePeriod = switch(
+            R.string.wp_double_space_period,
+            "wp_double_space_period",
+            true,
+            summary = R.string.wp_double_space_period_summary
+        )
+        val wpNumpadSymbolStrip = switch(
+            R.string.wp_numpad_symbol_strip,
+            "wp_numpad_symbol_strip",
+            false,
+            summary = R.string.wp_numpad_symbol_strip_summary
         )
         val wpHandwritingAutoCommit = switch(
             R.string.wp_handwriting_auto_commit,

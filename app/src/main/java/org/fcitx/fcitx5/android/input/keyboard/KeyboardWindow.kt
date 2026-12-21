@@ -73,6 +73,11 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
                 joystickDoubleTapHandler = service::selectAllByJoystick
                 handwritingCommitHandler = service::commitHandwritingText
                 handwritingReplaceHandler = service::replaceLastHandwritingChar
+                doubleSpacePeriodHandler = {
+                    val did = service.tryDoubleSpacePeriod()
+                    if (did) refreshAutoCaps()
+                    did
+                }
             },
             NumberKeyboard.Name to NumberKeyboard(context, theme)
         )
@@ -94,8 +99,21 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         popup.listener
     }
 
+    private val numpadStripPref = AppPrefs.getInstance().keyboard.wpNumpadSymbolStrip
+
+    private val numpadStripListener =
+        org.fcitx.fcitx5.android.data.prefs.ManagedPreference.OnChangeListener<Boolean> { _, useStrip ->
+            ContextCompat.getMainExecutor(service).execute {
+                val wasNumber = currentKeyboardName == NumberKeyboard.Name
+                if (wasNumber) detachCurrentLayout()
+                keyboards[NumberKeyboard.Name] = NumberKeyboard(context, theme, useStrip)
+                if (wasNumber) attachLayout(NumberKeyboard.Name)
+            }
+        }
+
     // This will be called EXACTLY ONCE
     override fun onCreateView(): View {
+        numpadStripPref.registerOnChangeListener(numpadStripListener)
         keyboardView = context.frameLayout(R.id.keyboard_view)
         attachLayout(TextKeyboard.Name)
         return keyboardView
@@ -145,17 +163,57 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         }
     }
 
+    private var currentEditorInfo: EditorInfo? = null
+
+    private fun refreshAutoCaps() {
+        val info = currentEditorInfo ?: return
+        val inputType = info.inputType
+        val cls = inputType and InputType.TYPE_MASK_CLASS
+        if (cls != InputType.TYPE_CLASS_TEXT) {
+            currentKeyboard?.onAutoCapsUpdate(0)
+            return
+        }
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+        val isSensitiveOrLiteral = variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+            variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+            variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+            variation == InputType.TYPE_TEXT_VARIATION_URI ||
+            variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+            variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
+        if (isSensitiveOrLiteral) {
+            currentKeyboard?.onAutoCapsUpdate(0)
+            return
+        }
+        val capsFlagMask = inputType and (
+            InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
+                InputType.TYPE_TEXT_FLAG_CAP_WORDS or
+                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            )
+        val effectiveMode = if (capsFlagMask != 0) capsFlagMask else InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        val capsMode = runCatching {
+            service.currentInputConnection?.getCursorCapsMode(effectiveMode) ?: 0
+        }.getOrDefault(0)
+        currentKeyboard?.onAutoCapsUpdate(capsMode)
+    }
+
     override fun onStartInput(info: EditorInfo, capFlags: CapabilityFlags) {
+        currentEditorInfo = info
         val targetLayout = when (info.inputType and InputType.TYPE_MASK_CLASS) {
             InputType.TYPE_CLASS_NUMBER -> NumberKeyboard.Name
             InputType.TYPE_CLASS_PHONE -> NumberKeyboard.Name
             else -> TextKeyboard.Name
         }
         switchLayout(targetLayout, remember = false)
+        keyboardView.post { refreshAutoCaps() }
+    }
+
+    override fun onSelectionUpdate(start: Int, end: Int) {
+        refreshAutoCaps()
     }
 
     override fun onImeUpdate(ime: InputMethodEntry) {
         currentKeyboard?.onInputMethodUpdate(ime)
+        refreshAutoCaps()
     }
 
     override fun onPunctuationUpdate(mapping: Map<String, String>) {

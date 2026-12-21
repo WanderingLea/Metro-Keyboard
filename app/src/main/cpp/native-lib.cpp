@@ -33,6 +33,7 @@
 #include <unicode_public.h>
 #include <clipboard_public.h>
 
+#include <libime/core/historybigram.h>
 #include <libime/pinyin/pinyindictionary.h>
 #include <libime/table/tablebaseddictionary.h>
 
@@ -1166,6 +1167,41 @@ Java_org_fcitx_fcitx5_android_data_pinyin_PinyinDictManager_pinyinDictConv(JNIEn
         out.open(*CString(env, dest), std::ios::out | std::ios::binary);
         dict.save(PinyinDictionary::SystemDict, out,
                   mode == JNI_TRUE ? PinyinDictFormat::Text : PinyinDictFormat::Binary);
+    } catch (const std::exception &e) {
+        throwJavaException(env, e.what());
+    }
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_org_fcitx_fcitx5_android_data_pinyin_PinyinDictManager_exportUserDictText(JNIEnv *env, jclass clazz, jstring src, jstring dest) {
+    using namespace libime;
+    PinyinDictionary dict;
+    try {
+        dict.load(PinyinDictionary::UserDict, *CString(env, src), PinyinDictFormat::Binary);
+        std::ofstream out;
+        out.open(*CString(env, dest), std::ios::out | std::ios::binary);
+        dict.save(PinyinDictionary::UserDict, out, PinyinDictFormat::Text);
+    } catch (const std::exception &e) {
+        throwJavaException(env, e.what());
+    }
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_org_fcitx_fcitx5_android_data_pinyin_PinyinDictManager_exportUserHistoryText(JNIEnv *env, jclass clazz, jstring src, jstring dest) {
+    using namespace libime;
+    HistoryBigram history;
+    try {
+        std::ifstream in;
+        in.open(*CString(env, src), std::ios::in | std::ios::binary);
+        if (!in.is_open()) {
+            throw std::runtime_error("Cannot open user.history");
+        }
+        history.load(in);
+        std::ofstream out;
+        out.open(*CString(env, dest), std::ios::out | std::ios::binary);
+        history.dump(out);
     } catch (const std::exception &e) {
         throwJavaException(env, e.what());
     }

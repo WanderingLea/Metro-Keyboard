@@ -36,9 +36,9 @@ class WpFontSettingsActivity : AppCompatActivity() {
         val importedName = WpMetroFonts.importCustomFont(this, uri)
         if (importedName != null) {
             refreshUi()
-            Toast.makeText(this, "已导入自定义字体：$importedName", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, WpL10n.t(this, "已导入自定义字体：$importedName", "Imported custom font: $importedName"), Toast.LENGTH_SHORT).show()
         } else {
-            Toast.makeText(this, "导入失败，请选择有效的 .ttf 或 .otf 字体文件", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, WpL10n.t(this, "导入失败，请选择有效的 .ttf 或 .otf 字体文件", "Import failed. Please choose a valid .ttf or .otf font file"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -62,7 +62,9 @@ class WpFontSettingsActivity : AppCompatActivity() {
             insets
         }
 
-        root.addView(WpMetroViews.pageHeader(this, "METRO KEYBOARD", "字体设置", accentColor) {
+        fun tr(zh: String, en: String) = WpL10n.t(this, zh, en)
+
+        root.addView(WpMetroViews.pageHeader(this, "METRO KEYBOARD", tr("字体设置", "Font Settings"), accentColor) {
             finish()
         })
 
@@ -73,19 +75,22 @@ class WpFontSettingsActivity : AppCompatActivity() {
         }
 
         // --- Section 1: Custom Font Switch ---
-        body.addView(WpMetroViews.sectionHeader(this, "自定义输入法字体", accentColor, topMarginDp = 8))
+        body.addView(WpMetroViews.sectionHeader(this, tr("自定义输入法字体", "Custom Keyboard Font"), accentColor, topMarginDp = 8))
 
         val (toggleRow, toggle) = WpMetroViews.toggleRow(
             context = this,
-            title = "启用自定义字体文件",
-            summary = "关闭时使用内置开源字体 Selawik（Microsoft SIL OFL 1.1）；开启后对键盘按键、候选词与设置界面生效",
+            title = tr("启用自定义字体文件", "Enable custom font file"),
+            summary = tr(
+                "关闭时使用内置开源字体 Selawik（Microsoft SIL OFL 1.1）；开启后对键盘按键、候选词与设置界面生效",
+                "Off uses built-in open-source Selawik (SIL OFL 1.1); on applies your font to keys, candidates and settings"
+            ),
             initial = kbd.wpCustomFontEnabled.getValue(),
             accent = accentColor
         ) { on ->
             if (on && !WpMetroFonts.hasCustomFont(this)) {
                 kbd.wpCustomFontEnabled.setValue(false)
                 fontToggle.setChecked(false, animated = true)
-                Toast.makeText(this, "请先点击下方按钮导入 .ttf / .otf 字体文件", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, tr("请先点击下方按钮导入 .ttf / .otf 字体文件", "Please import a .ttf / .otf font file first"), Toast.LENGTH_SHORT).show()
             } else {
                 kbd.wpCustomFontEnabled.setValue(on)
                 refreshUi()
@@ -103,7 +108,7 @@ class WpFontSettingsActivity : AppCompatActivity() {
 
         body.addView(WpMetroViews.button(
             context = this,
-            text = "导入本地字体文件 (.ttf / .otf)",
+            text = tr("导入本地字体文件 (.ttf / .otf)", "Import Local Font (.ttf / .otf)"),
             filled = true,
             accent = accentColor
         ) {
@@ -114,17 +119,17 @@ class WpFontSettingsActivity : AppCompatActivity() {
 
         body.addView(WpMetroViews.button(
             context = this,
-            text = "清除自定义字体并恢复开源 Selawik",
+            text = tr("清除自定义字体并恢复开源 Selawik", "Clear Custom Font & Restore Selawik"),
             filled = false,
             accent = accentColor
         ) {
             WpMetroFonts.clearCustomFont(this)
             refreshUi()
-            Toast.makeText(this, "已恢复默认开源字体 Selawik", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, tr("已恢复默认开源字体 Selawik", "Restored default open-source Selawik font"), Toast.LENGTH_SHORT).show()
         })
 
         // --- Section 2: Live Font Preview ---
-        body.addView(WpMetroViews.sectionHeader(this, "实时字体预览", accentColor, topMarginDp = 24))
+        body.addView(WpMetroViews.sectionHeader(this, tr("实时字体预览", "Live Font Preview"), accentColor, topMarginDp = 24))
 
         val previewCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -175,9 +180,17 @@ class WpFontSettingsActivity : AppCompatActivity() {
         fontToggle.setChecked(enabled && hasFile, animated = false)
 
         statusText.text = when {
-            enabled && hasFile -> "当前生效：自定义字体 ($name)"
-            hasFile -> "已导入字体 ($name)，当前开关关闭，正在使用默认开源字体 Selawik"
-            else -> "当前生效：内置开源字体 Selawik（Microsoft SIL OFL 1.1）"
+            enabled && hasFile -> WpL10n.t(this, "当前生效：自定义字体 ($name)", "Active: Custom font ($name)")
+            hasFile -> WpL10n.t(
+                this,
+                "已导入字体 ($name)，当前开关关闭，正在使用默认开源字体 Selawik",
+                "Imported ($name), switch is off; currently using Selawik"
+            )
+            else -> WpL10n.t(
+                this,
+                "当前生效：内置开源字体 Selawik（Microsoft SIL OFL 1.1）",
+                "Active: Built-in open-source Selawik (SIL OFL 1.1)"
+            )
         }
 
         val tf = WpMetroFonts.keyboardTypeface(this)

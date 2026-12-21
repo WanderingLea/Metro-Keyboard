@@ -5,12 +5,14 @@
  */
 package org.fcitx.fcitx5.android.ui.main
 
+import android.Manifest
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -20,18 +22,23 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
+import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.BuildConfig
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.input.wp.WpMetroFonts
 import org.fcitx.fcitx5.android.input.wp.WpMetroStyle
 import org.fcitx.fcitx5.android.input.wp.WpMetroTilt
 import org.fcitx.fcitx5.android.input.wp.WpMetroViews
 import org.fcitx.fcitx5.android.ui.main.settings.SettingsRoute
+import org.fcitx.fcitx5.android.updater.WpUpdateChecker
 import org.fcitx.fcitx5.android.utils.Const
 import org.fcitx.fcitx5.android.utils.formatDateTime
 import org.fcitx.fcitx5.android.utils.navigateWithAnim
@@ -50,6 +57,15 @@ class AboutFragment : Fragment() {
         val role: String,
         val url: String? = null
     )
+
+    private val requestNotifyPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            AppPrefs.getInstance().internal.needNotifications.setValue(true)
+            WpUpdateChecker.ensureNotificationChannel(requireContext())
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -135,6 +151,10 @@ class AboutFragment : Fragment() {
         ).apply {
             bottomMargin = dp(8)
         })
+
+        // === 0. 软件更新（GitHub Releases，无后台驻留） ===
+        body.addView(WpMetroViews.sectionHeader(ctx, "软件更新", accent, topMarginDp = 16))
+        body.addView(buildUpdateSection(ctx, accent))
 
         // === 1. 开发者 ===
         body.addView(WpMetroViews.sectionHeader(ctx, "开发者", accent, topMarginDp = 16))
@@ -353,6 +373,229 @@ class AboutFragment : Fragment() {
             setBackgroundColor(0xFF1D1D1D.toInt())
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
         return wrap
+    }
+
+    private fun buildUpdateSection(ctx: android.content.Context, accent: Int): View {
+        val d = resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).roundToInt()
+        val internal = AppPrefs.getInstance().internal
+
+        val section = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        // Status card matching Hero Card sharp AMOLED Metro aesthetic
+        val statusCard = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 0f
+                setColor(0xFF0C0C0C.toInt())
+                setStroke(dp(1), 0xFF262626.toInt())
+            }
+        }
+
+        val statusTitleTv = TextView(ctx).apply {
+            textSize = 15.5f
+            typeface = WpMetroFonts.semibold(ctx)
+            setTextColor(Color.WHITE)
+        }
+        val statusSubTv = TextView(ctx).apply {
+            textSize = 12.5f
+            typeface = WpMetroFonts.regular(ctx)
+            setTextColor(0xFF9A9A9A.toInt())
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setPadding(0, dp(4), 0, 0)
+        }
+        val statusNotesTv = TextView(ctx).apply {
+            textSize = 12f
+            typeface = WpMetroFonts.regular(ctx)
+            setTextColor(0xFFBDBDBD.toInt())
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setPadding(0, dp(8), 0, 0)
+            visibility = View.GONE
+        }
+
+        var currentDownloadUrl = WpUpdateChecker.RELEASES_WEB_URL
+        val downloadBtn = WpMetroViews.button(ctx, "前往 GitHub 下载 ↗", filled = true, accent = accent) {
+            openUrl(currentDownloadUrl)
+        }.apply {
+            visibility = View.GONE
+        }
+
+        val fallbackBrowserBtn = WpMetroViews.button(
+            ctx,
+            "在浏览器打开 Releases 页面 ↗",
+            filled = false,
+            accent = accent
+        ) {
+            openUrl(WpUpdateChecker.RELEASES_WEB_URL)
+        }.apply {
+            visibility = View.GONE
+        }
+
+        statusCard.addView(statusTitleTv)
+        statusCard.addView(statusSubTv)
+        statusCard.addView(statusNotesTv)
+        statusCard.addView(downloadBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            topMargin = dp(10)
+        })
+        statusCard.addView(fallbackBrowserBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            topMargin = dp(10)
+        })
+
+        section.addView(statusCard, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            bottomMargin = dp(10)
+        })
+
+        fun formatLastCheckText(): String {
+            val ts = WpUpdateChecker.lastCheckTimeMs()
+            return if (ts > 0L) "上次检查：${formatDateTime(ts)}" else "尚未检查更新"
+        }
+
+        fun renderIdleState() {
+            fallbackBrowserBtn.visibility = View.GONE
+            val cached = WpUpdateChecker.getCachedUpdate()
+            if (cached != null) {
+                currentDownloadUrl = cached.htmlUrl
+                statusTitleTv.text = "发现新版本 ${cached.tagName}"
+                statusTitleTv.setTextColor(accent)
+                statusSubTv.text = "当前版本 ${WpUpdateChecker.currentVersion()} · ${formatLastCheckText()}"
+                if (cached.body.isNotBlank()) {
+                    statusNotesTv.text = cached.body
+                    statusNotesTv.visibility = View.VISIBLE
+                } else {
+                    statusNotesTv.visibility = View.GONE
+                }
+                downloadBtn.text = "前往 GitHub 下载 (${cached.tagName}) ↗"
+                downloadBtn.visibility = View.VISIBLE
+            } else {
+                statusTitleTv.text = if (WpUpdateChecker.lastCheckTimeMs() > 0L) {
+                    "当前已是最新版本（${WpUpdateChecker.currentVersion()}）"
+                } else {
+                    "当前版本 ${WpUpdateChecker.currentVersion()}"
+                }
+                statusTitleTv.setTextColor(Color.WHITE)
+                statusSubTv.text = formatLastCheckText()
+                statusNotesTv.visibility = View.GONE
+                downloadBtn.visibility = View.GONE
+            }
+        }
+        renderIdleState()
+
+        var isChecking = false
+        lateinit var checkBtn: TextView
+        checkBtn = WpMetroViews.button(ctx, "立即检查更新", filled = false, accent = accent) {
+            if (isChecking) return@button
+            isChecking = true
+            checkBtn.isEnabled = false
+            checkBtn.alpha = 0.6f
+            checkBtn.text = "正在检查更新…"
+            statusTitleTv.text = "正在连接 GitHub Releases…"
+            statusTitleTv.setTextColor(accent)
+            statusSubTv.text = "仅发起单向版本查询请求，不上传任何个人或输入数据"
+            statusNotesTv.visibility = View.GONE
+            downloadBtn.visibility = View.GONE
+            fallbackBrowserBtn.visibility = View.GONE
+
+            viewLifecycleOwner.lifecycleScope.launch {
+                val result = WpUpdateChecker.checkNow(ctx, isManual = true)
+                if (!isAdded) return@launch
+                isChecking = false
+                checkBtn.isEnabled = true
+                checkBtn.alpha = 1f
+                checkBtn.text = "立即检查更新"
+
+                when (result) {
+                    is WpUpdateChecker.CheckResult.UpdateAvailable -> {
+                        renderIdleState()
+                    }
+                    is WpUpdateChecker.CheckResult.UpToDate -> {
+                        statusTitleTv.text = "当前已是最新版本（${result.currentVersion}）"
+                        statusTitleTv.setTextColor(Color.WHITE)
+                        val latestHint = result.latestTag?.let { " · 远端最新 $it" } ?: ""
+                        statusSubTv.text = "${formatLastCheckText()}$latestHint"
+                        statusNotesTv.visibility = View.GONE
+                        downloadBtn.visibility = View.GONE
+                        fallbackBrowserBtn.visibility = View.GONE
+                    }
+                    is WpUpdateChecker.CheckResult.Error -> {
+                        statusTitleTv.text = "检查更新失败"
+                        statusTitleTv.setTextColor(0xFFFF7A7A.toInt())
+                        statusSubTv.text = "${result.message}\n${formatLastCheckText()}"
+                        statusNotesTv.visibility = View.GONE
+                        downloadBtn.visibility = View.GONE
+                        fallbackBrowserBtn.visibility = View.VISIBLE
+                    }
+                }
+            }
+        }
+        section.addView(checkBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            bottomMargin = dp(8)
+        })
+
+        // Toggle 1: 48-hour automatic check via OS JobScheduler (zero background residency)
+        val (autoCheckRow, _) = WpMetroViews.toggleRow(
+            context = ctx,
+            title = "每 48 小时自动检查更新",
+            summary = "交由系统 JobScheduler 每 48 小时按需调度，不增加后台驻留；仅访问 GitHub Releases",
+            initial = internal.wpAutoCheckUpdate.getValue(),
+            accent = accent
+        ) { enabled ->
+            internal.wpAutoCheckUpdate.setValue(enabled)
+            WpUpdateChecker.syncSchedule(ctx)
+        }
+        section.addView(autoCheckRow)
+
+        // Toggle 2: Low-priority system notification
+        val (notifyRow, _) = WpMetroViews.toggleRow(
+            context = ctx,
+            title = "新版本低优先级通知",
+            summary = "自动检查发现新版本时，通过系统低优先级渠道静默提醒（无声无震动，可随时关闭）",
+            initial = internal.wpUpdateNotification.getValue(),
+            accent = accent
+        ) { enabled ->
+            internal.wpUpdateNotification.setValue(enabled)
+            if (!enabled) {
+                WpUpdateChecker.cancelUpdateNotification(ctx)
+            } else {
+                WpUpdateChecker.ensureNotificationChannel(ctx)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    !WpUpdateChecker.hasNotificationPermission(ctx)
+                ) {
+                    requestNotifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+        }
+        section.addView(notifyRow)
+
+        // System notification channel link (Android 8.0+)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channelLink = TextView(ctx).apply {
+                text = "管理「软件更新」系统通知渠道 ↗"
+                textSize = 13f
+                typeface = WpMetroFonts.regular(ctx)
+                setTextColor(accent)
+                setPadding(0, dp(4), 0, dp(6))
+                setOnClickListener { WpUpdateChecker.openNotificationChannelSettings(ctx) }
+            }
+            section.addView(channelLink)
+        }
+
+        return section
     }
 
     private fun openUrl(url: String) {

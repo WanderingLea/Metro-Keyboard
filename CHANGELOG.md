@@ -1,8 +1,12 @@
 # Changelog
 
-## v0.2.0-beta.1 (Pre-release / Beta)
+## v0.2.0-rc.1 (Release Candidate)
 
 ### Highlights
+- **Zero-Residency Built-in Update Checker (About Page)**:
+  - Added manual "Check for Updates" card in the Metro About page querying GitHub Releases (`WanderingLea/Metro-Keyboard`) with SemVer + pre-release comparison and direct download link.
+  - Delegated 48-hour periodic automatic checks strictly to Android's OS `JobScheduler` (`NETWORK_TYPE_ANY`, `interval=48h`, `flex=6h`) — zero resident background service, zero WakeLock, and zero boot receiver.
+  - Added dedicated `IMPORTANCE_LOW` silent system notification channel (`软件更新`, no sound/vibration/heads-up) with independent switches to turn off automatic checks or update notifications at any time.
 - **Direct Offline Chinese Handwriting on Pinyin Keyboard**:
   - Built-in compact 1.1 MB offline stroke recognizer powered by open-source **MakeMeAHanzi** (9,574 simplified & traditional characters, stroke-order & ±1 stroke tolerance, frequency tiering).
   - Conflict-free multi-dimensional touch arbitration in Chinese mode: isolates the pointing stick, bottom row, and vertical swipe-up symbols while allowing natural multi-stroke writing directly over the letter zone with a tap-vs-stroke-guarded pure-black Metro candidate bar and pause auto-commit/1-tap replacement.

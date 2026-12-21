@@ -47,6 +47,13 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val wpJoystickAnchorY = int("wp_joystick_anchor_y_x1000", 750)
         val wpCustomFontName = string("wp_custom_font_name", "")
         val wpCustomFontVersion = int("wp_custom_font_version", 0)
+        val wpAutoCheckUpdate = bool("wp_auto_check_update", true)
+        val wpUpdateNotification = bool("wp_update_notification", true)
+        val wpUpdateLastCheckMs = string("wp_update_last_check_ms", "0")
+        val wpUpdateLatestVersion = string("wp_update_latest_version", "")
+        val wpUpdateLatestUrl = string("wp_update_latest_url", "")
+        val wpUpdateLatestNotes = string("wp_update_latest_notes", "")
+        val wpUpdateLastNotifiedVersion = string("wp_update_last_notified_version", "")
     }
 
     inner class Advanced : ManagedPreferenceCategory(R.string.advanced, sharedPreferences) {

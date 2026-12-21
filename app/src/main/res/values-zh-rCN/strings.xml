@@ -407,4 +407,9 @@
     <string name="wp_handwriting_auto_commit">手写停顿自动上屏首位候选</string>
     <string name="wp_handwriting_auto_commit_summary">写完停顿后自动将首位候选字上屏，并保留候选条 3 秒供一键点选替换</string>
     <string name="wp_handwriting_pause_ms">手写识别停顿时长</string>
+    <string name="wp_update_channel_name">软件更新</string>
+    <string name="wp_update_channel_desc">发现 Metro Keyboard 新版本时的低优先级静默提醒</string>
+    <string name="wp_update_notify_title">Metro Keyboard 发现新版本 %1$s</string>
+    <string name="wp_update_notify_text">当前 %1$s，可升级至 %2$s，点击查看更新详情</string>
+    <string name="wp_update_open_release">前往下载</string>
 </resources>

@@ -141,6 +141,9 @@ class FcitxApplication : Application() {
             AppPrefs.getInstance().syncToDeviceEncryptedStorage()
             ThemeManager.syncToDeviceEncryptedStorage()
         }
+        if (!isDirectBootMode) {
+            org.fcitx.fcitx5.android.updater.WpUpdateChecker.syncSchedule(this)
+        }
         ContextCompat.registerReceiver(
             this,
             restartFcitxInstanceReceiver,

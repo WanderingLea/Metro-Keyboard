@@ -4,7 +4,7 @@
 
 # Metro Keyboard
 
-**Windows Phone / Windows 10 Mobile 风格的 Android 中文拼音输入法（Pre-release / Beta）**
+**Windows Phone / Windows 10 Mobile 风格的 Android 中文拼音输入法（Release Candidate / 公测版）**
 
 [![Release](https://img.shields.io/github/v/release/WanderingLea/Metro-Keyboard?include_prereleases&style=flat-square&logo=github&label=Release&color=0078D7)](https://github.com/WanderingLea/Metro-Keyboard/releases)
 [![Downloads](https://img.shields.io/github/downloads/WanderingLea/Metro-Keyboard/total?style=flat-square&logo=android&logoColor=white&label=Downloads&color=107C10)](https://github.com/WanderingLea/Metro-Keyboard/releases)
@@ -21,7 +21,7 @@
 
 > 基于开源输入法引擎 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 二次开发，复刻经典 Windows 10 Mobile 的虚拟光标小红点摇杆、AMOLED 纯黑 Metro 界面语言、直爽利落的实录敲击声效与全功能中文拼音输入体验。
 
-- **当前版本**：`0.2.0-beta.1`（Pre-release / Beta）
+- **当前版本**：`0.2.0-rc.1`（Release Candidate / 候选正式版）
 - **代码仓库**：[WanderingLea/Metro-Keyboard](https://github.com/WanderingLea/Metro-Keyboard)
 - **开源协议**：**GNU GPL-3.0-or-later**（[LICENSE](LICENSE)）· 附非法律约束社区政策（[AI_POLICY.md](AI_POLICY.md)）
 - **应用包名**：`org.metrokeyboard.android`（调试版 `org.metrokeyboard.android.debug`，可与原版 Fcitx5 独立共存）
@@ -51,6 +51,7 @@
 ### 3. 全量 Emoji、A岛颜文字与实用效率工具
 - **中文拼音 / 双拼 / 自定义短语 / 剪贴板历史**：完整继承 Fcitx5 + libime + OpenCC 的离线中文输入、词库导入与剪贴板历史能力。
 - **全量标准 Emoji + 10 情感分类 A岛颜文字**：内置 `Paint.hasGlyph()` 防豆腐块过滤，并支持自定义收藏「★ 我的」颜文字与 Emoji。
+- **零后台驻留更新检查（关于页）**：支持在「关于」页手动检查更新，并通过 Android 系统原生 `JobScheduler` 每 48 小时按需静默检查 GitHub Releases（不增加常驻后台服务或保活）；发现新版本时以系统低优先级通知静默提醒，自动检查与通知均可随时关闭。网络权限仅用于单向版本查询，输入内容与本地词库完全离线。
 
 ### 4. 100% 开源合规的字体与音效体系（支持外部自定义导入）
 - **开源字体 + 本地导入开关**：默认内置微软官方开源 **[Selawik](https://github.com/microsoft/Selawik)**（`SIL OFL 1.1`），并在「字体设置」中提供**自定义输入法字体开关**，支持随时导入本地 `.ttf` / `.otf` 字体文件并实时预览。

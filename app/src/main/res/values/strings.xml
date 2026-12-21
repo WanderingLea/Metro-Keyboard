@@ -407,4 +407,9 @@
     <string name="wp_handwriting_auto_commit">Auto-commit top handwritten character</string>
     <string name="wp_handwriting_auto_commit_summary">Automatically insert the top candidate after pausing; tap another candidate within 3s to replace</string>
     <string name="wp_handwriting_pause_ms">Handwriting pause timeout</string>
+    <string name="wp_update_channel_name">App updates</string>
+    <string name="wp_update_channel_desc">Low-priority silent notification when a newer Metro Keyboard release is available</string>
+    <string name="wp_update_notify_title">Metro Keyboard %1$s available</string>
+    <string name="wp_update_notify_text">Current %1$s -> %2$s. Tap to view release details</string>
+    <string name="wp_update_open_release">Download</string>
 </resources>

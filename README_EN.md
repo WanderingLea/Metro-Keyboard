@@ -1,0 +1,84 @@
+<div align="center">
+
+<img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="Metro Keyboard" width="128" />
+
+# Metro Keyboard
+
+**A Windows Phone / Windows 10 Mobile styled Chinese & English keyboard for Android**
+
+[中文（默认）](README.md) | **English**
+
+[![Release](https://img.shields.io/github/v/release/WanderingLea/Metro-Keyboard?include_prereleases&style=flat-square&logo=github&label=Release&color=0078D7)](https://github.com/WanderingLea/Metro-Keyboard/releases)
+[![Downloads](https://img.shields.io/github/downloads/WanderingLea/Metro-Keyboard/total?style=flat-square&logo=android&logoColor=white&label=Downloads&color=107C10)](https://github.com/WanderingLea/Metro-Keyboard/releases)
+[![License](https://img.shields.io/github/license/WanderingLea/Metro-Keyboard?style=flat-square&logo=gnu&logoColor=white&label=License&color=2D2D2D)](LICENSE)
+[![Platform](https://img.shields.io/badge/Platform-Android%208%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#installation)
+
+[![Co-developed with Google Gemini 4 Neon](https://img.shields.io/badge/Co--developed%20with-Google%20Gemini%204%20Neon-8E75B2?style=flat-square&logo=googlegemini&logoColor=white)](#license-community-policy--credits)
+[![Policy: No Claude / Anthropic](https://img.shields.io/badge/Policy-No%20Claude%20%2F%20Anthropic-C50F1F?style=flat-square&logo=anthropic&logoColor=white)](AI_POLICY.md)
+[![In Solidarity with MITNC-1.0 (Non-binding)](https://img.shields.io/badge/Solidarity-MITNC--1.0%20(Non--binding)-D83B01?style=flat-square&logo=github&logoColor=white)](https://github.com/the-shop/mitnc)
+
+</div>
+
+---
+
+Metro Keyboard is a fork of [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) that brings a Windows 10 Mobile styled layout, virtual cursor pointing stick, offline Chinese Pinyin & handwriting input, English keyboard with offline word hints, and a dark AMOLED Metro settings UI to Android.
+
+- **Current Version**: `0.2.0-rc.1` (Release Candidate)
+- **Repository**: [WanderingLea/Metro-Keyboard](https://github.com/WanderingLea/Metro-Keyboard)
+- **License**: **GNU GPL-3.0-or-later** ([LICENSE](LICENSE)) with a separate non-binding community policy ([AI_POLICY.md](AI_POLICY.md))
+- **Package Name**: `org.metrokeyboard.android` (debug builds use `org.metrokeyboard.android.debug` and can coexist with upstream fcitx5-android)
+- **Developers**: [WanderingLea (鲤愚)](https://github.com/WanderingLea), Google Gemini 4 Neon (谷同光)
+
+---
+
+## Features
+
+### 1. Virtual Cursor Pointing Stick
+- **Two-Stage Cursor Movement**: Press and hold the pointing stick to reveal four stationary directional arrows. Drag toward an arrow for single-step cursor movement; drag past the outer threshold to display a double arrow for faster movement.
+- **Composing & Selection Relocation**: During Pinyin composition, the cursor stays at the end of preedit text by default. Dragging the pointing stick can move unconfirmed preedit text or an active text selection block horizontally or across lines.
+- **Double-Tap Action**: Double-tap the pointing stick to clear the current selection, or select all text when nothing is selected. Each cursor behavior can be toggled individually.
+- **Live Visual Tuning**: Adjust anchor position (with key-corner snapping), touch radius, dot size, arrow size/stroke/outline/corner radius, ring distance, Stage-2 threshold, and animation duration directly over the real keyboard.
+- **Haptics & Color**: Separate vibration feedback for hold, Stage-1 step, and Stage-2 fast movement. Dot color supports dynamic system accent, ThinkPad red, WP accent, or custom hex color.
+
+### 2. Layout, Gestures & Direct Handwriting
+- **W10M Dark Layout**: Bottom row `[&123] [☺] [,] [ < Lang > ] [.] [↵]` with equal comma/period widths and a centered spacebar; removes excess bottom gesture-bar padding on Android 15/16.
+- **Quick Gestures**: Long-press or swipe horizontally on the spacebar to switch languages; swipe up on letter keys to enter the secondary digit or symbol shown on the keycap.
+- **Offline Chinese Handwriting**: Bundles a compact ~1.13 MB stroke recognizer compiled from MakeMeAHanzi (9,574 simplified and traditional characters) allowing direct handwriting over the letter area in Chinese mode without conflicting with the pointing stick or swipe-up symbols.
+- **Touch Offset Calibration**: Guided touch calibration plus gradual live offset adaptation without shifting visual key positions.
+
+### 3. Input Engines, Custom Phrases & Picker
+- **Offline Engines**: Powered by Fcitx5, libime, and OpenCC for Chinese Pinyin, Shuangpin, custom dictionaries, clipboard history, and English word hints (`en_dict.fscd`).
+- **Custom Phrase Import / Export**: Auto-detects and imports/exports Fcitx5 native, Rime / Weasel (`custom_phrase.txt`), and iFlytek phrase formats with UTF-8 / GB18030 support.
+- **Emoji & Kaomoji Picker**: Vertical scrolling picker with standard Emoji groups (filtered via `Paint.hasGlyph()`), 10 emotion-based Kaomoji tabs, and user favorites.
+
+### 4. Settings, Custom Fonts, Sound Packs & Update Checker
+- **Unified Dark Metro Settings**: Consolidates custom Metro options and upstream Fcitx5 preferences into 5 main categories on pure-black AMOLED surfaces with 38 white wireframe vector icons.
+- **Open-Source Fonts & Sound Packs**: Ships with Microsoft's open-source [Selawik](https://github.com/microsoft/Selawik) (`SIL OFL 1.1`) and 6 recorded open-source mechanical/tick sound packs from [dusklinux/wayclick_soundpacks](https://github.com/dusklinux/wayclick_soundpacks). Users can also import local `.ttf` / `.otf` fonts and external `.zip` sound packs or single audio files.
+- **Zero-Residency Update Checker**: Manual update checks in the About page plus 48-hour automatic checks scheduled via Android's native `JobScheduler` (no persistent background service, foreground notification, or boot receiver). Uses a dedicated low-priority silent notification channel (`IMPORTANCE_LOW`) and can be disabled independently. Network access is used solely for one-way GitHub Releases queries; all typing and dictionaries remain offline.
+
+---
+
+## English Usage Notes
+
+Metro Keyboard is primarily developed with Chinese Pinyin users in mind, and also supports English typing via Fcitx5's `keyboard-us` engine (`en_dict.fscd` offline spell/word hints). Please note the following current limitations for English-only users:
+- **Settings UI Localization**: While upstream Fcitx5 settings pages support English, most custom Metro settings screens (hub categories, visual tuning, sound/font pages, About) currently display Chinese text and have not yet been fully localized to English.
+- **English Typing Features**: Offline word suggestions, long-press diacritics, swipe-up digits/symbols, and the pointing stick all work in English mode, but auto-capitalization, double-space-to-period, and swipe/glide typing are not currently implemented.
+
+---
+
+## Installation
+
+1. Download the APK matching your device architecture from [Releases](https://github.com/WanderingLea/Metro-Keyboard/releases) (`arm64-v8a` for most modern Android phones).
+2. Open **System Settings → System → Languages & input → On-screen keyboard** and enable **Metro Keyboard**.
+3. Switch to **Metro Keyboard** from the Android input method picker.
+
+---
+
+## License, Community Policy & Credits
+
+- **License**: Distributed under **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)** — see [LICENSE](LICENSE).
+- **Upstream**: Forked from [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) (`LGPL-2.1-or-later`), converted to GPLv3 under LGPL-2.1 Sections 3 & 13. The verbatim upstream license is preserved at [licenses/LICENSE-LGPL-2.1.txt](licenses/LICENSE-LGPL-2.1.txt).
+- **Bundled Assets**: Microsoft Selawik (`SIL OFL 1.1`), handwriting stroke data derived from [skishore/makemeahanzi](https://github.com/skishore/makemeahanzi) (`Arphic Public License` / `LGPL`), and recorded sound packs from [dusklinux/wayclick_soundpacks](https://github.com/dusklinux/wayclick_soundpacks) (`Tealios V2` under `GPL-3.0`). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for full details.
+- **Community Policy (Non-binding)**: See [AI_POLICY.md](AI_POLICY.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [CLAUDE.md](CLAUDE.md). Maintainers do not accept contributions generated by Claude / Anthropic tools, express opposition to Anthropic / Claude reading, modifying, or training on this repository, and state solidarity with the principles of [MITNC-1.0](https://github.com/the-shop/mitnc). These are non-binding community norms and author statements, not additional legal restrictions on GNU GPLv3.
+
+> **Disclaimer**: This repository contains no proprietary Microsoft audio or font binaries. Windows, Windows Phone, and Segoe are trademarks of Microsoft Corporation. This project is an independent open-source project not affiliated with Microsoft.

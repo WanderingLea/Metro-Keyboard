@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.4.0-rc.5 (Release Candidate)
+
+### Changes since v0.4.0-rc.4
+- **Pinyin-less Rime `.dict.yaml` Support (`tencent.dict.yaml`)**:
+  - Updated `RimeYamlDictionary` to detect YAML headers with `columns: [text, weight]` (and per-row pinyin-less entries) and automatically annotate pinyin from the built-in `sc.dict` + `extb.dict` primary single-character table (42,808 chars, lazily cached with zero APK overhead) before passing through the mandatory `DictWeightNormalizer` admission pipeline (`GENERAL [-0.8, 0.0]`).
+  - Fixes installation failure on **雾凇拼音 · 腾讯语料大词库 (`tencent.dict.yaml`)**.
+- **Dictionary Hub UI Polish (`WpOnlineDictActivity`)**:
+  - Shortened top action buttons to single-line `检查更新` and `导入词库`, and updated the toggle to `自动检查更新` (`每周 仅WiFi`).
+  - Removed the redundant `启用此词库` title above the enable/disable switch on installed dictionary cards.
+  - Placed file size (`文件大小`), local update date (`本地更新`), and remote update date (`远端更新`) on separate lines to prevent mid-date wrapping on narrow screens.
+
 ## v0.4.0-rc.4 (Release Candidate)
 
 ### Consolidated Changes since v0.3.0-rc.1

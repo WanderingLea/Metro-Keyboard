@@ -23,7 +23,7 @@
 
 Metro Keyboard is a fork of [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) that brings a Windows 10 Mobile styled layout, virtual cursor pointing stick, offline Chinese Pinyin & handwriting input, English keyboard with offline word hints, and a dark AMOLED Metro settings UI to Android.
 
-- **Current Version**: `0.4.0-rc.4` (Release Candidate)
+- **Current Version**: `0.4.0-rc.5` (Release Candidate)
 - **Repository**: [WanderingLea/Metro-Keyboard](https://github.com/WanderingLea/Metro-Keyboard)
 - **License**: **GNU GPL-3.0-or-later** ([LICENSE](LICENSE)) with a separate non-binding community policy ([AI_POLICY.md](AI_POLICY.md))
 - **Package Name**: `org.metrokeyboard.android` (debug builds use `org.metrokeyboard.android.debug` and can coexist with upstream fcitx5-android)

@@ -254,9 +254,9 @@ class WpOnlineDictActivity : AppCompatActivity() {
         }
 
         val checkLabel = if (isCheckingUpdates) {
-            tr("正在抓取远端…", "Checking...")
+            tr("检查中…", "Checking...")
         } else {
-            tr("检查更新与远端时间", "Check Updates")
+            tr("检查更新", "Check Updates")
         }
         btnRow.addView(WpMetroViews.button(this, checkLabel, filled = false, accent = accent) {
             if (!isCheckingUpdates && !isBatchUpdating) {
@@ -278,7 +278,7 @@ class WpOnlineDictActivity : AppCompatActivity() {
                 }
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         } else {
-            btnRow.addView(WpMetroViews.button(this, tr("导入本地词库", "Import Local"), filled = false, accent = accent) {
+            btnRow.addView(WpMetroViews.button(this, tr("导入词库", "Import Dict"), filled = false, accent = accent) {
                 importLocalDictLauncher.launch(arrayOf("*/*"))
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
@@ -287,8 +287,8 @@ class WpOnlineDictActivity : AppCompatActivity() {
 
         val (wifiToggleRow, _) = WpMetroViews.toggleRow(
             context = this,
-            title = tr("每周仅 Wi-Fi 自动检查词库更新", "Weekly Wi-Fi-only dict update check"),
-            summary = null,
+            title = tr("自动检查更新", "Auto-check updates"),
+            summary = tr("每周 仅WiFi", "Weekly · Wi-Fi only"),
             initial = internal.wpAutoCheckDictUpdate.getValue(),
             accent = accent
         ) { enabled ->
@@ -523,8 +523,8 @@ class WpOnlineDictActivity : AppCompatActivity() {
         if (userDicts.isEmpty()) {
             listContainer.addView(TextView(this).apply {
                 text = tr(
-                    "当前暂无已安装的扩展词库，可点击上方「导入本地词库」或切到右侧分类下载开源词库。",
-                    "No custom dictionaries installed yet. Import a local file above or browse online categories."
+                    "当前暂无已安装的扩展词库，可点击上方「导入词库」或切到右侧分类下载开源词库。",
+                    "No custom dictionaries installed yet. Use Import Dict above or browse online categories."
                 )
                 textSize = 13.5f
                 typeface = WpMetroFonts.regular(this@WpOnlineDictActivity)
@@ -628,9 +628,9 @@ class WpOnlineDictActivity : AppCompatActivity() {
         })
         card.addView(headerRow)
 
-        // Timestamps line: Local update time + Remote update time
+        // Size, local date, and remote date each on its own line
         val dateParts = mutableListOf<String>()
-        dateParts.add(formatFileSize(dict.file))
+        dateParts.add(tr("文件大小：${formatFileSize(dict.file)}", "Size: ${formatFileSize(dict.file)}"))
         if (localMs > 0L) {
             dateParts.add(tr("本地更新：${OnlineDictCatalog.formatShortDate(localMs)}", "Local: ${OnlineDictCatalog.formatShortDate(localMs)}"))
         }
@@ -646,25 +646,43 @@ class WpOnlineDictActivity : AppCompatActivity() {
             }
         }
         card.addView(TextView(this).apply {
-            text = dateParts.joinToString("  ·  ")
+            text = dateParts.joinToString("\n")
             textSize = 12f
             typeface = WpMetroFonts.regular(this@WpOnlineDictActivity)
             setTextColor(0xFFA0A0A0.toInt())
+            setLineSpacing(dp(2).toFloat(), 1f)
             setPadding(0, dp(4), 0, dp(4))
         })
 
-        // Enable/disable toggle row
-        card.addView(WpMetroViews.toggleRow(
-            this,
-            tr("启用此词库", "Enable dictionary"),
-            null,
-            dict.isEnabled,
-            accent
-        ) { enabled ->
-            if (enabled) dict.enable() else dict.disable()
-            reloadEngineDicts()
-            renderList()
-        }.first)
+        // Compact enable/disable toggle without redundant "启用此词库" title
+        val switchRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(6), 0, dp(8))
+        }
+        val onLabel = tr("开", "On")
+        val offLabel = tr("关", "Off")
+        val stateLabel = TextView(this).apply {
+            text = if (dict.isEnabled) onLabel else offLabel
+            textSize = 14f
+            typeface = WpMetroFonts.regular(this@WpOnlineDictActivity)
+            setTextColor(if (dict.isEnabled) Color.WHITE else 0xFF9A9A9A.toInt())
+            setPadding(dp(12), 0, 0, 0)
+        }
+        val toggle = WpMetroToggle(this, accent).apply {
+            setChecked(dict.isEnabled, animated = false)
+            onChanged = { enabled ->
+                stateLabel.text = if (enabled) onLabel else offLabel
+                stateLabel.setTextColor(if (enabled) Color.WHITE else 0xFF9A9A9A.toInt())
+                if (enabled) dict.enable() else dict.disable()
+                reloadEngineDicts()
+                renderList()
+            }
+        }
+        switchRow.addView(toggle)
+        switchRow.addView(stateLabel)
+        switchRow.setOnClickListener { toggle.performClick() }
+        card.addView(switchRow)
 
         val actionRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -810,10 +828,11 @@ class WpOnlineDictActivity : AppCompatActivity() {
         }
         if (timeParts.isNotEmpty()) {
             card.addView(TextView(this).apply {
-                text = timeParts.joinToString("  ·  ")
+                text = timeParts.joinToString("\n")
                 textSize = 11.5f
                 typeface = WpMetroFonts.regular(this@WpOnlineDictActivity)
                 setTextColor(if (hasUpdate) 0xFFFFCC66.toInt() else 0xFF9A9A9A.toInt())
+                setLineSpacing(dp(2).toFloat(), 1f)
                 setPadding(0, dp(4), 0, 0)
             })
         }

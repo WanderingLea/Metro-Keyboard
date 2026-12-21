@@ -233,7 +233,7 @@ class WpJoystickSettingsActivity : AppCompatActivity() {
         val (outlineRow, _) = WpMetroViews.toggleRow(
             context = this,
             title = tr("滑动箭头外描边", "Arrow outer outline"),
-            summary = tr("默认关闭（纯平极简线框）；开启后为箭头添加深色/浅色对比描边", "Default off (flat wireframe); enables contrasting outline around arrows"),
+            summary = tr("为箭头添加对比描边", "Adds contrasting outline around arrows"),
             initial = kbd.wpJoystickArrowOutline.getValue(),
             accent = accentColor
         ) { on ->
@@ -278,8 +278,8 @@ class WpJoystickSettingsActivity : AppCompatActivity() {
 
         val (joyHapticRow, _) = WpMetroViews.toggleRow(
             context = this,
-            title = tr("小红点分档段落振动", "Tiered pointing-stick vibration"),
-            summary = tr("按住、单箭头慢速、双箭头切档触发差异化振动反馈", "Distinct vibration cues for hold, Stage-1 step and Stage-2 fast mode"),
+            title = tr("小红点段落振动", "Pointing-stick detent vibration"),
+            summary = null,
             initial = kbd.wpJoystickHaptic.getValue(),
             accent = accentColor
         ) { on ->

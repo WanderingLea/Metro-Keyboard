@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.4.0-rc.2 (Hotfix)
+
+### Changes since v0.4.0-rc.1
+- **Fix OOM Crash in `KawaiiBarComponent` (`idleUi` Lazy Recursion)**:
+  - Fixed a bug introduced in `v0.4.0-rc.1` where calling `refreshToolbarPlugins()` inside `KawaiiBarComponent.idleUi`'s `lazy` initializer recursively re-entered `getIdleUi()`, causing unbounded view allocation and `OutOfMemoryError` when initializing the toolbar or opening `VirtualKeyboard` settings.
+- **Settings UI Decluttering**:
+  - Removed redundant `（可选）`, `默认开启`, and `默认关闭` labels from toggle switches (including `普通打字按键振动`) and trimmed repetitive explanations across Sound & Haptics, Appearance, Input & Gestures, Cursor, Online Dictionaries, Plugins, and About so controls speak for themselves.
+  - Aligned remaining sub-page labels in `KeyboardSettingsFragment` with **声音与触感**, **光标小红点**, and **输入自适应**.
+
 ## v0.4.0-rc.1 (Release Candidate)
 
 ### Changes since v0.3.0-rc.1

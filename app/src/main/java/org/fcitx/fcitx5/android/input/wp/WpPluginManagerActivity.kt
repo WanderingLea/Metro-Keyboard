@@ -397,7 +397,7 @@ class WpPluginManagerActivity : AppCompatActivity() {
             card.addView(WpMetroViews.toggleRow(
                 this,
                 tr("允许接收输入关键词以联想", "Allow receiving typing keywords"),
-                tr("默认关闭 · 仅在需要打字联想出图/内容时开启", "Off by default · Only enable for keyword-triggered suggestions"),
+                tr("仅在需要打字联想出图或内容时开启", "Enable for keyword-triggered suggestions"),
                 cfg.allowInputKeywords,
                 accent
             ) { now ->

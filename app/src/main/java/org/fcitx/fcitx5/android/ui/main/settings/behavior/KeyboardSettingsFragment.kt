@@ -86,11 +86,11 @@ class KeyboardSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
             }
 
         // 1. Quick links to dedicated WP Metro sub-pages
-        val quickCat = addCategory("专属功能分区")
+        val quickCat = addCategory(org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "快捷入口", "Quick Links"))
         quickCat.addPreference(Preference(ctx).apply {
             key = "link_sound_haptic"
-            title = "声音与触感反馈"
-            summary = "真实按键音效包（带实时试听）、自定义导入与分级振动"
+            title = org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "声音与触感", "Sound & Haptics")
+            summary = org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "按键音效包、自定义导入与振动反馈", "Sound packs, import & haptics")
             isIconSpaceReserved = false
             setOnPreferenceClickListener {
                 startActivity(Intent(ctx, WpSoundHapticActivity::class.java))
@@ -99,8 +99,8 @@ class KeyboardSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
         })
         quickCat.addPreference(Preference(ctx).apply {
             key = "link_joystick"
-            title = "光标小红点摇杆"
-            summary = "可视化拖拽锚点、触发半径、四向箭头距离与配色"
+            title = org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "光标小红点", "Pointing Stick")
+            summary = org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "锚点、触发半径、箭头与配色", "Anchor, radius, arrows & colors")
             isIconSpaceReserved = false
             setOnPreferenceClickListener {
                 startActivity(Intent(ctx, WpJoystickSettingsActivity::class.java))
@@ -110,7 +110,7 @@ class KeyboardSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
         calibrationPref = Preference(ctx).apply {
             key = "wp_run_calibration_action"
             setTitle(R.string.wp_run_calibration)
-            summary = TouchCalibrationManager.statusSummary()
+            summary = TouchCalibrationManager.statusSummary(ctx)
             isIconSpaceReserved = false
             setOnPreferenceClickListener {
                 startActivity(Intent(ctx, TouchCalibrationActivity::class.java))

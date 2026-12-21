@@ -212,7 +212,7 @@ class WpSoundHapticActivity : AppCompatActivity() {
         body.addView(volRow)
 
         // --- Section 2: Authentic Sound Packs with Play Preview ---
-        body.addView(WpMetroViews.sectionHeader(this, tr("真实按键音效包（选中即试听）", "Recorded Sound Packs (Tap to Preview)"), accentColor, topMarginDp = 20))
+        body.addView(WpMetroViews.sectionHeader(this, tr("按键音效包", "Sound Packs"), accentColor, topMarginDp = 20))
 
         radioViews.clear()
         soundPacks.forEach { meta ->
@@ -307,7 +307,7 @@ class WpSoundHapticActivity : AppCompatActivity() {
         val (joyHapticRow, _) = WpMetroViews.toggleRow(
             context = this,
             title = tr("小红点拖动段落振动", "Pointing-stick detent vibration"),
-            summary = tr("默认开启 · 按住待命、慢速逐格、切入快速双箭头触发不同振动波形", "Default on · Distinct vibration cues for hold, step and fast Stage-2"),
+            summary = tr("按住、单格与快速双箭头触发不同振动", "Distinct cues for hold, step and fast Stage-2"),
             initial = kbd.wpJoystickHaptic.getValue(),
             accent = accentColor
         ) { on ->
@@ -318,7 +318,7 @@ class WpSoundHapticActivity : AppCompatActivity() {
         val (lpHapticRow, _) = WpMetroViews.toggleRow(
             context = this,
             title = tr("长按呼出更多选项振动", "Long-press popup vibration"),
-            summary = tr("默认开启 · 长按字母/符号键弹出扩展字符时振动提示", "Default on · Vibrates when long-pressing keys for extra characters"),
+            summary = null,
             initial = kbd.hapticOnLongPress.getValue(),
             accent = accentColor
         ) { on ->
@@ -329,8 +329,8 @@ class WpSoundHapticActivity : AppCompatActivity() {
         val typingHapticOn = kbd.hapticOnKeyPress.getValue() != InputFeedbacks.InputFeedbackMode.Disabled
         val (typingHapticRow, _) = WpMetroViews.toggleRow(
             context = this,
-            title = tr("普通打字按键振动（可选）", "Keypress typing vibration (optional)"),
-            summary = tr("默认关闭 · 每次敲击普通字母或功能键时触发振动", "Default off · Vibrates on regular key taps"),
+            title = tr("普通打字按键振动", "Keypress typing vibration"),
+            summary = null,
             initial = typingHapticOn,
             accent = accentColor
         ) { on ->

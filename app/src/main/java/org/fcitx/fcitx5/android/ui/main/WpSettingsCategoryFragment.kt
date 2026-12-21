@@ -201,7 +201,7 @@ class WpSettingsCategoryFragment : Fragment() {
                 body.addView(WpMetroViews.toggleRow(
                     ctx,
                     tr("去除键盘底部空白垫高", "Remove bottom gesture-bar chin"),
-                    tr("消除 Android 15/16 手势栏底部留白，让键盘紧贴屏幕底边", "Removes extra bottom gesture padding on Android 15/16"),
+                    tr("消除 Android 15/16 手势栏底部留白", "Removes extra bottom gesture padding on Android 15/16"),
                     kbd.wpRemoveBottomInset.getValue(),
                     accent
                 ) { kbd.wpRemoveBottomInset.setValue(it) }.first)
@@ -209,7 +209,7 @@ class WpSettingsCategoryFragment : Fragment() {
                 body.addView(WpMetroViews.toggleRow(
                     ctx,
                     tr("回车键强调色高亮", "Highlight Return key with accent"),
-                    tr("默认关闭（W10M 原版纯色功能键）；开启后回车键常亮强调色", "Off by default (authentic W10M solid function key); enables accent tint on Enter"),
+                    null,
                     kbd.wpHighlightEnterKey.getValue(),
                     accent
                 ) { kbd.wpHighlightEnterKey.setValue(it) }.first)
@@ -269,7 +269,7 @@ class WpSettingsCategoryFragment : Fragment() {
                 body.addView(WpMetroViews.toggleRow(
                     ctx,
                     tr("英文句首自动大写", "Auto-capitalization (English)"),
-                    tr("英文模式下在句首、换行或句末标点后自动切为首字母大写", "Automatically capitalizes the first letter of each sentence in English mode"),
+                    null,
                     kbd.wpEnglishAutoCap.getValue(),
                     accent
                 ) { kbd.wpEnglishAutoCap.setValue(it) }.first)
@@ -277,7 +277,7 @@ class WpSettingsCategoryFragment : Fragment() {
                 body.addView(WpMetroViews.toggleRow(
                     ctx,
                     tr("英文双击空格输入句号", "Double-space period (English)"),
-                    tr("英文模式下连续按两次空格自动替换为句号加空格（. ）", "Double-tapping Space after a word inserts a period and a space"),
+                    null,
                     kbd.wpDoubleSpacePeriod.getValue(),
                     accent
                 ) { kbd.wpDoubleSpacePeriod.setValue(it) }.first)
@@ -286,7 +286,7 @@ class WpSettingsCategoryFragment : Fragment() {
                 body.addView(WpMetroViews.toggleRow(
                     ctx,
                     tr("手指落点自动矫正", "Smart finger-landing auto correction"),
-                    tr("日常盲打中按拇指弧度自动纠偏，不移动键位", "Adapts subtly to your thumb offset while typing without shifting keys"),
+                    tr("日常打字自动纠偏，不移动键位", "Adapts to your thumb offset without shifting keys"),
                     kbd.wpTouchCalibration.getValue(),
                     accent
                 ) { kbd.wpTouchCalibration.setValue(it) }.first)
@@ -294,7 +294,7 @@ class WpSettingsCategoryFragment : Fragment() {
                 body.addView(WpMetroViews.toggleRow(
                     ctx,
                     tr("左右滑动空格切换语言", "Swipe spacebar to switch language"),
-                    tr("空格键左右滑动直接切中英文（关闭恢复滑空格移光标）", "Swipe left/right on spacebar to switch languages (off restores cursor swipe)"),
+                    tr("关闭后恢复滑动空格移动光标", "Turn off to restore spacebar cursor swipe"),
                     kbd.wpSpaceSwipeSwitchLang.getValue(),
                     accent
                 ) { kbd.wpSpaceSwipeSwitchLang.setValue(it) }.first)
@@ -303,18 +303,18 @@ class WpSettingsCategoryFragment : Fragment() {
                     ctx,
                     tr("启用滑动条式小键盘符号输入", "Scrollable symbol strip on numpad"),
                     tr(
-                        "关闭为 Windows 10 Mobile 默认 4×4 数字小键盘；开启后在左侧集成可上下滑动的常用符号滚轮条",
-                        "Off uses the default Windows 10 Mobile 4x4 numpad; on adds a scrollable vertical symbol strip on the left"
+                        "开启后在数字小键盘左侧显示可滚动符号条",
+                        "Adds a scrollable vertical symbol strip on the left of the numpad"
                     ),
                     kbd.wpNumpadSymbolStrip.getValue(),
                     accent
                 ) { kbd.wpNumpadSymbolStrip.setValue(it) }.first)
 
-                body.addView(WpMetroViews.sectionHeader(ctx, tr("中文手写与键盘直接手写（离线）", "Offline Chinese Handwriting"), accent, topMarginDp = 22))
+                body.addView(WpMetroViews.sectionHeader(ctx, tr("中文手写", "Offline Chinese Handwriting"), accent, topMarginDp = 22))
                 body.addView(WpMetroViews.toggleRow(
                     ctx,
                     tr("拼音键盘直接手写", "Direct Chinese handwriting on Pinyin keyboard"),
-                    tr("中文模式下在字母区直接书写汉字，自动避让小红点、空格与上滑输符号（内置 9,500+ 简繁汉字）", "Draw Chinese characters over the letter keys in Chinese mode without conflicting with gestures"),
+                    tr("中文模式下在字母区直接书写汉字", "Draw Chinese characters directly over the letter keys"),
                     kbd.wpKeyboardHandwriting.getValue(),
                     accent
                 ) { kbd.wpKeyboardHandwriting.setValue(it) }.first)
@@ -322,7 +322,7 @@ class WpSettingsCategoryFragment : Fragment() {
                 body.addView(WpMetroViews.toggleRow(
                     ctx,
                     tr("手写停顿自动上屏首位候选", "Auto-commit top handwritten character"),
-                    tr("写完停顿后自动上屏首字，同时保留候选条 3 秒可一键点选替换", "Inserts top candidate after pausing; tap another candidate within 3s to replace"),
+                    tr("上屏后 3 秒内可点选候选替换", "Tap another candidate within 3s to replace"),
                     kbd.wpHandwritingAutoCommit.getValue(),
                     accent
                 ) { kbd.wpHandwritingAutoCommit.setValue(it) }.first)
@@ -355,8 +355,8 @@ class WpSettingsCategoryFragment : Fragment() {
                 body.addView(WpMetroViews.sectionHeader(ctx, tr("小红点开关与真键盘调校", "Pointing Stick & Live Tuning"), accent, topMarginDp = 6))
                 body.addView(WpMetroViews.toggleRow(
                     ctx,
-                    tr("启用 W10M 光标小红点摇杆", "Enable W10M virtual pointing stick"),
-                    tr("按住呼出四向箭头，轻拖单格移动、越过外侧双箭头快速移动", "Hold for 4-way arrows; drag for step movement, drag further for fast Stage-2"),
+                    tr("启用光标小红点", "Enable virtual pointing stick"),
+                    tr("按住呼出四向箭头，轻拖单格移动、外拖双箭头快速移动", "Hold for 4-way arrows; drag for step or Stage-2 fast movement"),
                     kbd.wpCaretJoystick.getValue(),
                     accent
                 ) { kbd.wpCaretJoystick.setValue(it) }.first)
@@ -364,10 +364,10 @@ class WpSettingsCategoryFragment : Fragment() {
                 body.addView(WpMetroViews.hubItem(
                     ctx,
                     R.drawable.ic_wp_joystick_24,
-                    tr("可视化调校（真键盘 + 分组图例）", "Visual Tuning (Live Keyboard)"),
+                    tr("可视化调校", "Visual Tuning"),
                     tr(
-                        "当前锚点 ($ax%, $ay%) · 拖拽吸附、触发圈、四向与双箭头参数",
-                        "Anchor ($ax%, $ay%) · Snap grid, radius, arrows & Stage-2 threshold"
+                        "当前锚点 ($ax%, $ay%) · 拖拽吸附、触发圈与箭头参数",
+                        "Anchor ($ax%, $ay%) · Snap grid, radius & arrows"
                     ),
                     accent
                 ) { startActivity(Intent(ctx, JoystickTuningActivity::class.java)) })
@@ -376,7 +376,7 @@ class WpSettingsCategoryFragment : Fragment() {
                     ctx,
                     R.drawable.ic_wp_theme_24,
                     tr("配色、动画与完整摇杆参数", "Colors, Animation & Parameters"),
-                    tr("动态取色 / ThinkPad 红 / 自定义调色盘、呼出动画与分档振动", "Dynamic / ThinkPad red / custom color, burst animation & haptics"),
+                    tr("圆点配色、呼出动画与振动参数", "Dot colors, burst animation & haptics"),
                     accent
                 ) { startActivity(Intent(ctx, WpJoystickSettingsActivity::class.java)) })
 
@@ -384,7 +384,7 @@ class WpSettingsCategoryFragment : Fragment() {
                 body.addView(WpMetroViews.toggleRow(
                     ctx,
                     tr("预输入时光标跟随在后方", "Keep cursor after composing text"),
-                    tr("拼音未选字时，光标随预输入内容向后移动，而非锁定在预输入前方", "Places the cursor at the end of unconfirmed preedit text"),
+                    null,
                     kbd.wpComposingCursorAtEnd.getValue(),
                     accent
                 ) { kbd.wpComposingCursorAtEnd.setValue(it) }.first)
@@ -392,7 +392,7 @@ class WpSettingsCategoryFragment : Fragment() {
                 body.addView(WpMetroViews.toggleRow(
                     ctx,
                     tr("摇杆整体搬运预输入内容", "Move unconfirmed text with stick"),
-                    tr("输入过程中拖动小红点，将光标连同未确认预输入内容整体移到不同位置", "Drag the pointing stick to relocate unconfirmed preedit text with the cursor"),
+                    null,
                     kbd.wpJoystickMoveComposing.getValue(),
                     accent
                 ) { kbd.wpJoystickMoveComposing.setValue(it) }.first)
@@ -400,7 +400,7 @@ class WpSettingsCategoryFragment : Fragment() {
                 body.addView(WpMetroViews.toggleRow(
                     ctx,
                     tr("选中文字时用摇杆搬运选区", "Move selected text with stick"),
-                    tr("当前选中一段内容时，拖动摇杆将整段文字连同光标一起平移搬运", "Drag the pointing stick to relocate an active text selection across lines"),
+                    null,
                     kbd.wpJoystickMoveSelection.getValue(),
                     accent
                 ) { kbd.wpJoystickMoveSelection.setValue(it) }.first)
@@ -408,7 +408,7 @@ class WpSettingsCategoryFragment : Fragment() {
                 body.addView(WpMetroViews.toggleRow(
                     ctx,
                     tr("双击小红点取消选择 / 全选", "Double-tap dot to deselect / select all"),
-                    tr("已选中内容时双击取消选择；未选中内容时双击全选全部文字", "Clears active selection on double-tap, or selects all when nothing is selected"),
+                    tr("已选中时取消选择，未选中时全选", "Clears active selection, or selects all when nothing is selected"),
                     kbd.wpJoystickDoubleTapSelection.getValue(),
                     accent
                 ) { kbd.wpJoystickDoubleTapSelection.setValue(it) }.first)

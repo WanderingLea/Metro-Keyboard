@@ -377,7 +377,7 @@
     <string name="wp_joystick_arrow_outline_summary">Draw a contrasting outline behind swipe arrows</string>
     <string name="wp_joystick_stage2_extra">Double-arrow trigger distance past single arrow</string>
     <string name="wp_highlight_enter_key">Highlight Enter key with accent color</string>
-    <string name="wp_highlight_enter_key_summary">Off by default (authentic WP dark function tile); turn on to tint Enter with accent color</string>
+    <string name="wp_highlight_enter_key_summary">Tint Return key with accent color</string>
     <string name="wp_remove_bottom_inset">Remove bottom blank chin</string>
     <string name="wp_remove_bottom_inset_summary">Eliminate Android 15/16 gesture-bar bottom padding so keys sit flush at the bottom</string>
     <string name="wp_custom_font_enabled">Use custom keyboard font</string>
@@ -389,7 +389,7 @@
     <string name="wp_joystick_visual_tuning">Visual position &amp; trigger area tuning</string>
     <string name="wp_touch_calibration">Smart finger-landing auto correction</string>
     <string name="wp_touch_calibration_summary">Correct touch offset &amp; adapt live while typing without moving keys</string>
-    <string name="wp_run_calibration">Guided touch calibration</string>
+    <string name="wp_run_calibration">Typing adaptation</string>
     <string name="wp_custom_picker_title">Add custom phrases &amp; emoji</string>
     <string name="wp_space_swipe_switch_lang">Swipe spacebar to switch language</string>
     <string name="wp_space_swipe_switch_lang_summary">Swipe left/right on spacebar to switch input language (authentic W10M); turn off to restore cursor swipe</string>

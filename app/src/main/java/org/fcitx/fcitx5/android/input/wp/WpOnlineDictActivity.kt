@@ -264,8 +264,8 @@ class WpOnlineDictActivity : AppCompatActivity() {
             context = this,
             title = tr("每周仅 Wi-Fi 自动检查词库更新", "Weekly Wi-Fi-only dict update check"),
             summary = tr(
-                "默认关闭 · 交由系统 JobScheduler 仅在 Wi-Fi 下做轻量元数据比对，不自动下载大文件、不常驻后台",
-                "Off by default · Uses Android JobScheduler on Wi-Fi only for lightweight metadata checks (never auto-downloads)"
+                "仅在 Wi-Fi 下比对元数据，不自动下载大文件、不常驻后台",
+                "Checks metadata on Wi-Fi only; never auto-downloads"
             ),
             initial = internal.wpAutoCheckDictUpdate.getValue(),
             accent = accent

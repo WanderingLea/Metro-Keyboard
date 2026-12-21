@@ -619,7 +619,7 @@ class AboutFragment : Fragment() {
         val (autoCheckRow, _) = WpMetroViews.toggleRow(
             context = ctx,
             title = tr("每 48 小时自动检查更新", "Auto-check updates every 48 hours"),
-            summary = tr("交由系统 JobScheduler 每 48 小时按需调度，不增加后台驻留；仅访问 GitHub Releases", "Scheduled via Android JobScheduler every 48h with zero background residency"),
+            summary = tr("交由系统按需调度，不常驻后台", "Scheduled via Android JobScheduler, zero background residency"),
             initial = internal.wpAutoCheckUpdate.getValue(),
             accent = accent
         ) { enabled ->
@@ -632,7 +632,7 @@ class AboutFragment : Fragment() {
         val (notifyRow, _) = WpMetroViews.toggleRow(
             context = ctx,
             title = tr("新版本低优先级通知", "Low-priority update notification"),
-            summary = tr("自动检查发现新版本时，通过系统低优先级渠道静默提醒（无声无震动，可随时关闭）", "Silent low-priority system notification when a newer release is found"),
+            summary = tr("静默提醒，无声无震动", "Silent notification without sound or vibration"),
             initial = internal.wpUpdateNotification.getValue(),
             accent = accent
         ) { enabled ->

@@ -306,7 +306,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                 moreButton.setOnClickListener {
                     windowManager.attachWindow(StatusAreaWindow())
                 }
-                refreshToolbarPlugins()
+                refreshToolbarPlugins(this)
             }
             clipboardUi.suggestionView.apply {
                 setOnClickListener {
@@ -432,12 +432,14 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         clipboardItemTimeout.registerOnChangeListener(onClipboardTimeoutUpdateListener)
     }
 
-    private fun refreshToolbarPlugins() {
+    private fun refreshToolbarPlugins(
+        targetButtonsUi: org.fcitx.fcitx5.android.input.bar.ui.idle.ButtonsBarUi = idleUi.buttonsUi
+    ) {
         val toolbarPlugins = org.fcitx.fcitx5.android.plugin.MetroPluginManager.getEnabledPlugins(
             placement = org.fcitx.fcitx5.android.plugin.PluginPlacement.TOOLBAR,
             ctx = context
         )
-        idleUi.buttonsUi.refreshPluginButtons(toolbarPlugins) { plugin ->
+        targetButtonsUi.refreshPluginButtons(toolbarPlugins) { plugin ->
             org.fcitx.fcitx5.android.plugin.MetroPluginManager.invokePlugin(
                 context, service, windowManager, plugin
             )

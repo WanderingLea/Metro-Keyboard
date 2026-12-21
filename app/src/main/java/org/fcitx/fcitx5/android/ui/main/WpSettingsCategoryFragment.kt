@@ -7,12 +7,15 @@ package org.fcitx.fcitx5.android.ui.main
 
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -27,7 +30,13 @@ import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.pinyin.UserHabitExporter
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
+import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceEnum
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
+import org.fcitx.fcitx5.android.input.candidates.expanded.ExpandedCandidateStyle
+import org.fcitx.fcitx5.android.input.candidates.horizontal.HorizontalCandidateMode
+import org.fcitx.fcitx5.android.input.keyboard.LangSwitchBehavior
+import org.fcitx.fcitx5.android.input.keyboard.SpaceLongPressBehavior
+import org.fcitx.fcitx5.android.input.keyboard.SwipeSymbolDirection
 import org.fcitx.fcitx5.android.input.wp.JoystickTuningActivity
 import org.fcitx.fcitx5.android.input.wp.TouchCalibrationActivity
 import org.fcitx.fcitx5.android.input.wp.TouchCalibrationManager
@@ -49,6 +58,7 @@ class WpSettingsCategoryFragment : Fragment() {
 
     private val route: SettingsRoute.Category by lazyRoute()
     private var rootContainer: LinearLayout? = null
+    private var editingLandscapeDims = false
     private var pendingExportFormat: UserHabitExporter.ExportFormat = UserHabitExporter.ExportFormat.UNIVERSAL_TSV
 
     private val exportHabitLauncher = registerForActivityResult(
@@ -136,6 +146,55 @@ class WpSettingsCategoryFragment : Fragment() {
             .show()
     }
 
+    private fun <T> buildEnumChoiceRow(
+        ctx: android.content.Context,
+        title: String,
+        current: T,
+        entries: List<T>,
+        accent: Int,
+        onSelect: (T) -> Unit
+    ): View where T : Enum<T>, T : ManagedPreferenceEnum {
+        val d = resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).roundToInt()
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(10), 0, dp(12))
+            background = WpMetroViews.pressHighlight(accent)
+            isClickable = true
+            isFocusable = true
+        }
+        val titleTv = TextView(ctx).apply {
+            text = title
+            textSize = 16f
+            typeface = WpMetroFonts.regular(ctx)
+            setTextColor(Color.WHITE)
+        }
+        val valTv = TextView(ctx).apply {
+            text = ctx.getString(current.stringRes)
+            textSize = 13f
+            typeface = WpMetroFonts.regular(ctx)
+            setTextColor(accent)
+            setPadding(0, dp(3), 0, 0)
+        }
+        row.addView(titleTv)
+        row.addView(valTv)
+        row.setOnClickListener {
+            val labels = entries.map { ctx.getString(it.stringRes) }.toTypedArray()
+            val curIdx = entries.indexOf(current).coerceAtLeast(0)
+            AlertDialog.Builder(ctx)
+                .setTitle(title)
+                .setSingleChoiceItems(labels, curIdx) { dialog, which ->
+                    val chosen = entries[which]
+                    onSelect(chosen)
+                    valTv.text = ctx.getString(chosen.stringRes)
+                    dialog.dismiss()
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+        return row
+    }
+
     private fun renderCategory(root: LinearLayout) {
         val ctx = context ?: return
         val accent = WpMetroStyle.currentAccent()
@@ -197,7 +256,7 @@ class WpSettingsCategoryFragment : Fragment() {
                     accent
                 ) { startActivity(Intent(ctx, WpFontSettingsActivity::class.java)) })
 
-                body.addView(WpMetroViews.sectionHeader(ctx, tr("键盘外观快捷开关", "Quick Appearance Toggles"), accent, topMarginDp = 22))
+                body.addView(WpMetroViews.sectionHeader(ctx, tr("键盘外观", "Keyboard Appearance"), accent, topMarginDp = 22))
                 body.addView(WpMetroViews.toggleRow(
                     ctx,
                     tr("去除键盘底部空白垫高", "Remove bottom gesture-bar chin"),
@@ -214,22 +273,150 @@ class WpSettingsCategoryFragment : Fragment() {
                     accent
                 ) { kbd.wpHighlightEnterKey.setValue(it) }.first)
 
-                body.addView(WpMetroViews.sectionHeader(ctx, tr("尺寸、边距与候选栏", "Dimensions & Candidates"), accent, topMarginDp = 22))
-                body.addView(WpMetroViews.hubItem(
+                body.addView(WpMetroViews.toggleRow(
                     ctx,
-                    R.drawable.ic_wp_keyboard_24,
-                    tr("键盘高度、键距与按键样式", "Keyboard Height, Spacing & Keys"),
-                    tr("竖/横屏高度百分比、底部边距、数字行、键帽弹窗等全部细项", "Portrait/landscape height, margins, number row & key popups"),
+                    ctx.getString(R.string.popup_on_key_press),
+                    null,
+                    kbd.popupOnKeyPress.getValue(),
                     accent
-                ) { navigateWithAnim(SettingsRoute.VirtualKeyboard) })
+                ) { kbd.popupOnKeyPress.setValue(it) }.first)
+
+                body.addView(WpMetroViews.toggleRow(
+                    ctx,
+                    ctx.getString(R.string.keep_keyboard_letters_uppercase),
+                    null,
+                    kbd.keepLettersUppercase.getValue(),
+                    accent
+                ) { kbd.keepLettersUppercase.setValue(it) }.first)
+
+                body.addView(WpMetroViews.toggleRow(
+                    ctx,
+                    ctx.getString(R.string.expand_toolbar_by_default),
+                    null,
+                    kbd.expandToolbarByDefault.getValue(),
+                    accent
+                ) { kbd.expandToolbarByDefault.setValue(it) }.first)
+
+                body.addView(WpMetroViews.toggleRow(
+                    ctx,
+                    ctx.getString(R.string.toolbar_num_row_on_password),
+                    null,
+                    kbd.toolbarNumRowOnPassword.getValue(),
+                    accent
+                ) { kbd.toolbarNumRowOnPassword.setValue(it) }.first)
+
+                // === Dimensions & Margins (unified Portrait / Landscape switcher + Metro sliders) ===
+                body.addView(WpMetroViews.sectionHeader(ctx, tr("尺寸与边距", "Dimensions & Margins"), accent, topMarginDp = 22))
+                val orientRow = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    setPadding(0, dp(2), 0, dp(10))
+                }
+                listOf(false to ctx.getString(R.string.portrait), true to ctx.getString(R.string.landscape))
+                    .forEachIndexed { idx, (isLand, label) ->
+                        val active = editingLandscapeDims == isLand
+                        val chip = TextView(ctx).apply {
+                            text = label
+                            textSize = 13f
+                            gravity = Gravity.CENTER
+                            typeface = if (active) WpMetroFonts.semibold(ctx) else WpMetroFonts.regular(ctx)
+                            setTextColor(if (active) Color.WHITE else 0xFFA0A0A0.toInt())
+                            setPadding(dp(12), dp(7), dp(12), dp(7))
+                            background = GradientDrawable().apply {
+                                shape = GradientDrawable.RECTANGLE
+                                cornerRadius = 0f
+                                setColor(if (active) accent else 0xFF141414.toInt())
+                                setStroke(dp(1), if (active) accent else 0xFF333333.toInt())
+                            }
+                            setOnClickListener {
+                                if (editingLandscapeDims != isLand) {
+                                    editingLandscapeDims = isLand
+                                    renderCategory(root)
+                                }
+                            }
+                        }
+                        orientRow.addView(chip, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                            if (idx == 0) marginEnd = dp(8)
+                        })
+                    }
+                body.addView(orientRow)
+
+                val heightPref = if (editingLandscapeDims) kbd.keyboardHeightPercentLandscape else kbd.keyboardHeightPercent
+                val sidePref = if (editingLandscapeDims) kbd.keyboardSidePaddingLandscape else kbd.keyboardSidePadding
+                val bottomPref = if (editingLandscapeDims) kbd.keyboardBottomPaddingLandscape else kbd.keyboardBottomPadding
+                val spanPref = if (editingLandscapeDims) kbd.expandedCandidateGridSpanCountLandscape else kbd.expandedCandidateGridSpanCount
+
+                body.addView(WpMetroViews.sliderRow(
+                    ctx,
+                    ctx.getString(R.string.keyboard_height),
+                    10,
+                    90,
+                    heightPref.getValue(),
+                    "%",
+                    accent,
+                    onLiveChange = {},
+                    onCommit = { heightPref.setValue(it) }
+                ).first)
+
+                body.addView(WpMetroViews.sliderRow(
+                    ctx,
+                    ctx.getString(R.string.keyboard_side_padding),
+                    0,
+                    300,
+                    sidePref.getValue(),
+                    " dp",
+                    accent,
+                    onLiveChange = {},
+                    onCommit = { sidePref.setValue(it) }
+                ).first)
+
+                body.addView(WpMetroViews.sliderRow(
+                    ctx,
+                    ctx.getString(R.string.keyboard_bottom_padding),
+                    0,
+                    100,
+                    bottomPref.getValue(),
+                    " dp",
+                    accent,
+                    onLiveChange = {},
+                    onCommit = { bottomPref.setValue(it) }
+                ).first)
+
+                body.addView(WpMetroViews.sectionHeader(ctx, tr("候选栏与字号", "Candidates & Font Size"), accent, topMarginDp = 22))
+                body.addView(buildEnumChoiceRow(
+                    ctx,
+                    ctx.getString(R.string.horizontal_candidate_style),
+                    kbd.horizontalCandidateStyle.getValue(),
+                    HorizontalCandidateMode.entries,
+                    accent
+                ) { kbd.horizontalCandidateStyle.setValue(it) })
+
+                body.addView(buildEnumChoiceRow(
+                    ctx,
+                    ctx.getString(R.string.expanded_candidate_style),
+                    kbd.expandedCandidateStyle.getValue(),
+                    ExpandedCandidateStyle.entries,
+                    accent
+                ) { kbd.expandedCandidateStyle.setValue(it) })
+
+                body.addView(WpMetroViews.sliderRow(
+                    ctx,
+                    ctx.getString(R.string.expanded_candidate_grid_span_count),
+                    4,
+                    12,
+                    spanPref.getValue(),
+                    "",
+                    accent,
+                    onLiveChange = {},
+                    onCommit = { spanPref.setValue(it) }
+                ).first)
 
                 body.addView(WpMetroViews.hubItem(
                     ctx,
                     R.drawable.ic_wp_candidates_24,
-                    tr("候选词窗口与字号", "Candidate Bar & Font Size"),
+                    tr("候选词窗口与字号", "Candidate Window & Font Size"),
                     tr(
-                        "当前字号 ${prefs.candidates.fontSize.getValue()}sp · 网格展开样式与内边距",
-                        "Current size ${prefs.candidates.fontSize.getValue()}sp · Grid layout & padding"
+                        "当前字号 ${prefs.candidates.fontSize.getValue()}sp · 悬浮候选样式与内边距",
+                        "Current size ${prefs.candidates.fontSize.getValue()}sp · Floating candidates & padding"
                     ),
                     accent
                 ) { navigateWithAnim(SettingsRoute.CandidatesWindow) })
@@ -282,7 +469,7 @@ class WpSettingsCategoryFragment : Fragment() {
                     accent
                 ) { kbd.wpDoubleSpacePeriod.setValue(it) }.first)
 
-                body.addView(WpMetroViews.sectionHeader(ctx, tr("常用输入手势开关", "Gestures & Typing"), accent, topMarginDp = 22))
+                body.addView(WpMetroViews.sectionHeader(ctx, tr("按键与手势", "Keys & Gestures"), accent, topMarginDp = 22))
                 body.addView(WpMetroViews.toggleRow(
                     ctx,
                     tr("手指落点自动矫正", "Smart finger-landing auto correction"),
@@ -293,11 +480,32 @@ class WpSettingsCategoryFragment : Fragment() {
 
                 body.addView(WpMetroViews.toggleRow(
                     ctx,
+                    ctx.getString(R.string.expand_keypress_area),
+                    null,
+                    kbd.expandKeypressArea.getValue(),
+                    accent
+                ) { kbd.expandKeypressArea.setValue(it) }.first)
+
+                body.addView(WpMetroViews.toggleRow(
+                    ctx,
                     tr("左右滑动空格切换语言", "Swipe spacebar to switch language"),
                     tr("关闭后恢复滑动空格移动光标", "Turn off to restore spacebar cursor swipe"),
                     kbd.wpSpaceSwipeSwitchLang.getValue(),
                     accent
-                ) { kbd.wpSpaceSwipeSwitchLang.setValue(it) }.first)
+                ) {
+                    kbd.wpSpaceSwipeSwitchLang.setValue(it)
+                    renderCategory(root)
+                }.first)
+
+                if (!kbd.wpSpaceSwipeSwitchLang.getValue()) {
+                    body.addView(WpMetroViews.toggleRow(
+                        ctx,
+                        ctx.getString(R.string.space_swipe_move_cursor),
+                        null,
+                        kbd.spaceSwipeMoveCursor.getValue(),
+                        accent
+                    ) { kbd.spaceSwipeMoveCursor.setValue(it) }.first)
+                }
 
                 body.addView(WpMetroViews.toggleRow(
                     ctx,
@@ -309,6 +517,79 @@ class WpSettingsCategoryFragment : Fragment() {
                     kbd.wpNumpadSymbolStrip.getValue(),
                     accent
                 ) { kbd.wpNumpadSymbolStrip.setValue(it) }.first)
+
+                body.addView(buildEnumChoiceRow(
+                    ctx,
+                    ctx.getString(R.string.swipe_symbol_behavior),
+                    kbd.swipeSymbolDirection.getValue(),
+                    SwipeSymbolDirection.entries,
+                    accent
+                ) { kbd.swipeSymbolDirection.setValue(it) })
+
+                body.addView(WpMetroViews.sliderRow(
+                    ctx,
+                    ctx.getString(R.string.keyboard_long_press_delay),
+                    100,
+                    700,
+                    kbd.longPressDelay.getValue(),
+                    " ms",
+                    accent,
+                    onLiveChange = {},
+                    onCommit = { kbd.longPressDelay.setValue(it) }
+                ).first)
+
+                body.addView(buildEnumChoiceRow(
+                    ctx,
+                    ctx.getString(R.string.space_long_press_behavior),
+                    kbd.spaceKeyLongPressBehavior.getValue(),
+                    SpaceLongPressBehavior.entries,
+                    accent
+                ) { kbd.spaceKeyLongPressBehavior.setValue(it) })
+
+                body.addView(WpMetroViews.toggleRow(
+                    ctx,
+                    ctx.getString(R.string.reset_keyboard_on_focus_change),
+                    null,
+                    kbd.focusChangeResetKeyboard.getValue(),
+                    accent
+                ) { kbd.focusChangeResetKeyboard.setValue(it) }.first)
+
+                body.addView(WpMetroViews.toggleRow(
+                    ctx,
+                    ctx.getString(R.string.inline_suggestions),
+                    null,
+                    kbd.inlineSuggestions.getValue(),
+                    accent
+                ) { kbd.inlineSuggestions.setValue(it) }.first)
+
+                body.addView(WpMetroViews.toggleRow(
+                    ctx,
+                    ctx.getString(R.string.show_lang_switch_key),
+                    null,
+                    kbd.showLangSwitchKey.getValue(),
+                    accent
+                ) {
+                    kbd.showLangSwitchKey.setValue(it)
+                    renderCategory(root)
+                }.first)
+
+                if (kbd.showLangSwitchKey.getValue()) {
+                    body.addView(buildEnumChoiceRow(
+                        ctx,
+                        ctx.getString(R.string.lang_switch_key_behavior),
+                        kbd.langSwitchKeyBehavior.getValue(),
+                        LangSwitchBehavior.entries,
+                        accent
+                    ) { kbd.langSwitchKeyBehavior.setValue(it) })
+                }
+
+                body.addView(WpMetroViews.toggleRow(
+                    ctx,
+                    ctx.getString(R.string.show_voice_input_button),
+                    null,
+                    kbd.showVoiceInputButton.getValue(),
+                    accent
+                ) { kbd.showVoiceInputButton.setValue(it) }.first)
 
                 body.addView(WpMetroViews.sectionHeader(ctx, tr("中文手写", "Offline Chinese Handwriting"), accent, topMarginDp = 22))
                 body.addView(WpMetroViews.toggleRow(
@@ -338,15 +619,6 @@ class WpSettingsCategoryFragment : Fragment() {
                     onLiveChange = {},
                     onCommit = { kbd.wpHandwritingPauseMs.setValue(it) }
                 ).first)
-
-                body.addView(WpMetroViews.sectionHeader(ctx, tr("更多键盘行为与手势", "More Keyboard Behavior"), accent, topMarginDp = 22))
-                body.addView(WpMetroViews.hubItem(
-                    ctx,
-                    R.drawable.ic_wp_keyboard_24,
-                    tr("上滑符号、长按延迟与语音按键", "Swipe Symbols, Long-Press & Voice Key"),
-                    tr("上滑方向、长按触发时间、空格长按动作等基底键盘行为", "Long-press delay, spacebar long-press action & base keyboard options"),
-                    accent
-                ) { navigateWithAnim(SettingsRoute.VirtualKeyboard) })
             }
 
             CATEGORY_CURSOR -> {

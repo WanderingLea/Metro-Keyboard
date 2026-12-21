@@ -122,7 +122,7 @@ object WpMetroStyle {
     ) : Drawable() {
         private val density = context.resources.displayMetrics.density
         private val strokePx = 2f * density
-        private val w = (48f * density).roundToInt()
+        private val w = (50f * density).roundToInt()
         private val h = (22f * density).roundToInt()
         private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -183,15 +183,18 @@ object WpMetroStyle {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 0f
             setColor(Color.WHITE)
-            setStroke(dp(1.5f), Color.BLACK)
-            setSize(dp(14f), dp(22f))
+            setSize(dp(12f), dp(14f))
         }
-        return LayerDrawable(arrayOf(thumb))
+        return LayerDrawable(arrayOf(thumb)).apply {
+            setLayerInset(0, dp(3.5f), dp(4f), dp(3.5f), dp(4f))
+        }
     }
 
     fun applyMetroSwitchCompat(sw: SwitchCompat, @ColorInt accent: Int = currentAccent()) {
+        val d = sw.resources.displayMetrics.density
         sw.trackTintList = null
         sw.thumbTintList = null
+        sw.switchMinWidth = (50f * d).roundToInt()
         sw.trackDrawable = WpToggleTrackDrawable(sw.context, accent)
         sw.thumbDrawable = buildSwitchThumb(sw.context)
         sw.showText = false
@@ -199,8 +202,10 @@ object WpMetroStyle {
     }
 
     fun applyMetroPlatformSwitch(sw: Switch, @ColorInt accent: Int = currentAccent()) {
+        val d = sw.resources.displayMetrics.density
         sw.trackTintList = null
         sw.thumbTintList = null
+        sw.switchMinWidth = (50f * d).roundToInt()
         sw.trackDrawable = WpToggleTrackDrawable(sw.context, accent)
         sw.thumbDrawable = buildSwitchThumb(sw.context)
         sw.showText = false

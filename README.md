@@ -23,7 +23,7 @@
 
 Metro Keyboard 基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 二次开发，在 Android 上实现 Windows 10 Mobile 风格的键盘界面、虚拟光标小红点、离线中文拼音/手写输入以及深色 Metro 设置页。
 
-- **当前版本**：`0.4.0-rc.2`（Release Candidate）
+- **当前版本**：`0.4.0-rc.3`（Release Candidate）
 - **代码仓库**：[WanderingLea/Metro-Keyboard](https://github.com/WanderingLea/Metro-Keyboard)
 - **开源协议**：**GNU GPL-3.0-or-later**（[LICENSE](LICENSE)），另附非法律约束的社区政策（[AI_POLICY.md](AI_POLICY.md)）
 - **应用包名**：`org.metrokeyboard.android`（调试版为 `org.metrokeyboard.android.debug`，可与原版 fcitx5-android 共存）
@@ -75,7 +75,7 @@ Metro Keyboard 基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-
 - 摇杆与选符音：`KbdCaretJoystickLR/Up/Down`（慢速）、`KbdCaretFlickLR/Up/Down`（二段快速）、`KbdAccentPicker`（长按选符）
 
 ### 导入本地字体（`.ttf` / `.otf`）
-进入 **外观与排版 → 字体与导入**，选择本地 `.ttf` / `.otf` 文件并开启「启用自定义字体文件」即可生效；关闭开关可随时切回内置 Selawik 字体。
+进入 **外观与排版 → 字体**，选择本地 `.ttf` / `.otf` 文件并开启「启用自定义字体文件」即可生效；关闭开关可随时切回内置 Selawik 字体。
 
 ---
 
@@ -89,6 +89,7 @@ Metro Keyboard 基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-
 - [ ] **GitHub Actions 构建检查（CI）**：为 Pull Request 提供自动编译验证。
 
 ### 主题、布局与自定义
+- [ ] **其余上游二级设置页排查与 UI 统一**：进一步核验剪贴板管理、候选词窗口与字号、Fcitx5 设置等剩余上游页面，排查残留非 Metro 控件、与主菜单重复的选项，以及语音输入按键开启后对应语音输入法选择入口的归位。
 - [ ] **高度自定义主题系统**：支持自定义键盘背景图（含模糊度与暗化遮罩）、按键颜色/透明度/描边/圆角、主副字符与强调色独立配置，补齐浅色亮白与系统动态取色预设，并支持主题配置导入导出分享。
 - [ ] **单手模式与悬浮/分体布局**：参考 W10M 大屏键盘支持左/右贴边单手收窄，以及横屏/平板下的悬浮或分体排布。
 - [ ] **工具栏与按键细节自定义**：支持自定义顶部快捷栏图标增删与排序、长按选符顺序及候选栏单行显示细节。

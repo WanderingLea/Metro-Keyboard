@@ -34,7 +34,10 @@ object AppUtil {
     }
 
     fun launchMainToKeyboard(context: Context) =
-        launchMainToDest(context, SettingsRoute.VirtualKeyboard)
+        launchMainToDest(
+            context,
+            SettingsRoute.Category(org.fcitx.fcitx5.android.ui.main.WpSettingsCategoryFragment.CATEGORY_APPEARANCE)
+        )
 
     fun launchMainToInputMethodList(context: Context) =
         launchMainToDest(context, SettingsRoute.InputMethodList)

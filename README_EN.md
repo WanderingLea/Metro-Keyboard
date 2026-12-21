@@ -23,7 +23,7 @@
 
 Metro Keyboard is a fork of [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) that brings a Windows 10 Mobile styled layout, virtual cursor pointing stick, offline Chinese Pinyin & handwriting input, English keyboard with offline word hints, and a dark AMOLED Metro settings UI to Android.
 
-- **Current Version**: `0.4.0-rc.2` (Release Candidate)
+- **Current Version**: `0.4.0-rc.3` (Release Candidate)
 - **Repository**: [WanderingLea/Metro-Keyboard](https://github.com/WanderingLea/Metro-Keyboard)
 - **License**: **GNU GPL-3.0-or-later** ([LICENSE](LICENSE)) with a separate non-binding community policy ([AI_POLICY.md](AI_POLICY.md))
 - **Package Name**: `org.metrokeyboard.android` (debug builds use `org.metrokeyboard.android.debug` and can coexist with upstream fcitx5-android)
@@ -87,6 +87,7 @@ Planned features and improvements grouped by area (no fixed delivery dates):
 - [ ] **GitHub Actions Build Checks (CI)**: Automated compile checks for pull requests.
 
 ### Themes, Layout & Customization
+- [ ] **Remaining Upstream Sub-Page Audit & UI Unification**: Audit remaining upstream preference screens (Clipboard Management, Candidates Window & Font Size, Fcitx5 Settings, etc.) for legacy controls, duplicate entries, and relocating dependent options such as preferred voice input.
 - [ ] **Full Custom Theme Editor**: Custom background images (with blur and dim overlay), per-element key fill/opacity/border/corner radius, primary/secondary label and accent colors, additional light & Material You presets, and import/export sharing.
 - [ ] **One-Handed & Floating / Split Modes**: W10M-style left/right docked one-handed shrinking for large phones, plus floating or split layouts for tablets and landscape mode.
 - [ ] **Toolbar & Keycap Customization**: Reorderable quick toolbar actions, customizable long-press popup ordering, and finer candidate bar density controls.

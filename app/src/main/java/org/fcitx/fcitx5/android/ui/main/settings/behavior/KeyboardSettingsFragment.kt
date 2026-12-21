@@ -4,27 +4,18 @@
  */
 package org.fcitx.fcitx5.android.ui.main.settings.behavior
 
-import android.content.Intent
-import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceScreen
-import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceFragment
-import org.fcitx.fcitx5.android.input.wp.TouchCalibrationActivity
-import org.fcitx.fcitx5.android.input.wp.TouchCalibrationManager
-import org.fcitx.fcitx5.android.input.wp.WpJoystickSettingsActivity
-import org.fcitx.fcitx5.android.input.wp.WpSoundHapticActivity
 
 /**
- * Cleanly grouped Keyboard Layout, Calibration & Gesture settings.
- * Sound/Haptics and Cursor Pointing Stick live in their dedicated WP Metro pages for clarity.
+ * Fallback base keyboard settings screen (all Metro & core keyboard options now live natively
+ * inside WpSettingsCategoryFragment's Appearance & Input categories with zero duplication).
  */
 class KeyboardSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance().keyboard) {
 
-    private var calibrationPref: Preference? = null
-
-    // Keys managed in dedicated WpSoundHapticActivity / WpJoystickSettingsActivity
+    // All keys managed in our unified Metro category pages / dedicated activities (zero duplicates)
     private val movedKeys = setOf(
         "haptic_on_keypress",
         "haptic_on_long_press",
@@ -49,7 +40,22 @@ class KeyboardSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
         "wp_joystick_arrow_outline",
         "wp_joystick_stage2_extra",
         "wp_joystick_anim_mode",
-        "wp_joystick_anim_duration"
+        "wp_joystick_anim_duration",
+        "wp_composing_cursor_at_end",
+        "wp_joystick_move_composing",
+        "wp_joystick_move_selection",
+        "wp_joystick_double_tap_selection",
+        "wp_keyboard_handwriting",
+        "wp_handwriting_auto_commit",
+        "wp_handwriting_pause_ms",
+        "wp_english_auto_cap",
+        "wp_double_space_period",
+        "wp_numpad_symbol_strip",
+        "wp_highlight_enter_key",
+        "wp_remove_bottom_inset",
+        "wp_custom_font_enabled",
+        "wp_touch_calibration",
+        "wp_space_swipe_switch_lang"
     )
 
     private val sizeKeys = setOf(
@@ -85,42 +91,9 @@ class KeyboardSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
                 screen.addPreference(this)
             }
 
-        // 1. Quick links to dedicated WP Metro sub-pages
-        val quickCat = addCategory(org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "快捷入口", "Quick Links"))
-        quickCat.addPreference(Preference(ctx).apply {
-            key = "link_sound_haptic"
-            title = org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "声音与触感", "Sound & Haptics")
-            summary = org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "按键音效包、自定义导入与振动反馈", "Sound packs, import & haptics")
-            isIconSpaceReserved = false
-            setOnPreferenceClickListener {
-                startActivity(Intent(ctx, WpSoundHapticActivity::class.java))
-                true
-            }
-        })
-        quickCat.addPreference(Preference(ctx).apply {
-            key = "link_joystick"
-            title = org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "光标小红点", "Pointing Stick")
-            summary = org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "锚点、触发半径、箭头与配色", "Anchor, radius, arrows & colors")
-            isIconSpaceReserved = false
-            setOnPreferenceClickListener {
-                startActivity(Intent(ctx, WpJoystickSettingsActivity::class.java))
-                true
-            }
-        })
-        calibrationPref = Preference(ctx).apply {
-            key = "wp_run_calibration_action"
-            setTitle(R.string.wp_run_calibration)
-            summary = TouchCalibrationManager.statusSummary(ctx)
-            isIconSpaceReserved = false
-            setOnPreferenceClickListener {
-                startActivity(Intent(ctx, TouchCalibrationActivity::class.java))
-                true
-            }
-        }.also { quickCat.addPreference(it) }
-
-        val layoutCat = addCategory("键盘尺寸与候选样式")
-        val gestureCat = addCategory("矫正、手势与按键行为")
-        val displayCat = addCategory("显示与辅助功能")
+        val layoutCat = addCategory(org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "键盘尺寸与候选样式", "Dimensions & Candidates"))
+        val gestureCat = addCategory(org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "手势与按键行为", "Gestures & Keys"))
+        val displayCat = addCategory(org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "显示与辅助功能", "Display & Assistance"))
 
         existing.forEach { pref ->
             val k = pref.key ?: ""
@@ -132,10 +105,5 @@ class KeyboardSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
                 else -> displayCat.addPreference(pref)
             }
         }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        calibrationPref?.summary = TouchCalibrationManager.statusSummary()
     }
 }

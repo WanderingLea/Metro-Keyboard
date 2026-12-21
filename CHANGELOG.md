@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.4.0-rc.3 (Release Candidate)
+
+### Changes since v0.4.0-rc.2
+- **Virtual Keyboard Settings Consolidation & Native Metro UI Migration**:
+  - Audited the legacy `虚拟键盘` (`KeyboardSettingsFragment`) page: removed 18 duplicated entries and migrated all 17 unique base settings into their home Metro categories using pure-black AMOLED native Metro controls (`WpMetroToggle`, native sliders, choice dialogs, and Portrait/Landscape switchers).
+  - **外观与排版 (`Appearance & Layout`)**: integrated key-press popup, keep letters uppercase, expand toolbar by default, password numeric row, independent Portrait/Landscape keyboard height & margin sliders, horizontal/expanded candidate styles, and expanded grid column count.
+  - **输入与手势 (`Input & Gestures`)**: integrated expand keypress area, swipe space to move cursor, swipe symbol direction, long-press delay (`100–700 ms`), spacebar long-press behavior, reset keyboard on focus change, inline autofill suggestions, language switch key & behavior, and voice input button.
+  - Redirected the quick-bar keyboard settings shortcut to **外观与排版** and cleaned up legacy duplicates in `KeyboardSettingsFragment`.
+- **Upstream `SwitchCompat` Proportions Fix**:
+  - Fixed `SwitchCompat` / `Switch` minimum track width (`switchMinWidth = 50dp`) in `WpMetroStyle` so switches in remaining upstream preference screens match `WpMetroToggle` (`50dp × 22dp`) instead of squishing into squares.
+
 ## v0.4.0-rc.2 (Hotfix)
 
 ### Changes since v0.4.0-rc.1

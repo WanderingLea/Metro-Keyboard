@@ -7,12 +7,14 @@ package org.fcitx.fcitx5.android.input.keyboard
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -22,6 +24,7 @@ import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.InputFeedbacks
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.theme.Theme
+import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.input.picker.PickerWindow
 import org.fcitx.fcitx5.android.input.popup.PopupAction
 import org.fcitx.fcitx5.android.input.wp.WpMetroFonts
@@ -143,16 +146,33 @@ class NumberKeyboard(
     }
 
     private fun attachLeftSymbolRoller(ctx: Context, theme: Theme) {
+        // Hide the 3 placeholder keys in rows 0..2 col 0 so they never peek through the key seams
+        // or intercept touch events underneath the roller.
+        for (rowIdx in 0..2) {
+            keyRows.getOrNull(rowIdx)?.getChildAt(0)?.apply {
+                visibility = View.INVISIBLE
+                isClickable = false
+                isEnabled = false
+            }
+        }
+
         val accent = WpMetroStyle.currentAccent()
         val isDark = theme.isDark
-        // Match the surrounding alternative function key tiles (#4C4C4C on W10M Dark, #C6C6C6 on Light),
-        // composited onto an opaque keyboard canvas so underlying keys never bleed through translucent themes.
-        val opaqueCanvas = ColorUtils.setAlphaComponent(theme.keyboardColor, 0xFF)
-        val stripBg = ColorUtils.compositeColors(theme.altKeyBackgroundColor, opaqueCanvas)
+        val themePrefs = ThemeManager.prefs
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val hMargin = dp(
+            (if (landscape) themePrefs.keyHorizontalMarginLandscape else themePrefs.keyHorizontalMargin).getValue()
+        )
+        val vMargin = dp(
+            (if (landscape) themePrefs.keyVerticalMarginLandscape else themePrefs.keyVerticalMargin).getValue()
+        )
+        val cornerRadiusPx = if (theme.isWindowsPhone) 0f else dp(themePrefs.keyRadius.getValue().toFloat())
+
+        // Match the exact alternative function key color & optional border stroke of surrounding keys (ABC / ⌫ / ␣ / !?#)
+        val stripBg = theme.altKeyBackgroundColor
         val textColor = theme.altKeyTextColor
         val dividerColor = ColorUtils.setAlphaComponent(textColor, if (isDark) 46 else 48)
         val pressedColor = ColorUtils.setAlphaComponent(accent, if (isDark) 160 else 100)
-        val inset = dp(2)
 
         val column = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -204,23 +224,45 @@ class NumberKeyboard(
             setFadingEdgeLength(dp(14))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 0f
+                cornerRadius = cornerRadiusPx
                 setColor(stripBg)
+                if (themePrefs.keyBorder.getValue() && themePrefs.keyBorderStroke.getValue()) {
+                    setStroke(dp(1), theme.keyShadowColor)
+                }
             }
-            addView(column, android.widget.FrameLayout.LayoutParams(
-                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT
+            clipToOutline = cornerRadiusPx > 0f
+            addView(column, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
             ))
+        }
+
+        // Outer slot matches the exact 0.18 x 0.75 cell grid of rows 0..2 col 0 with ZERO ConstraintLayout margins;
+        // inset the roller inside via FrameLayout margins = (hMargin, vMargin, hMargin, vMargin) so all 4 seams
+        // align pixel-for-pixel with ABC below and 1 / 4 / 7 on the right.
+        val slotWrapper = FrameLayout(ctx).apply {
+            addView(
+                roller,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                ).apply {
+                    setMargins(hMargin, vMargin, hMargin, vMargin)
+                }
+            )
         }
 
         val lp = ConstraintLayout.LayoutParams(0, 0).apply {
             startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+            endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+            horizontalBias = 0f
             topToTop = ConstraintLayout.LayoutParams.PARENT_ID
+            bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+            verticalBias = 0f
             matchConstraintPercentWidth = 0.18f
             matchConstraintPercentHeight = 0.75f
-            setMargins(inset, inset, inset, inset)
         }
-        addView(roller, lp)
+        addView(slotWrapper, lp)
         symbolStripScroll = roller
     }
 

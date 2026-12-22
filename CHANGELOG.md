@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.4.0-rc.8 (Release Candidate)
+
+### Changes since v0.4.0-rc.7
+- **Numpad Scrollable Symbol Strip Seam Alignment (`NumberKeyboard`)**:
+  - Replaced `ConstraintLayout` margins on the left scrollable symbol strip with a zero-margin `0.18 × 0.75` grid wrapper and inner margins matching the active theme's `keyHorizontalMargin` / `keyVerticalMargin` (portrait & landscape) and `keyRadius`, while hiding the 3 underlying placeholder keys.
+  - All four seams of the symbol strip now align pixel-for-pixel with `ABC` below and `1 / 4 / 7` on the right, using `theme.altKeyBackgroundColor` directly for identical tile appearance across themes.
+
 ## v0.4.0-rc.7 (Release Candidate)
 
 ### Changes since v0.4.0-rc.6

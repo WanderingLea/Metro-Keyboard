@@ -23,7 +23,7 @@
 
 Metro Keyboard 基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 二次开发，在 Android 上实现 Windows 10 Mobile 风格的键盘界面、虚拟光标小红点、离线中文拼音/手写输入以及深色 Metro 设置页。
 
-- **当前版本**：`0.4.0-rc.7`（Release Candidate）
+- **当前版本**：`0.4.0-rc.8`（Release Candidate）
 - **代码仓库**：[WanderingLea/Metro-Keyboard](https://github.com/WanderingLea/Metro-Keyboard)
 - **开源协议**：**GNU GPL-3.0-or-later**（[LICENSE](LICENSE)），另附非法律约束的社区政策（[AI_POLICY.md](AI_POLICY.md)）
 - **应用包名**：`org.metrokeyboard.android`（调试版为 `org.metrokeyboard.android.debug`，可与原版 fcitx5-android 共存）

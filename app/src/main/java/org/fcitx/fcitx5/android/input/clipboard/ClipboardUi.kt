@@ -37,10 +37,16 @@ class ClipboardUi(override val ctx: Context, private val theme: Theme) : Ui {
 
     val emptyUi = ClipboardInstructionUi.Empty(ctx, theme)
 
+    val splitUi = ClipboardSplitUi(ctx, theme)
+
+    private var inSplitMode = false
+    private var lastListState: ClipboardStateMachine.State = ClipboardStateMachine.State.Normal
+
     val viewAnimator =  view(::ViewAnimator) {
         add(recyclerView, lParams(matchParent, matchParent))
         add(emptyUi.root, lParams(matchParent, matchParent))
         add(enableUi.root, lParams(matchParent, matchParent))
+        add(splitUi.root, lParams(matchParent, matchParent))
     }
 
     private val keyBorder by ThemeManager.prefs.keyBorder
@@ -65,7 +71,22 @@ class ClipboardUi(override val ctx: Context, private val theme: Theme) : Ui {
         deleteAllButton.visibility = if (enabled) View.VISIBLE else View.INVISIBLE
     }
 
+    fun enterSplitMode(entry: org.fcitx.fcitx5.android.data.clipboard.db.ClipboardEntry) {
+        inSplitMode = true
+        splitUi.bindEntry(entry)
+        viewAnimator.displayedChild = 3
+        setDeleteButtonShown(false)
+    }
+
+    fun exitSplitMode() {
+        if (!inSplitMode) return
+        inSplitMode = false
+        switchUiByState(lastListState)
+    }
+
     fun switchUiByState(state: ClipboardStateMachine.State) {
+        lastListState = state
+        if (inSplitMode) return
         Timber.d("Switch clipboard to $state")
         if (!disableAnimation)
             TransitionManager.beginDelayedTransition(root, Fade().apply { duration = 100L })

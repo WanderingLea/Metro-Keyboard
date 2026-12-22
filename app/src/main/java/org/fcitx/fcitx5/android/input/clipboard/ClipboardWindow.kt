@@ -127,6 +127,10 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
                 service.commitText(entry.text)
                 if (clipboardReturnAfterPaste) windowManager.attachWindow(KeyboardWindow)
             }
+
+            override fun onSplit(entry: ClipboardEntry) {
+                ui.enterSplitMode(entry)
+            }
         }
     }
 
@@ -167,6 +171,28 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
                 service.lifecycleScope.launch {
                     promptDeleteAll(ClipboardManager.haveUnpinned())
                 }
+            }
+            splitUi.onCommit = { text ->
+                service.commitText(text)
+                exitSplitMode()
+                if (clipboardReturnAfterPaste) windowManager.attachWindow(KeyboardWindow)
+            }
+            splitUi.onCopy = { text ->
+                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                cm?.setPrimaryClip(android.content.ClipData.newPlainText("Metro Keyboard", text))
+                android.widget.Toast.makeText(
+                    context,
+                    org.fcitx.fcitx5.android.input.wp.WpL10n.t(context, "已复制所选内容", "Copied selection"),
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+                exitSplitMode()
+            }
+            splitUi.onEdit = { entry ->
+                exitSplitMode()
+                AppUtil.launchClipboardEdit(context, entry.id)
+            }
+            splitUi.onClose = {
+                exitSplitMode()
             }
         }
     }
@@ -243,6 +269,14 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
                     rightMargin = hMargin
                     bottomMargin = vMargin
                 }
+                if (theme.isWindowsPhone) {
+                    view.background = android.graphics.drawable.GradientDrawable().apply {
+                        shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                        cornerRadius = 0f
+                        setColor(if (theme.isDark) 0xFF141414.toInt() else 0xFFF2F2F2.toInt())
+                        setStroke(snackbarCtx.dp(1), theme.accentKeyBackgroundColor)
+                    }
+                }
                 ((view as FrameLayout).getChildAt(0) as SnackbarContentLayout).apply {
                     messageView.letterSpacing = 0f
                     actionView.letterSpacing = 0f
@@ -277,6 +311,7 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
     }
 
     override fun onDetached() {
+        ui.exitSplitMode()
         clipboardEnabledPref.unregisterOnChangeListener(clipboardEnabledListener)
         adapter.onDetached()
         adapterSubmitJob?.cancel()

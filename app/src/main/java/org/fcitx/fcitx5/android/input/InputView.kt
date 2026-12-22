@@ -9,14 +9,17 @@ import android.annotation.SuppressLint
 import android.content.res.Configuration
 import android.graphics.Point
 import android.os.Build
+import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InlineSuggestionsResponse
 import android.widget.ImageView
+import android.widget.LinearLayout
 import androidx.annotation.Keep
 import androidx.annotation.RequiresApi
 import androidx.core.view.updateLayoutParams
+import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.CapabilityFlags
 import org.fcitx.fcitx5.android.core.FcitxEvent
 import org.fcitx.fcitx5.android.daemon.FcitxConnection
@@ -26,6 +29,8 @@ import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceProvider
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.input.bar.KawaiiBarComponent
+import org.fcitx.fcitx5.android.input.bar.ui.ToolButton
+import org.fcitx.fcitx5.android.input.wp.WpL10n
 import org.fcitx.fcitx5.android.input.broadcast.InputBroadcaster
 import org.fcitx.fcitx5.android.input.broadcast.PreeditEmptyStateComponent
 import org.fcitx.fcitx5.android.input.broadcast.PunctuationComponent
@@ -82,17 +87,48 @@ class InputView(
 
     private val placeholderOnClickListener = OnClickListener { }
 
-    // use clickable view as padding, so MotionEvent can be split to padding view and keyboard view
-    private val leftPaddingSpace = view(::View) {
+    // Left & right padding spaces also host W10M OneHandedGutter controls when one-handed mode is active.
+    private val leftPaddingSpace = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
         setOnClickListener(placeholderOnClickListener)
     }
-    private val rightPaddingSpace = view(::View) {
+    private val rightPaddingSpace = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
         setOnClickListener(placeholderOnClickListener)
     }
     private val bottomPaddingSpace = view(::View) {
         // height as keyboardBottomPadding
         // bottomMargin as WindowInsets (Navigation Bar) offset
         setOnClickListener(placeholderOnClickListener)
+    }
+
+    private fun makeGutterButton(iconRes: Int, descZh: String, descEn: String, onClick: () -> Unit): ToolButton =
+        ToolButton(context, iconRes, theme).apply {
+            contentDescription = WpL10n.t(context, descZh, descEn)
+            setOnClickListener { onClick() }
+        }
+
+    private val leftGutterExpandBtn by lazy {
+        makeGutterButton(R.drawable.ic_wp_expand_full_24, "恢复全宽键盘", "Expand to full width") {
+            internalPrefs.wpOneHandedMode.setValue(0)
+        }
+    }
+    private val leftGutterDockBtn by lazy {
+        makeGutterButton(R.drawable.ic_wp_dock_left_24, "切换为靠左单手", "Dock keyboard left") {
+            internalPrefs.wpOneHandedMode.setValue(1)
+        }
+    }
+    private val rightGutterExpandBtn by lazy {
+        makeGutterButton(R.drawable.ic_wp_expand_full_24, "恢复全宽键盘", "Expand to full width") {
+            internalPrefs.wpOneHandedMode.setValue(0)
+        }
+    }
+    private val rightGutterDockBtn by lazy {
+        makeGutterButton(R.drawable.ic_wp_dock_right_24, "切换为靠右单手", "Dock keyboard right") {
+            internalPrefs.wpOneHandedMode.setValue(2)
+        }
     }
 
     private val scope = DynamicScope()
@@ -131,6 +167,7 @@ class InputView(
     }
 
     private val keyboardPrefs = AppPrefs.getInstance().keyboard
+    private val internalPrefs = AppPrefs.getInstance().internal
 
     private val focusChangeResetKeyboard by keyboardPrefs.focusChangeResetKeyboard
 
@@ -152,6 +189,7 @@ class InputView(
         keyboardBottomPadding,
         keyboardBottomPaddingLandscape,
         keyboardHeightPercentBase,
+        internalPrefs.wpOneHandedMode,
     )
 
     private val keyboardHeightPx: Int
@@ -237,12 +275,12 @@ class InputView(
                 topOfParent()
                 centerHorizontally()
             })
-            add(leftPaddingSpace, lParams {
+            add(leftPaddingSpace, lParams(0, 0) {
                 below(kawaiiBar.view)
                 startOfParent()
                 bottomOfParent()
             })
-            add(rightPaddingSpace, lParams {
+            add(rightPaddingSpace, lParams(0, 0) {
                 below(kawaiiBar.view)
                 endOfParent()
                 bottomOfParent()
@@ -278,6 +316,27 @@ class InputView(
 
         keyboardPrefs.registerOnChangeListener(onKeyboardSizeChangeListener)
         advancedPrefs.registerOnChangeListener(onKeyboardSizeChangeListener)
+        internalPrefs.registerOnChangeListener(onKeyboardSizeChangeListener)
+    }
+
+    private fun populateOneHandedGutter(
+        gutter: LinearLayout,
+        expandBtn: ToolButton,
+        flipBtn: ToolButton,
+        active: Boolean
+    ) {
+        gutter.removeAllViews()
+        if (!active) {
+            gutter.background = null
+            return
+        }
+        val dimmerColor = if (theme.isDark) 0xFF141414.toInt() else 0xFFC8C8C8.toInt()
+        gutter.setBackgroundColor(dimmerColor)
+        val btnSize = dp(44)
+        gutter.addView(expandBtn, LinearLayout.LayoutParams(btnSize, btnSize).apply {
+            bottomMargin = dp(18)
+        })
+        gutter.addView(flipBtn, LinearLayout.LayoutParams(btnSize, btnSize))
     }
 
     private fun updateKeyboardSize() {
@@ -306,34 +365,54 @@ class InputView(
             }
         }
         val sidePadding = keyboardSidePaddingPx
-        if (sidePadding == 0) {
-            // hide side padding space views when unnecessary
+        val oneHanded = internalPrefs.wpOneHandedMode.getValue()
+        val gutterPx = if (oneHanded != 0) {
+            (resources.displayMetrics.widthPixels * 0.19f).toInt().coerceIn(dp(56), dp(96))
+        } else 0
+
+        val leftW = when (oneHanded) {
+            2 -> gutterPx // Right-handed: gutter on left
+            else -> sidePadding
+        }
+        val rightW = when (oneHanded) {
+            1 -> gutterPx // Left-handed: gutter on right
+            else -> sidePadding
+        }
+
+        populateOneHandedGutter(leftPaddingSpace, leftGutterExpandBtn, leftGutterDockBtn, oneHanded == 2)
+        populateOneHandedGutter(rightPaddingSpace, rightGutterExpandBtn, rightGutterDockBtn, oneHanded == 1)
+
+        if (leftW == 0) {
             leftPaddingSpace.visibility = GONE
-            rightPaddingSpace.visibility = GONE
-            windowManager.view.updateLayoutParams<LayoutParams> {
-                startToEnd = unset
-                endToStart = unset
-                startOfParent()
-                endOfParent()
-            }
         } else {
             leftPaddingSpace.visibility = VISIBLE
+            leftPaddingSpace.updateLayoutParams { width = leftW }
+        }
+        if (rightW == 0) {
+            rightPaddingSpace.visibility = GONE
+        } else {
             rightPaddingSpace.visibility = VISIBLE
-            leftPaddingSpace.updateLayoutParams {
-                width = sidePadding
-            }
-            rightPaddingSpace.updateLayoutParams {
-                width = sidePadding
-            }
-            windowManager.view.updateLayoutParams<LayoutParams> {
+            rightPaddingSpace.updateLayoutParams { width = rightW }
+        }
+
+        windowManager.view.updateLayoutParams<LayoutParams> {
+            if (leftW == 0) {
+                startToEnd = unset
+                startOfParent()
+            } else {
                 startToStart = unset
-                endToEnd = unset
                 startToEndOf(leftPaddingSpace)
+            }
+            if (rightW == 0) {
+                endToStart = unset
+                endOfParent()
+            } else {
+                endToEnd = unset
                 endToStartOf(rightPaddingSpace)
             }
         }
-        preedit.ui.root.setPadding(sidePadding, 0, sidePadding, 0)
-        kawaiiBar.view.setPadding(sidePadding, 0, sidePadding, 0)
+        preedit.ui.root.setPadding(leftW, 0, rightW, 0)
+        kawaiiBar.view.setPadding(leftW, 0, rightW, 0)
     }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
@@ -401,6 +480,7 @@ class InputView(
     }
 
     override fun onDetachedFromWindow() {
+        internalPrefs.unregisterOnChangeListener(onKeyboardSizeChangeListener)
         advancedPrefs.unregisterOnChangeListener(onKeyboardSizeChangeListener)
         keyboardPrefs.unregisterOnChangeListener(onKeyboardSizeChangeListener)
         // clear DynamicScope, implies that InputView should not be attached again after detached.

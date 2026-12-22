@@ -28,9 +28,11 @@ import org.fcitx.fcitx5.android.input.dependency.theme
 import org.fcitx.fcitx5.android.input.editorinfo.EditorInfoWindow
 import org.fcitx.fcitx5.android.input.status.StatusAreaEntry.Android.Type.InputMethod
 import org.fcitx.fcitx5.android.input.status.StatusAreaEntry.Android.Type.Keyboard
+import org.fcitx.fcitx5.android.input.status.StatusAreaEntry.Android.Type.OneHanded
 import org.fcitx.fcitx5.android.input.status.StatusAreaEntry.Android.Type.Plugins
 import org.fcitx.fcitx5.android.input.status.StatusAreaEntry.Android.Type.ReloadConfig
 import org.fcitx.fcitx5.android.input.status.StatusAreaEntry.Android.Type.ThemeList
+import org.fcitx.fcitx5.android.input.keyboard.KeyboardWindow
 import org.fcitx.fcitx5.android.input.wp.WpL10n
 import org.fcitx.fcitx5.android.input.wp.WpPluginManagerActivity
 import org.fcitx.fcitx5.android.plugin.MetroPluginManager
@@ -60,12 +62,19 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
 
     private val editorInfoInspector by AppPrefs.getInstance().internal.editorInfoInspector
 
-    private val staticEntries by lazy {
-        arrayOf(
+    private fun buildStaticEntries(): Array<StatusAreaEntry> {
+        val oneHandedActive = AppPrefs.getInstance().internal.wpOneHandedMode.getValue() != 0
+        return arrayOf(
             StatusAreaEntry.Android(
                 context.getString(R.string.theme),
                 R.drawable.ic_baseline_palette_24,
                 ThemeList
+            ),
+            StatusAreaEntry.Android(
+                WpL10n.t(context, "单手模式", "One-Handed"),
+                R.drawable.ic_wp_one_handed_24,
+                OneHanded,
+                active = oneHandedActive
             ),
             StatusAreaEntry.Android(
                 context.getString(R.string.input_method_options),
@@ -162,6 +171,12 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
                         }
                         Keyboard -> AppUtil.launchMainToKeyboard(context)
                         ThemeList -> AppUtil.launchMainToThemeList(context)
+                        OneHanded -> {
+                            val pref = AppPrefs.getInstance().internal.wpOneHandedMode
+                            val cur = pref.getValue()
+                            pref.setValue(if (cur == 0) 2 else 0)
+                            windowManager.attachWindow(KeyboardWindow)
+                        }
                         Plugins -> {
                             runCatching {
                                 context.startActivity(
@@ -206,7 +221,7 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
             )
         }.toTypedArray()
         adapter.entries = arrayOf(
-            *staticEntries,
+            *buildStaticEntries(),
             *pluginEntries,
             *Array(actions.size) { StatusAreaEntry.fromAction(actions[it]) }
         )

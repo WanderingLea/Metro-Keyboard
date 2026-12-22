@@ -22,12 +22,14 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.core.RawConfig
 import org.fcitx.fcitx5.android.data.pinyin.UserHabitExporter
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceEnum
@@ -57,8 +59,14 @@ import kotlin.math.roundToInt
 class WpSettingsCategoryFragment : Fragment() {
 
     private val route: SettingsRoute.Category by lazyRoute()
+    private val viewModel: MainViewModel by activityViewModels()
     private var rootContainer: LinearLayout? = null
+    private var langPanelHost: LinearLayout? = null
     private var editingLandscapeDims = false
+    private var selectedInputLangTab = 0 // 0 = Chinese (Pinyin), 1 = English (androidkeyboard)
+    private var pinyinCfg: RawConfig? = null
+    private var englishCfg: RawConfig? = null
+    private var imConfigsLoaded = false
     private var pendingExportFormat: UserHabitExporter.ExportFormat = UserHabitExporter.ExportFormat.UNIVERSAL_TSV
 
     private val exportHabitLauncher = registerForActivityResult(
@@ -115,12 +123,441 @@ class WpSettingsCategoryFragment : Fragment() {
             insets
         }
         renderCategory(box)
+        loadInputMethodConfigsIfNeeded()
         return scroll
     }
 
     override fun onResume() {
         super.onResume()
         rootContainer?.let { renderCategory(it) }
+        loadInputMethodConfigsIfNeeded()
+    }
+
+    private fun loadInputMethodConfigsIfNeeded() {
+        if (route.id != CATEGORY_INPUT) return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val (py, en) = runCatching {
+                viewModel.fcitx.runOnReady {
+                    val pyCfg = runCatching { getImConfig("pinyin").findByName("cfg") }.getOrNull()
+                    val enCfg = runCatching { getImConfig("keyboard-us").findByName("cfg") }.getOrNull()
+                    pyCfg to enCfg
+                }
+            }.getOrDefault(null to null)
+            if (!isAdded) return@launch
+            pinyinCfg = py
+            englishCfg = en
+            imConfigsLoaded = true
+            langPanelHost?.let { renderInputLanguagePanel(it) }
+        }
+    }
+
+    private fun savePinyinCfg() {
+        val cfg = pinyinCfg ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            runCatching { viewModel.fcitx.runOnReady { setImConfig("pinyin", cfg) } }
+        }
+    }
+
+    private fun saveEnglishCfg() {
+        val cfg = englishCfg ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            runCatching { viewModel.fcitx.runOnReady { setImConfig("keyboard-us", cfg) } }
+        }
+    }
+
+    private fun cfgBool(cfg: RawConfig?, key: String, def: Boolean): Boolean =
+        cfg?.findByName(key)?.value?.equals("True", ignoreCase = true) ?: def
+
+    private fun setCfgBool(cfg: RawConfig?, key: String, value: Boolean) {
+        cfg?.getOrCreate(key)?.value = if (value) "True" else "False"
+    }
+
+    private fun cfgInt(cfg: RawConfig?, key: String, def: Int): Int =
+        cfg?.findByName(key)?.value?.toIntOrNull() ?: def
+
+    private fun setCfgInt(cfg: RawConfig?, key: String, value: Int) {
+        cfg?.getOrCreate(key)?.value = value.toString()
+    }
+
+    private fun cfgFuzzyBool(cfg: RawConfig?, key: String, def: Boolean): Boolean =
+        cfg?.findByName("Fuzzy")?.findByName(key)?.value?.equals("True", ignoreCase = true) ?: def
+
+    private fun setCfgFuzzyBool(cfg: RawConfig?, key: String, value: Boolean) {
+        cfg?.getOrCreate("Fuzzy")?.getOrCreate(key)?.value = if (value) "True" else "False"
+    }
+
+    private fun cfgFuzzyStr(cfg: RawConfig?, key: String, def: String): String =
+        cfg?.findByName("Fuzzy")?.findByName(key)?.value ?: def
+
+    private fun setCfgFuzzyStr(cfg: RawConfig?, key: String, value: String) {
+        cfg?.getOrCreate("Fuzzy")?.getOrCreate(key)?.value = value
+    }
+
+    private fun buildActionRow(
+        ctx: android.content.Context,
+        title: String,
+        summary: String?,
+        accent: Int,
+        onClick: () -> Unit
+    ): View {
+        val d = resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).roundToInt()
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(10), 0, dp(12))
+            background = WpMetroViews.pressHighlight(accent)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onClick() }
+        }
+        row.addView(TextView(ctx).apply {
+            text = title
+            textSize = 16f
+            typeface = WpMetroFonts.regular(ctx)
+            setTextColor(Color.WHITE)
+        })
+        if (!summary.isNullOrBlank()) {
+            row.addView(TextView(ctx).apply {
+                text = summary
+                textSize = 13f
+                typeface = WpMetroFonts.regular(ctx)
+                setTextColor(accent)
+                setPadding(0, dp(3), 0, 0)
+            })
+        }
+        return row
+    }
+
+    private data class FuzzyOption(val key: String, val zh: String, val en: String, val defaultVal: Boolean)
+
+    private val fuzzyOptions = listOf(
+        FuzzyOption("VE_UE", "ue → ve（约/略等）", "ue → ve", true),
+        FuzzyOption("NG_GN", "常见拼写纠错（ng / gn）", "Common typo (ng / gn)", true),
+        FuzzyOption("Inner", "内部分词（xian → xi'an）", "Inner segment (xian → xi'an)", true),
+        FuzzyOption("InnerShort", "短拼内部分词（qie → qi'e）", "Short inner segment (qie → qi'e)", true),
+        FuzzyOption("PartialFinal", "部分韵母匹配（e → en/eng/ei）", "Partial finals (e → en/eng/ei)", true),
+        FuzzyOption("C_CH", "c ↔ ch（平翘舌）", "c ↔ ch", false),
+        FuzzyOption("S_SH", "s ↔ sh（平翘舌）", "s ↔ sh", false),
+        FuzzyOption("Z_ZH", "z ↔ zh（平翘舌）", "z ↔ zh", false),
+        FuzzyOption("F_H", "f ↔ h", "f ↔ h", false),
+        FuzzyOption("L_N", "l ↔ n", "l ↔ n", false),
+        FuzzyOption("L_R", "l ↔ r", "l ↔ r", false),
+        FuzzyOption("AN_ANG", "an ↔ ang（前后鼻音）", "an ↔ ang", false),
+        FuzzyOption("EN_ENG", "en ↔ eng（前后鼻音）", "en ↔ eng", false),
+        FuzzyOption("IN_ING", "in ↔ ing（前后鼻音）", "in ↔ ing", false),
+        FuzzyOption("IAN_IANG", "ian ↔ iang", "ian ↔ iang", false),
+        FuzzyOption("UAN_UANG", "uan ↔ uang", "uan ↔ uang", false),
+        FuzzyOption("V_U", "u ↔ v", "u ↔ v", false),
+        FuzzyOption("U_OU", "u ↔ ou", "u ↔ ou", false)
+    )
+
+    private fun showFuzzyPinyinDialog(ctx: android.content.Context, host: LinearLayout) {
+        val cfg = pinyinCfg ?: return
+        val labels = fuzzyOptions.map { WpL10n.t(ctx, it.zh, it.en) }.toTypedArray()
+        val checked = BooleanArray(fuzzyOptions.size) { idx ->
+            val opt = fuzzyOptions[idx]
+            cfgFuzzyBool(cfg, opt.key, opt.defaultVal)
+        }
+        AlertDialog.Builder(ctx)
+            .setTitle(WpL10n.t(ctx, "模糊音与拼写容错", "Fuzzy Pinyin"))
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                checked[which] = isChecked
+            }
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                fuzzyOptions.forEachIndexed { idx, opt ->
+                    setCfgFuzzyBool(cfg, opt.key, checked[idx])
+                }
+                savePinyinCfg()
+                renderInputLanguagePanel(host)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun renderInputLanguagePanel(host: LinearLayout) {
+        val ctx = context ?: return
+        val accent = WpMetroStyle.currentAccent()
+        val d = resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).roundToInt()
+        fun tr(zh: String, en: String) = WpL10n.t(ctx, zh, en)
+        val kbd = AppPrefs.getInstance().keyboard
+
+        host.removeAllViews()
+
+        // Crisp 2-tab WP Metro switcher: 中文 | 英文
+        val tabRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(2), 0, dp(10))
+        }
+        listOf(0 to tr("中文（拼音）", "Chinese (Pinyin)"), 1 to tr("英文", "English"))
+            .forEachIndexed { idx, (tabId, label) ->
+                val active = selectedInputLangTab == tabId
+                val chip = TextView(ctx).apply {
+                    text = label
+                    textSize = 13.5f
+                    gravity = Gravity.CENTER
+                    typeface = if (active) WpMetroFonts.semibold(ctx) else WpMetroFonts.regular(ctx)
+                    setTextColor(if (active) Color.WHITE else 0xFFA0A0A0.toInt())
+                    setPadding(dp(12), dp(8), dp(12), dp(8))
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = 0f
+                        setColor(if (active) accent else 0xFF141414.toInt())
+                        setStroke(dp(1), if (active) accent else 0xFF333333.toInt())
+                    }
+                    setOnClickListener {
+                        if (selectedInputLangTab != tabId) {
+                            selectedInputLangTab = tabId
+                            renderInputLanguagePanel(host)
+                        }
+                    }
+                }
+                tabRow.addView(chip, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (idx == 0) marginEnd = dp(8)
+                })
+            }
+        host.addView(tabRow)
+
+        if (selectedInputLangTab == 0) {
+            // === Chinese (Pinyin) Tab ===
+            val py = pinyinCfg
+            if (py != null) {
+                host.addView(WpMetroViews.toggleRow(
+                    ctx,
+                    tr("显示英文候选", "Show English candidates"),
+                    null,
+                    cfgBool(py, "SpellEnabled", true),
+                    accent
+                ) { setCfgBool(py, "SpellEnabled", it); savePinyinCfg() }.first)
+
+                host.addView(WpMetroViews.toggleRow(
+                    ctx,
+                    tr("显示符号与表情候选", "Show symbol & emoji candidates"),
+                    null,
+                    cfgBool(py, "SymbolsEnabled", true),
+                    accent
+                ) { setCfgBool(py, "SymbolsEnabled", it); savePinyinCfg() }.first)
+
+                host.addView(WpMetroViews.toggleRow(
+                    ctx,
+                    tr("显示拆字候选", "Show Chaizi candidates"),
+                    null,
+                    cfgBool(py, "ChaiziEnabled", true),
+                    accent
+                ) { setCfgBool(py, "ChaiziEnabled", it); savePinyinCfg() }.first)
+
+                host.addView(WpMetroViews.toggleRow(
+                    ctx,
+                    tr("显示笔画候选", "Show stroke candidates"),
+                    null,
+                    cfgBool(py, "StrokeCandidateEnabled", true),
+                    accent
+                ) { setCfgBool(py, "StrokeCandidateEnabled", it); savePinyinCfg() }.first)
+
+                host.addView(WpMetroViews.toggleRow(
+                    ctx,
+                    tr("启用生僻字 (CJK 扩展 B)", "Enable rare CJK Extension B characters"),
+                    null,
+                    cfgBool(py, "ExtBEnabled", false),
+                    accent
+                ) { setCfgBool(py, "ExtBEnabled", it); savePinyinCfg() }.first)
+
+                host.addView(WpMetroViews.toggleRow(
+                    ctx,
+                    tr("启用联想预测", "Enable next-word prediction"),
+                    null,
+                    cfgBool(py, "Prediction", true),
+                    accent
+                ) { setCfgBool(py, "Prediction", it); savePinyinCfg() }.first)
+
+                host.addView(WpMetroViews.toggleRow(
+                    ctx,
+                    tr("保留上下文用于联想", "Keep context for prediction"),
+                    null,
+                    cfgBool(py, "KeepCurrentContext", true),
+                    accent
+                ) { setCfgBool(py, "KeepCurrentContext", it); savePinyinCfg() }.first)
+
+                host.addView(WpMetroViews.toggleRow(
+                    ctx,
+                    tr("词频自学习", "Learn typing frequency"),
+                    null,
+                    cfgBool(py, "Learning", true),
+                    accent
+                ) { setCfgBool(py, "Learning", it); savePinyinCfg() }.first)
+
+                val cloudOn = cfgBool(py, "CloudPinyinEnabled", false)
+                host.addView(WpMetroViews.toggleRow(
+                    ctx,
+                    tr("启用云拼音", "Enable Cloud Pinyin"),
+                    null,
+                    cloudOn,
+                    accent
+                ) {
+                    setCfgBool(py, "CloudPinyinEnabled", it)
+                    savePinyinCfg()
+                    renderInputLanguagePanel(host)
+                }.first)
+
+                if (cloudOn) {
+                    host.addView(buildActionRow(
+                        ctx,
+                        tr("云拼音服务配置", "Cloud Pinyin Backend"),
+                        tr("选择云拼音后端与候选位置", "Configure Cloud Pinyin provider & candidate slot"),
+                        accent
+                    ) { navigateWithAnim(SettingsRoute.AddonConfig(tr("云拼音", "Cloud Pinyin"), "cloudpinyin")) })
+                }
+
+                val qwertyCorrectionOn = cfgFuzzyStr(py, "Correction", "Qwerty").equals("Qwerty", ignoreCase = true)
+                host.addView(WpMetroViews.toggleRow(
+                    ctx,
+                    tr("键盘邻键纠错", "QWERTY adjacent-key correction"),
+                    null,
+                    qwertyCorrectionOn,
+                    accent
+                ) {
+                    setCfgFuzzyStr(py, "Correction", if (it) "Qwerty" else "None")
+                    savePinyinCfg()
+                }.first)
+
+                val enabledFuzzyCount = fuzzyOptions.count { opt -> cfgFuzzyBool(py, opt.key, opt.defaultVal) }
+                host.addView(buildActionRow(
+                    ctx,
+                    tr("模糊音与拼写容错", "Fuzzy Pinyin"),
+                    tr("已开启 $enabledFuzzyCount / ${fuzzyOptions.size} 项", "$enabledFuzzyCount / ${fuzzyOptions.size} enabled"),
+                    accent
+                ) { showFuzzyPinyinDialog(ctx, host) })
+
+                host.addView(buildActionRow(
+                    ctx,
+                    tr("简繁转换", "Simplified / Traditional Conversion"),
+                    tr("切换简繁输出引擎与规则", "Configure OpenCC / Simplified-Traditional output"),
+                    accent
+                ) { navigateWithAnim(SettingsRoute.AddonConfig(tr("简繁转换", "Simplified / Traditional"), "chttrans")) })
+
+                host.addView(buildActionRow(
+                    ctx,
+                    tr("中文标点映射", "Chinese Punctuation Mapping"),
+                    tr("自定义半角按键对应的中文全角标点", "Customize full-width punctuation mapping"),
+                    accent
+                ) { navigateWithAnim(SettingsRoute.Punctuation(tr("中文标点映射", "Chinese Punctuation"), "zh_CN")) })
+            } else if (!imConfigsLoaded) {
+                host.addView(TextView(ctx).apply {
+                    text = tr("正在读取拼音引擎配置…", "Loading Pinyin engine configuration...")
+                    textSize = 13f
+                    typeface = WpMetroFonts.regular(ctx)
+                    setTextColor(0xFF888888.toInt())
+                    setPadding(0, dp(8), 0, dp(12))
+                })
+            }
+
+            // Offline Chinese handwriting (default OFF)
+            val hwEnabled = kbd.wpKeyboardHandwriting.getValue()
+            host.addView(WpMetroViews.toggleRow(
+                ctx,
+                tr("拼音键盘直接手写", "Direct Chinese handwriting on Pinyin keyboard"),
+                tr("实验性功能，中文模式下在字母区直接书写汉字", "Experimental: draw Chinese characters over the letter keys"),
+                hwEnabled,
+                accent
+            ) {
+                kbd.wpKeyboardHandwriting.setValue(it)
+                renderInputLanguagePanel(host)
+            }.first)
+
+            if (hwEnabled) {
+                host.addView(WpMetroViews.toggleRow(
+                    ctx,
+                    tr("手写停顿自动上屏首位候选", "Auto-commit top handwritten character"),
+                    tr("上屏后 3 秒内可点选候选替换", "Tap another candidate within 3s to replace"),
+                    kbd.wpHandwritingAutoCommit.getValue(),
+                    accent
+                ) { kbd.wpHandwritingAutoCommit.setValue(it) }.first)
+
+                host.addView(WpMetroViews.sliderRow(
+                    ctx,
+                    tr("手写识别停顿时长", "Handwriting pause timeout"),
+                    400,
+                    1200,
+                    kbd.wpHandwritingPauseMs.getValue(),
+                    " ms",
+                    accent,
+                    onLiveChange = {},
+                    onCommit = { kbd.wpHandwritingPauseMs.setValue(it) }
+                ).first)
+            }
+        } else {
+            // === English (androidkeyboard) Tab ===
+            host.addView(WpMetroViews.toggleRow(
+                ctx,
+                tr("英文句首自动大写", "Auto-capitalization"),
+                null,
+                kbd.wpEnglishAutoCap.getValue(),
+                accent
+            ) { kbd.wpEnglishAutoCap.setValue(it) }.first)
+
+            host.addView(WpMetroViews.toggleRow(
+                ctx,
+                tr("英文双击空格输入句号", "Double-space period"),
+                null,
+                kbd.wpDoubleSpacePeriod.getValue(),
+                accent
+            ) { kbd.wpDoubleSpacePeriod.setValue(it) }.first)
+
+            val en = englishCfg
+            if (en != null) {
+                host.addView(WpMetroViews.toggleRow(
+                    ctx,
+                    tr("启用英文单词联想", "Enable word hints"),
+                    null,
+                    cfgBool(en, "EnableWordHint", true),
+                    accent
+                ) { setCfgBool(en, "EnableWordHint", it); saveEnglishCfg() }.first)
+
+                host.addView(WpMetroViews.toggleRow(
+                    ctx,
+                    tr("选词后自动插入空格", "Insert space after selecting a word"),
+                    null,
+                    cfgBool(en, "InsertSpace", true),
+                    accent
+                ) { setCfgBool(en, "InsertSpace", it); saveEnglishCfg() }.first)
+
+                host.addView(WpMetroViews.toggleRow(
+                    ctx,
+                    tr("按输入框属性自动关闭联想", "Disable word hints for passwords / URLs"),
+                    null,
+                    cfgBool(en, "EditorControlledWordHint", true),
+                    accent
+                ) { setCfgBool(en, "EditorControlledWordHint", it); saveEnglishCfg() }.first)
+
+                host.addView(WpMetroViews.toggleRow(
+                    ctx,
+                    tr("外接实体键盘启用单词联想", "Enable word hints on physical keyboard"),
+                    null,
+                    cfgBool(en, "WordHintOnPhysicalKeyboard", false),
+                    accent
+                ) { setCfgBool(en, "WordHintOnPhysicalKeyboard", it); saveEnglishCfg() }.first)
+
+                host.addView(WpMetroViews.sliderRow(
+                    ctx,
+                    tr("英文联想候选每页数量", "Word hint page size"),
+                    3,
+                    10,
+                    cfgInt(en, "PageSize", 5).coerceIn(3, 10),
+                    "",
+                    accent,
+                    onLiveChange = {},
+                    onCommit = { setCfgInt(en, "PageSize", it); saveEnglishCfg() }
+                ).first)
+            } else if (!imConfigsLoaded) {
+                host.addView(TextView(ctx).apply {
+                    text = tr("正在读取英文引擎配置…", "Loading English engine configuration...")
+                    textSize = 13f
+                    typeface = WpMetroFonts.regular(ctx)
+                    setTextColor(0xFF888888.toInt())
+                    setPadding(0, dp(8), 0, dp(12))
+                })
+            }
+        }
     }
 
     private fun showExportHabitDialog() {
@@ -381,6 +818,29 @@ class WpSettingsCategoryFragment : Fragment() {
                     onCommit = { bottomPref.setValue(it) }
                 ).first)
 
+                val oneHandedLabels = arrayOf(
+                    tr("关闭（全宽）", "Off (Full width)"),
+                    tr("靠左单手", "Left-handed"),
+                    tr("靠右单手", "Right-handed")
+                )
+                val curOneHanded = prefs.internal.wpOneHandedMode.getValue().coerceIn(0, 2)
+                body.addView(buildActionRow(
+                    ctx,
+                    tr("单手键盘模式", "One-handed keyboard mode"),
+                    oneHandedLabels[curOneHanded],
+                    accent
+                ) {
+                    AlertDialog.Builder(ctx)
+                        .setTitle(tr("单手键盘模式", "One-handed keyboard mode"))
+                        .setSingleChoiceItems(oneHandedLabels, curOneHanded) { dialog, which ->
+                            prefs.internal.wpOneHandedMode.setValue(which)
+                            dialog.dismiss()
+                            renderCategory(root)
+                        }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show()
+                })
+
                 body.addView(WpMetroViews.sectionHeader(ctx, tr("候选栏与字号", "Candidates & Font Size"), accent, topMarginDp = 22))
                 body.addView(buildEnumChoiceRow(
                     ctx,
@@ -452,24 +912,15 @@ class WpSettingsCategoryFragment : Fragment() {
                     accent
                 ) { navigateWithAnim(SettingsRoute.Clipboard) })
 
-                body.addView(WpMetroViews.sectionHeader(ctx, tr("英文输入辅助", "English Typing Assistance"), accent, topMarginDp = 22))
-                body.addView(WpMetroViews.toggleRow(
-                    ctx,
-                    tr("英文句首自动大写", "Auto-capitalization (English)"),
-                    null,
-                    kbd.wpEnglishAutoCap.getValue(),
-                    accent
-                ) { kbd.wpEnglishAutoCap.setValue(it) }.first)
+                body.addView(WpMetroViews.sectionHeader(ctx, tr("中英文输入设置", "Chinese & English Input"), accent, topMarginDp = 22))
+                val langHost = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                }
+                langPanelHost = langHost
+                renderInputLanguagePanel(langHost)
+                body.addView(langHost)
 
-                body.addView(WpMetroViews.toggleRow(
-                    ctx,
-                    tr("英文双击空格输入句号", "Double-space period (English)"),
-                    null,
-                    kbd.wpDoubleSpacePeriod.getValue(),
-                    accent
-                ) { kbd.wpDoubleSpacePeriod.setValue(it) }.first)
-
-                body.addView(WpMetroViews.sectionHeader(ctx, tr("按键与手势", "Keys & Gestures"), accent, topMarginDp = 22))
+                body.addView(WpMetroViews.sectionHeader(ctx, tr("通用按键与手势", "General Keys & Gestures"), accent, topMarginDp = 22))
                 body.addView(WpMetroViews.toggleRow(
                     ctx,
                     tr("手指落点自动矫正", "Smart finger-landing auto correction"),
@@ -590,35 +1041,6 @@ class WpSettingsCategoryFragment : Fragment() {
                     kbd.showVoiceInputButton.getValue(),
                     accent
                 ) { kbd.showVoiceInputButton.setValue(it) }.first)
-
-                body.addView(WpMetroViews.sectionHeader(ctx, tr("中文手写", "Offline Chinese Handwriting"), accent, topMarginDp = 22))
-                body.addView(WpMetroViews.toggleRow(
-                    ctx,
-                    tr("拼音键盘直接手写", "Direct Chinese handwriting on Pinyin keyboard"),
-                    tr("中文模式下在字母区直接书写汉字", "Draw Chinese characters directly over the letter keys"),
-                    kbd.wpKeyboardHandwriting.getValue(),
-                    accent
-                ) { kbd.wpKeyboardHandwriting.setValue(it) }.first)
-
-                body.addView(WpMetroViews.toggleRow(
-                    ctx,
-                    tr("手写停顿自动上屏首位候选", "Auto-commit top handwritten character"),
-                    tr("上屏后 3 秒内可点选候选替换", "Tap another candidate within 3s to replace"),
-                    kbd.wpHandwritingAutoCommit.getValue(),
-                    accent
-                ) { kbd.wpHandwritingAutoCommit.setValue(it) }.first)
-
-                body.addView(WpMetroViews.sliderRow(
-                    ctx,
-                    tr("手写识别停顿时长", "Handwriting pause timeout"),
-                    400,
-                    1200,
-                    kbd.wpHandwritingPauseMs.getValue(),
-                    " ms",
-                    accent,
-                    onLiveChange = {},
-                    onCommit = { kbd.wpHandwritingPauseMs.setValue(it) }
-                ).first)
             }
 
             CATEGORY_CURSOR -> {
@@ -687,16 +1109,7 @@ class WpSettingsCategoryFragment : Fragment() {
             }
 
             CATEGORY_PINYIN -> {
-                body.addView(WpMetroViews.sectionHeader(ctx, tr("输入法与拼音引擎", "Input Methods & Engine"), accent, topMarginDp = 6))
-                body.addView(WpMetroViews.hubItem(
-                    ctx,
-                    R.drawable.ic_wp_language_24,
-                    tr("输入法列表与拼音 / 英文配置", "Input Methods (Pinyin / English)"),
-                    tr("管理中英文输入法、双拼方案、模糊音、简繁与英文联想设置", "Manage English & Pinyin engines, Shuangpin, fuzzy pinyin & word hints"),
-                    accent
-                ) { navigateWithAnim(SettingsRoute.InputMethodList) })
-
-                body.addView(WpMetroViews.sectionHeader(ctx, tr("词库管理", "Dictionaries"), accent, topMarginDp = 22))
+                body.addView(WpMetroViews.sectionHeader(ctx, tr("词库管理", "Dictionaries"), accent, topMarginDp = 6))
                 body.addView(WpMetroViews.hubItem(
                     ctx,
                     R.drawable.ic_wp_addons_24,
@@ -749,6 +1162,14 @@ class WpSettingsCategoryFragment : Fragment() {
 
             else -> {
                 body.addView(WpMetroViews.sectionHeader(ctx, tr("Fcitx5 底层引擎与系统", "Fcitx5 Engine & System"), accent, topMarginDp = 6))
+                body.addView(WpMetroViews.hubItem(
+                    ctx,
+                    R.drawable.ic_wp_language_24,
+                    tr("Fcitx5 输入法列表", "Fcitx5 Input Methods"),
+                    tr("管理双拼、Rime、五笔或其他已安装引擎", "Manage Shuangpin, Rime, Wubi or other installed engine plugins"),
+                    accent
+                ) { navigateWithAnim(SettingsRoute.InputMethodList) })
+
                 body.addView(WpMetroViews.hubItem(
                     ctx,
                     R.drawable.ic_wp_addons_24,

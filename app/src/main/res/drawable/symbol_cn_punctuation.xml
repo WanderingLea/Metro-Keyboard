@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Clean geometric "中" glyph matching symbol_fullwidth / Metro wireframe style -->
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M11.1,3H12.9V21H11.1Z" />
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M4,7.2H20V15.8H4ZM5.8,9V14H18.2V9Z" />
+</vector>

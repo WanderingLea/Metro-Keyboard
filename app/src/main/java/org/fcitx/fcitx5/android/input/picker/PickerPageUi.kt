@@ -57,8 +57,8 @@ class PickerPageUi(
         val autoScale: Boolean,
         val showBackspace: Boolean
     ) {
-        // symbol: 10 columns, vertical scroll, floating backspace on bottom right
-        High(28, 10, 3, 19f, false, true),
+        // symbol: 10 columns, vertical scroll, auto-scale multi-char punctuation like —— / ……, floating backspace
+        High(28, 10, 3, 19f, true, true),
 
         // emoji: 7 columns, vertical scroll, floating backspace on bottom right
         Medium(20, 7, 3, 23.7f, false, true),

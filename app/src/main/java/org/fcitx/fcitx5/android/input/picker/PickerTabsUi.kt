@@ -48,10 +48,16 @@ class PickerTabsUi(override val ctx: Context, val theme: Theme) : Ui {
 
         val icon = imageView()
 
-        // Crisp WP Pivot bottom accent indicator bar
-        val indicator = View(ctx).apply {
-            setBackgroundColor(theme.accentKeyBackgroundColor)
-            isVisible = false
+        // Crisp WP Pivot bottom accent indicator bar (drawn via background so it always spans WRAP_CONTENT width cleanly)
+        private val activeIndicatorBg by lazy {
+            android.graphics.drawable.LayerDrawable(
+                arrayOf(
+                    ColorDrawable(theme.accentKeyBackgroundColor)
+                )
+            ).apply {
+                setLayerGravity(0, Gravity.BOTTOM or Gravity.FILL_HORIZONTAL)
+                setLayerHeight(0, ctx.dp(3))
+            }
         }
 
         override val root = view(::CustomGestureView) {
@@ -60,9 +66,6 @@ class PickerTabsUi(override val ctx: Context, val theme: Theme) : Ui {
             })
             add(icon, lParams(wrapContent, wrapContent) {
                 gravity = gravityCenter
-            })
-            add(indicator, lParams(matchParent, dp(3)) {
-                gravity = Gravity.BOTTOM
             })
             foreground = StateListDrawable().apply {
                 addState(
@@ -93,7 +96,7 @@ class PickerTabsUi(override val ctx: Context, val theme: Theme) : Ui {
             val color = if (active) theme.keyTextColor else theme.keyTextColor.alpha(0.45f)
             label.setTextColor(color)
             icon.imageDrawable?.setTint(color)
-            indicator.isVisible = active
+            root.background = if (active) activeIndicatorBg else null
         }
     }
 

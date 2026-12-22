@@ -99,6 +99,15 @@ abstract class ClipboardAdapter(
                 val popup = PopupMenu(ctx, root)
                 val menu = popup.menu
                 val iconTint = ctx.styledColor(android.R.attr.colorControlNormal)
+                menu.add(org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "拆词", "Split Words")).apply {
+                    icon = androidx.core.content.ContextCompat.getDrawable(ctx, R.drawable.ic_wp_split_24)?.mutate()?.apply {
+                        setTint(iconTint)
+                    }
+                    setOnMenuItemClickListener {
+                        onSplit(entry)
+                        true
+                    }
+                }
                 if (entry.pinned) {
                     menu.item(R.string.unpin, R.drawable.ic_outline_push_pin_24, iconTint) {
                         onUnpin(entry.id)
@@ -139,6 +148,8 @@ abstract class ClipboardAdapter(
     }
 
     abstract fun onPaste(entry: ClipboardEntry)
+
+    abstract fun onSplit(entry: ClipboardEntry)
 
     abstract fun onPin(id: Int)
 

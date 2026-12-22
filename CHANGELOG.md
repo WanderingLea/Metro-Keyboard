@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.4.0-rc.6 (Release Candidate)
+
+### Changes since v0.4.0-rc.5
+- **Dedicated Chinese Full-Width Punctuation Tab (`符号 → 中`)**:
+  - Added a dedicated Chinese full-width punctuation tab (`symbol_cn_punctuation.xml`) with 76 commonly used Chinese punctuation marks (`，。、；：？！……——·“”‘’《》〈〉「」『』（）【】` etc.), placed first in Chinese locale and second in English locale.
+  - Enabled proportional auto-scaling (`autoScale = true`) on high-density symbol cells so two-character marks (`……`, `——`, `！？`) display without clipping.
+- **Clean A-Island Kaomoji Bank & Representative Kaomoji Tabs**:
+  - Replaced polluted full-width backtick (`｀`) kaomoji entries with clean half-width `` ` `` entries across all 10 emotion categories and merged deduplicated extras.
+  - Replaced text category labels in the kaomoji tab bar with representative kaomoji (`( ﾟ∀ﾟ)`, `( ^ω^)`, `( ﾟдﾟ)`, `( `д´)`, `( TдT)`, `( ´_ゝ`)`, `|∀ﾟ)`, `(`ε´ )`, `⊂彡☆))д´)`, `┃電柱┃`), and fixed the active tab accent underline under scrollable `WRAP_CONTENT` tabs.
+- **Numpad Scrollable Symbol Strip Color Harmony**:
+  - Updated the left scrollable symbol roller background in `NumberKeyboard` to match the theme's function-key composite surface (`#4C4C4C` on W10M Dark, `#C6C6C6` on W10M Light) with subtle translucent hairline dividers.
+- **Unified CN / EN Settings Tabs & Handwriting Default Off**:
+  - Added a `中文（拼音） | 英文` 2-tab switcher directly inside **输入与手势** reading and writing Fcitx5 `pinyin` and `keyboard-us` configs directly (including 18-item Fuzzy Pinyin, Cloud Pinyin, Chttrans, Chinese punctuation mapping, and English typing options), removing the duplicate per-IM entry from **拼音与词库** while retaining `Fcitx5 输入法列表` under **Fcitx5 设置** for third-party engine plugins.
+  - Changed direct keyboard handwriting (`wpKeyboardHandwriting`) to **off by default** (with a one-time migration reset on upgrade; can still be turned on anytime in settings).
+- **W10M Wireframe Toolbar/Clipboard Icons, Metro Clipboard Big-Bang (`拆词`) & One-Handed Mode**:
+  - Refined toolbar and clipboard iconography toward Windows 10 Mobile Segoe MDL2 wireframe styling (keyboard dismiss, microphone, pin, paste, split/tokenize, one-handed, expand, and dock left/right).
+  - Updated the top-bar clipboard paste suggestion to a left-aligned full-width W10M strip with accent press feedback and Metro tilt; refreshed the clipboard history drawer with sharp `0dp` bordered Metro cards and pinned accent bars.
+  - Added **Big-Bang word segmentation (`拆词`)** at the top of the clipboard item long-press menu (`按词 | 按字` ICU Chinese segmentation preserving URLs/emails, tap-to-select chips, commit / copy / edit).
+  - Added **W10M One-Handed Mode** (`单手模式`, accessible from the `...` secondary menu and **外观与排版 → 尺寸与边距**): docks the keyboard left or right with a dimmed `OneHandedGutter` holding vertically centered full-width restore and left/right dock toggle buttons.
+
 ## v0.4.0-rc.5 (Release Candidate)
 
 ### Changes since v0.4.0-rc.4

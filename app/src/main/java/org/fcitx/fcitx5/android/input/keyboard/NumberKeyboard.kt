@@ -145,10 +145,13 @@ class NumberKeyboard(
     private fun attachLeftSymbolRoller(ctx: Context, theme: Theme) {
         val accent = WpMetroStyle.currentAccent()
         val isDark = theme.isDark
-        val stripBg = if (isDark) 0xFF282828.toInt() else 0xFFE3E3E3.toInt()
-        val dividerColor = if (isDark) 0xFF3E3E3E.toInt() else 0xFFC4C4C4.toInt()
-        val textColor = if (isDark) Color.WHITE else 0xFF1A1A1A.toInt()
-        val pressedColor = ColorUtils.setAlphaComponent(accent, if (isDark) 130 else 85)
+        // Match the surrounding alternative function key tiles (#4C4C4C on W10M Dark, #C6C6C6 on Light),
+        // composited onto an opaque keyboard canvas so underlying keys never bleed through translucent themes.
+        val opaqueCanvas = ColorUtils.setAlphaComponent(theme.keyboardColor, 0xFF)
+        val stripBg = ColorUtils.compositeColors(theme.altKeyBackgroundColor, opaqueCanvas)
+        val textColor = theme.altKeyTextColor
+        val dividerColor = ColorUtils.setAlphaComponent(textColor, if (isDark) 46 else 48)
+        val pressedColor = ColorUtils.setAlphaComponent(accent, if (isDark) 160 else 100)
         val inset = dp(2)
 
         val column = LinearLayout(ctx).apply {
@@ -203,7 +206,6 @@ class NumberKeyboard(
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 0f
                 setColor(stripBg)
-                setStroke(dividerHeight, dividerColor)
             }
             addView(column, android.widget.FrameLayout.LayoutParams(
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,

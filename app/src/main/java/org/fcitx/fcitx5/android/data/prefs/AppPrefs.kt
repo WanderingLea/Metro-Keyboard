@@ -56,6 +56,8 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val wpUpdateLastNotifiedVersion = string("wp_update_last_notified_version", "")
         val wpAutoCheckDictUpdate = bool("wp_auto_check_dict_update", false)
         val wpDictUpdateLastCheckMs = string("wp_dict_update_last_check_ms", "0")
+        // 0 = Off (Full width), 1 = Left-handed (dock left, gutter right), 2 = Right-handed (dock right, gutter left)
+        val wpOneHandedMode = int("wp_one_handed_mode", 0)
     }
 
     inner class Advanced : ManagedPreferenceCategory(R.string.advanced, sharedPreferences) {
@@ -331,7 +333,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val wpKeyboardHandwriting = switch(
             R.string.wp_keyboard_handwriting,
             "wp_keyboard_handwriting",
-            true,
+            false,
             summary = R.string.wp_keyboard_handwriting_summary
         )
         val wpEnglishAutoCap = switch(
@@ -680,6 +682,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
                 internal.wpJoystickCustomColor,
                 internal.wpJoystickAnchorX,
                 internal.wpJoystickAnchorY,
+                internal.wpOneHandedMode,
                 advanced.ignoreSystemCursor,
                 advanced.disableAnimation,
                 advanced.vivoKeypressWorkaround
@@ -709,7 +712,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
                 return
             // One-time migrations for overwrite-installs from earlier builds
             val migVer = sharedPreferences.getInt("wp_prefs_migration_version", 0)
-            if (migVer < 2) {
+            if (migVer < 3) {
                 sharedPreferences.edit {
                     if (migVer < 1) {
                         if (sharedPreferences.getString("swipe_symbol_behavior", null) == "Down") {
@@ -719,10 +722,15 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
                             putString("space_long_press_behavior", SpaceLongPressBehavior.Enumerate.name)
                         }
                     }
-                    if (sharedPreferences.getString("wp_sound_profile", null) == "WpOriginal") {
-                        putString("wp_sound_profile", WpSoundProfile.MinimalTick.name)
+                    if (migVer < 2) {
+                        if (sharedPreferences.getString("wp_sound_profile", null) == "WpOriginal") {
+                            putString("wp_sound_profile", WpSoundProfile.MinimalTick.name)
+                        }
                     }
-                    putInt("wp_prefs_migration_version", 2)
+                    if (migVer < 3) {
+                        putBoolean("wp_keyboard_handwriting", false)
+                    }
+                    putInt("wp_prefs_migration_version", 3)
                 }
             }
             instance = AppPrefs(sharedPreferences)

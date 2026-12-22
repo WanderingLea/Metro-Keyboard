@@ -110,8 +110,8 @@ class MainFragment : Fragment() {
             R.drawable.ic_wp_keyboard_24,
             tr("输入与手势", "Input & Gestures"),
             tr(
-                "声音与触感 · 输入自适应 · 英文输入辅助 · 手写与手势 · 剪贴板",
-                "Sound & haptics · Typing adaptation · English typing · Gestures · Clipboard"
+                "声音与触感 · 输入自适应 · 中英文输入配置 · 手势与剪贴板",
+                "Sound & haptics · Typing adaptation · CN/EN input config · Gestures & clipboard"
             ),
             accent
         ) {
@@ -136,8 +136,8 @@ class MainFragment : Fragment() {
             R.drawable.ic_wp_language_24,
             tr("拼音与词库", "Pinyin & Dictionaries"),
             tr(
-                "输入法列表 · 本地与在线开源词库 · 导出个人词频与迁移",
-                "Input methods · Local & online open-source dicts · Export typing habits"
+                "本地与在线开源词库 · 导出个人词频与迁移",
+                "Local & online open-source dicts · Export typing habits"
             ),
             accent
         ) {
@@ -162,8 +162,8 @@ class MainFragment : Fragment() {
             R.drawable.ic_wp_global_24,
             tr("Fcitx5 设置", "Fcitx5 Settings"),
             tr(
-                "附加组件 · 全局选项 · 高级、备份与调试",
-                "Addons · Global options · Advanced, backup & diagnostics"
+                "输入法引擎列表 · 附加组件 · 全局选项 · 高级与备份",
+                "Engine IM list · Addons · Global options · Advanced & backup"
             ),
             accent
         ) {

@@ -23,7 +23,7 @@
 
 Metro Keyboard is a fork of [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) that brings a Windows 10 Mobile styled layout, virtual cursor pointing stick, offline Chinese Pinyin & handwriting input, English keyboard with offline word hints, and a dark AMOLED Metro settings UI to Android.
 
-- **Current Version**: `0.4.0-rc.5` (Release Candidate)
+- **Current Version**: `0.4.0-rc.6` (Release Candidate)
 - **Repository**: [WanderingLea/Metro-Keyboard](https://github.com/WanderingLea/Metro-Keyboard)
 - **License**: **GNU GPL-3.0-or-later** ([LICENSE](LICENSE)) with a separate non-binding community policy ([AI_POLICY.md](AI_POLICY.md))
 - **Package Name**: `org.metrokeyboard.android` (debug builds use `org.metrokeyboard.android.debug` and can coexist with upstream fcitx5-android)
@@ -41,11 +41,11 @@ Metro Keyboard is a fork of [fcitx5-android](https://github.com/fcitx5-android/f
 - **Haptics & Color**: Separate vibration feedback for hold, Stage-1 step, and Stage-2 fast movement. Dot color supports dynamic system accent, ThinkPad red, WP accent, or custom hex color.
 
 ### 2. Layout, Numeric Keypad, Gestures & Handwriting
-- **W10M Dark Layout & 4-Key Intersection**: Bottom row `[&123 15%] [☺ 10%] [, 9%] [Space 32% centered] [. 9%] [↵ 25%]` keeps comma and period equal width, centers the spacebar, and places the default pointing stick `(25%, 75%)` directly on the `Z / X / ☺ / ,` 4-way seam. Removes excess bottom gesture-bar padding on Android 15/16.
+- **W10M Dark Layout, One-Handed Mode & 4-Key Intersection**: Bottom row `[&123 15%] [☺ 10%] [, 9%] [Space 32% centered] [. 9%] [↵ 25%]` keeps comma and period equal width, centers the spacebar, and places the default pointing stick `(25%, 75%)` directly on the `Z / X / ☺ / ,` 4-way seam. Supports W10M left/right docked one-handed mode with side gutter expand and swap buttons, and removes excess bottom gesture-bar padding on Android 15/16.
 - **Dual-Mode 10-Key Numeric Keypad**: Tap `&123` to open the 10-key numeric keypad; long-press `&123` to open the special symbol picker. Defaults to the Windows 10 Mobile 1709 4×4 numeric layout (`1 2 3 ⌫ / 4 5 6 - / 7 8 9 ␣ / ABC 0 . ↵`), with an optional setting (**Scrollable Numpad Symbol Strip**) that replaces the left column with a vertically scrollable symbol roller.
 - **Quick Gestures**: Long-press or swipe horizontally on the spacebar to switch languages; swipe up on letter keys to enter the secondary digit or symbol shown on the keycap.
 - **English Typing Assistants**: Includes sentence-start auto-capitalization (on by default), double-space to insert `". "` (on by default), auto-space after accepting an English word suggestion (on by default), and localized English touch calibration sentences.
-- **Offline Chinese Handwriting**: Bundles a compact ~1.13 MB stroke recognizer compiled from MakeMeAHanzi (9,574 simplified and traditional characters) allowing direct handwriting over the letter area in Chinese mode without conflicting with the pointing stick or swipe-up symbols.
+- **Offline Chinese Handwriting (Optional, Off by Default)**: Bundles a compact ~1.13 MB stroke recognizer compiled from MakeMeAHanzi (9,574 simplified and traditional characters). Can be enabled in settings for direct handwriting over the letter area in Chinese mode without conflicting with the pointing stick or swipe-up symbols.
 - **Touch Offset Calibration**: Guided touch calibration plus gradual live offset adaptation without shifting visual key positions.
 
 ### 3. Dictionaries, User Habit Export, Phrases & Picker
@@ -53,7 +53,7 @@ Metro Keyboard is a fork of [fcitx5-android](https://github.com/fcitx5-android/f
 - **Online Open-Source Dictionary Hub (On-Demand Download & Updates)**: Browse, search, and install 17 curated open-source GitHub dictionaries (Wikipedia, Wiktionary, Moegirl, CustomPinyinDictionary, Rime-Ice, and Wanxiang topic packs) directly inside the app, with lightweight `ETag` / GitHub Release update checking, one-tap Update All, and an optional weekly Wi-Fi-only `JobScheduler` update check (off by default, never auto-downloads large files).
 - **Universal User Habit Export**: Exports your local learned dictionary and word-frequency history (`user.dict` + `user.history`) sorted by frequency to **Universal TSV**, **Rime `.dict.yaml`**, or **Fcitx5 `.txt`** for migration to other IMEs.
 - **Custom Phrase Import / Export**: Auto-detects and imports/exports Fcitx5 native, Rime / Weasel (`custom_phrase.txt`), and iFlytek phrase formats with UTF-8 / GB18030 support.
-- **Emoji & Kaomoji Picker**: Vertical scrolling picker with standard Emoji groups (filtered via `Paint.hasGlyph()`), 10 emotion-based Kaomoji tabs, and user favorites.
+- **Chinese Punctuation, Emoji/Kaomoji Picker & Clipboard Segmentation**: Includes a dedicated Chinese full-width punctuation tab, vertical scrolling Emoji (filtered via `Paint.hasGlyph()`) and representative-kaomoji-tabbed Kaomoji picker with favorites, plus a Metro clipboard drawer featuring top-bar quick paste, pinning, editing, and long-press in-keyboard word/character segmentation (Big-Bang).
 
 ### 4. Plugins, Bilingual Settings, Fonts, Sound Packs & Update Checker
 - **Dual-Track Functional Extensions (`.mkaddon` + Fcitx5 Engine Plugins)**: Dedicated top-level **Plugins** hub supporting zero-APK, launcher-free **`.mkaddon` functional packages** ([spec](docs/MKADDON_SPEC.md)) for in-keyboard sticker/GIF panels (`FileProvider` + `commitContent`) and declarative quick-action/text-transform panels (with folder-to-pack creation and `.mkaddon` export), alongside upstream `fcitx5-android` engine plugins (Rime, Anthy, Hangul, Chewing, Jyutping, ClearURLs, etc.) and external [MKP v1](docs/PLUGIN_PROTOCOL.md) apps.
@@ -89,7 +89,7 @@ Planned features and improvements grouped by area (no fixed delivery dates):
 ### Themes, Layout & Customization
 - [ ] **Remaining Upstream Sub-Page Audit & UI Unification**: Audit remaining upstream preference screens (Clipboard Management, Candidates Window & Font Size, Fcitx5 Settings, etc.) for legacy controls, duplicate entries, and relocating dependent options such as preferred voice input.
 - [ ] **Full Custom Theme Editor**: Custom background images (with blur and dim overlay), per-element key fill/opacity/border/corner radius, primary/secondary label and accent colors, additional light & Material You presets, and import/export sharing.
-- [ ] **One-Handed & Floating / Split Modes**: W10M-style left/right docked one-handed shrinking for large phones, plus floating or split layouts for tablets and landscape mode.
+- [ ] **Floating & Split Layouts**: Extend the existing left/right docked one-handed mode with floating and split layouts for tablets and landscape mode.
 - [ ] **Toolbar & Keycap Customization**: Reorderable quick toolbar actions, customizable long-press popup ordering, and finer candidate bar density controls.
 
 ### Input Features (Longer-Term)

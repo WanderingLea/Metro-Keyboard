@@ -15,13 +15,14 @@ sealed class StatusAreaEntry(
     val active: Boolean,
     val iconDrawable: android.graphics.drawable.Drawable? = null
 ) {
-    class Android(label: String, icon: Int, val type: Type) :
-        StatusAreaEntry(label, icon, false) {
+    class Android(label: String, icon: Int, val type: Type, active: Boolean = false) :
+        StatusAreaEntry(label, icon, active) {
         enum class Type {
             InputMethod,
             ReloadConfig,
             Keyboard,
             ThemeList,
+            OneHanded,
             Plugins
         }
     }

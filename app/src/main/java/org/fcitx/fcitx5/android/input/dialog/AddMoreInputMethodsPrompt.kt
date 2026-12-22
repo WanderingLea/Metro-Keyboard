@@ -4,20 +4,28 @@
  */
 package org.fcitx.fcitx5.android.input.dialog
 
-import android.app.AlertDialog
+import android.app.Dialog
 import android.content.Context
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.input.wp.WpMetroDialog
 import org.fcitx.fcitx5.android.utils.AppUtil
 
 object AddMoreInputMethodsPrompt {
-    fun build(context: Context): AlertDialog {
-        return AlertDialog.Builder(context)
-            .setTitle(R.string.no_more_input_methods)
-            .setMessage(R.string.add_more_input_methods)
-            .setPositiveButton(R.string.add) { _, _ ->
+    fun build(context: Context): Dialog {
+        return WpMetroDialog.create(
+            ctx = context,
+            titleRes = R.string.no_more_input_methods,
+            messageRes = R.string.add_more_input_methods,
+            positive = WpMetroDialog.Action(
+                label = context.getString(R.string.add),
+                primary = true
+            ) {
                 AppUtil.launchMainToInputMethodList(context)
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .create()
+            },
+            negative = WpMetroDialog.Action(
+                label = context.getString(android.R.string.cancel),
+                primary = false
+            )
+        )
     }
 }

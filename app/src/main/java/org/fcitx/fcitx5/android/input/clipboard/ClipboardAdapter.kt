@@ -4,18 +4,15 @@
  */
 package org.fcitx.fcitx5.android.input.clipboard
 
-import android.os.Build
 import android.view.ViewGroup
-import android.widget.PopupMenu
 import androidx.paging.PagingDataAdapter
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.clipboard.db.ClipboardEntry
 import org.fcitx.fcitx5.android.data.theme.Theme
-import org.fcitx.fcitx5.android.utils.DeviceUtil
-import org.fcitx.fcitx5.android.utils.item
-import splitties.resources.styledColor
+import org.fcitx.fcitx5.android.input.wp.WpL10n
+import org.fcitx.fcitx5.android.input.wp.WpMetroPopupMenu
 import kotlin.math.min
 
 abstract class ClipboardAdapter(
@@ -81,7 +78,7 @@ abstract class ClipboardAdapter(
         }
     }
 
-    private var popupMenu: PopupMenu? = null
+    private var popupMenu: WpMetroPopupMenu? = null
 
     class ViewHolder(val entryUi: ClipboardEntryUi) : RecyclerView.ViewHolder(entryUi.root)
 
@@ -96,45 +93,38 @@ abstract class ClipboardAdapter(
                 onPaste(entry)
             }
             root.setOnLongClickListener {
-                val popup = PopupMenu(ctx, root)
-                val menu = popup.menu
-                val iconTint = ctx.styledColor(android.R.attr.colorControlNormal)
-                menu.add(org.fcitx.fcitx5.android.input.wp.WpL10n.t(ctx, "拆词", "Split Words")).apply {
-                    icon = androidx.core.content.ContextCompat.getDrawable(ctx, R.drawable.ic_wp_split_24)?.mutate()?.apply {
-                        setTint(iconTint)
-                    }
-                    setOnMenuItemClickListener {
-                        onSplit(entry)
-                        true
-                    }
+                popupMenu?.dismiss()
+                val popup = WpMetroPopupMenu(ctx, theme = theme)
+                popup.addItem(
+                    title = WpL10n.t(ctx, "拆词", "Split Words"),
+                    iconRes = R.drawable.ic_wp_split_24
+                ) {
+                    onSplit(entry)
                 }
                 if (entry.pinned) {
-                    menu.item(R.string.unpin, R.drawable.ic_outline_push_pin_24, iconTint) {
+                    popup.addItem(R.string.unpin, R.drawable.ic_outline_push_pin_24) {
                         onUnpin(entry.id)
                     }
                 } else {
-                    menu.item(R.string.pin, R.drawable.ic_baseline_push_pin_24, iconTint) {
+                    popup.addItem(R.string.pin, R.drawable.ic_baseline_push_pin_24) {
                         onPin(entry.id)
                     }
                 }
-                menu.item(R.string.edit, R.drawable.ic_baseline_edit_24, iconTint) {
+                popup.addItem(R.string.edit, R.drawable.ic_baseline_edit_24) {
                     onEdit(entry.id)
                 }
-                menu.item(R.string.share, R.drawable.ic_baseline_share_24, iconTint) {
+                popup.addItem(R.string.share, R.drawable.ic_baseline_share_24) {
                     onShare(entry)
                 }
-                menu.item(R.string.delete, R.drawable.ic_baseline_delete_24, iconTint) {
+                popup.addSeparator()
+                popup.addItem(R.string.delete, R.drawable.ic_baseline_delete_24, destructive = true) {
                     onDelete(entry.id)
                 }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !DeviceUtil.isSamsungOneUI && !DeviceUtil.isFlyme) {
-                    popup.setForceShowIcon(true)
-                }
                 popup.setOnDismissListener {
-                    if (it === popupMenu) popupMenu = null
+                    if (popup === popupMenu) popupMenu = null
                 }
-                popupMenu?.dismiss()
                 popupMenu = popup
-                popup.show()
+                popup.show(root)
                 true
             }
         }

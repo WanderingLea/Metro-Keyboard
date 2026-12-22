@@ -22,11 +22,8 @@ class InputMethodListAdapter(
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val ime = entries[position]
-        holder.ui.root.apply {
-            isChecked = position == enabledIndex
-            text = ime.name
-            setOnClickListener { onEntryClick(ime) }
-        }
+        holder.ui.bind(ime.name, position == enabledIndex)
+        holder.ui.root.setOnClickListener { onEntryClick(ime) }
     }
 
     fun setEnabled(position: Int) {

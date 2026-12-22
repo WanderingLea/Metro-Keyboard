@@ -9,8 +9,8 @@ import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.PopupMenu
 import androidx.annotation.Keep
+import org.fcitx.fcitx5.android.input.wp.WpMetroPopupMenu
 import androidx.core.text.bold
 import androidx.core.text.buildSpannedString
 import androidx.core.text.color
@@ -199,30 +199,24 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
 
     override fun onCreateView(): View = ui.root
 
-    private var promptMenu: PopupMenu? = null
+    private var promptMenu: WpMetroPopupMenu? = null
 
     private fun promptDeleteAll(skipPinned: Boolean) {
         promptMenu?.dismiss()
-        promptMenu = PopupMenu(context, ui.deleteAllButton).apply {
-            menu.add(buildSpannedString {
-                bold {
-                    color(context.styledColorOrDefault(android.R.attr.colorAccent, theme.genericActiveForegroundColor)) {
-                        append(context.getString(if (skipPinned) R.string.delete_all_except_pinned else R.string.delete_all_pinned_items))
-                    }
-                }
-            }).isEnabled = false
-            menu.add(android.R.string.cancel)
-            menu.item(android.R.string.ok) {
-                service.lifecycleScope.launch {
-                    val ids = ClipboardManager.deleteAll(skipPinned)
-                    showUndoSnackbar(*ids)
-                }
+        val popup = WpMetroPopupMenu(context, theme = theme)
+        popup.setHeader(if (skipPinned) R.string.delete_all_except_pinned else R.string.delete_all_pinned_items)
+        popup.addItem(android.R.string.cancel) {}
+        popup.addItem(android.R.string.ok, destructive = true) {
+            service.lifecycleScope.launch {
+                val ids = ClipboardManager.deleteAll(skipPinned)
+                showUndoSnackbar(*ids)
             }
-            setOnDismissListener {
-                if (it === promptMenu) promptMenu = null
-            }
-            show()
         }
+        popup.setOnDismissListener {
+            if (popup === promptMenu) promptMenu = null
+        }
+        promptMenu = popup
+        popup.show(ui.deleteAllButton)
     }
 
     private val pendingDeleteIds = arrayListOf<Int>()

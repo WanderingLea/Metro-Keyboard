@@ -16,6 +16,11 @@
         <item name="android:textColorSecondary">#FF9A9A9A</item>
         <item name="alertDialogTheme">@style/Theme.WpMetroDialog</item>
         <item name="android:alertDialogTheme">@style/Theme.WpMetroDialog</item>
+        <item name="popupMenuStyle">@style/WpMetroPopupMenuStyle</item>
+        <item name="android:popupMenuStyle">@style/WpMetroPopupMenuStyle</item>
+        <item name="actionOverflowMenuStyle">@style/WpMetroPopupMenuStyle</item>
+        <item name="popupMenuBackground">@drawable/wp_metro_popup_bg</item>
+        <item name="android:popupBackground">@drawable/wp_metro_popup_bg</item>
         <item name="colorLogFatal">@color/red_A700</item>
         <item name="colorLogError">@color/red_400</item>
         <item name="colorLogWarning">@color/yellow_500</item>

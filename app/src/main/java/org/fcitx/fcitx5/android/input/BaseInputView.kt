@@ -7,8 +7,8 @@ package org.fcitx.fcitx5.android.input
 
 import android.view.View
 import android.view.WindowInsets
-import android.widget.PopupMenu
 import androidx.constraintlayout.widget.ConstraintLayout
+import org.fcitx.fcitx5.android.input.wp.WpMetroPopupMenu
 import androidx.core.text.bold
 import androidx.core.text.buildSpannedString
 import androidx.core.text.color
@@ -71,7 +71,7 @@ abstract class BaseInputView(
         fcitx.runIfReady { triggerCandidateAction(idx, actionIdx) }
     }
 
-    private var candidateActionMenu: PopupMenu? = null
+    private var candidateActionMenu: WpMetroPopupMenu? = null
 
     val themedContext = context.withTheme(R.style.Theme_InputViewTheme)
 
@@ -82,31 +82,18 @@ abstract class BaseInputView(
             val actions = fcitx.runOnReady { getCandidateActions(idx) }
             if (actions.isEmpty()) return@launch
             InputFeedbacks.hapticFeedback(view, longPress = true)
-            candidateActionMenu = PopupMenu(themedContext, view).apply {
-                menu.add(buildSpannedString {
-                    bold {
-                        color(
-                            context.styledColorOrDefault(
-                                android.R.attr.colorAccent,
-                                theme.genericActiveForegroundColor
-                            )
-                        ) {
-                            append(text)
-                        }
-                    }
-                }).apply {
-                    isEnabled = false
+            val popup = WpMetroPopupMenu(themedContext, theme = theme)
+            popup.setHeader(text)
+            actions.forEach { action ->
+                popup.addItem(action.text) {
+                    triggerCandidateAction(idx, action.id)
                 }
-                actions.forEach { action ->
-                    menu.item(action.text) {
-                        triggerCandidateAction(idx, action.id)
-                    }
-                }
-                setOnDismissListener {
-                    candidateActionMenu = null
-                }
-                show()
             }
+            popup.setOnDismissListener {
+                if (popup === candidateActionMenu) candidateActionMenu = null
+            }
+            candidateActionMenu = popup
+            popup.show(view)
         }
     }
 

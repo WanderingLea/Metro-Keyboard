@@ -6,8 +6,8 @@ package org.fcitx.fcitx5.android.input.status
 
 import android.os.Build
 import android.view.View
-import android.widget.PopupMenu
 import android.widget.Toast
+import org.fcitx.fcitx5.android.input.wp.WpMetroPopupMenu
 import androidx.core.text.buildSpannedString
 import androidx.core.text.color
 import androidx.lifecycle.lifecycleScope
@@ -105,7 +105,7 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
         }
     }
 
-    var popupMenu: PopupMenu? = null
+    var popupMenu: WpMetroPopupMenu? = null
 
     private val adapter: StatusAreaAdapter by lazy {
         object : StatusAreaAdapter() {
@@ -117,42 +117,22 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
                             activateAction(entry.action)
                             return
                         }
-                        val popup = PopupMenu(context, view)
-                        val menu = popup.menu
-                        val hasDivider =
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && !DeviceUtil.isHMOS && !DeviceUtil.isHonorMagicOS) {
-                                menu.setGroupDividerEnabled(true)
-                                true
-                            } else {
-                                false
-                            }
-                        var groupId = 0 // Menu.NONE; ungrouped
+                        val popup = WpMetroPopupMenu(context, theme = theme)
                         actions.forEach {
                             if (it.isSeparator) {
-                                if (hasDivider) {
-                                    groupId++
-                                } else {
-                                    val dividerString = buildSpannedString {
-                                        color(context.styledColor(android.R.attr.colorForeground).alpha(0.4f)) {
-                                            append("──────────")
-                                        }
-                                    }
-                                    menu.add(groupId, 0, 0, dividerString).apply {
-                                        isEnabled = false
-                                    }
-                                }
+                                popup.addSeparator()
                             } else {
-                                menu.add(groupId, 0, 0, it.shortText).apply {
-                                    setOnMenuItemClickListener { _ ->
-                                        activateAction(it)
-                                        true
-                                    }
+                                popup.addItem(it.shortText, checked = it.isChecked) {
+                                    activateAction(it)
                                 }
                             }
                         }
+                        popup.setOnDismissListener {
+                            if (popup === popupMenu) popupMenu = null
+                        }
                         popupMenu?.dismiss()
                         popupMenu = popup
-                        popup.show()
+                        popup.show(view)
                     }
                     is StatusAreaEntry.Android -> when (entry.type) {
                         InputMethod -> fcitx.runImmediately { inputMethodEntryCached }.let {

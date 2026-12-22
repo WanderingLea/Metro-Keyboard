@@ -15,7 +15,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.widget.PopupMenu
+import org.fcitx.fcitx5.android.input.wp.WpMetroPopupMenu
 import androidx.core.app.NotificationCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
@@ -100,16 +100,16 @@ class QuickPhraseListFragment : Fragment(), OnItemChangedListener<QuickPhrase> {
                     is BuiltinQuickPhrase -> {
                         if (entry.override != null) {
                             icon = R.drawable.ic_baseline_expand_more_24
-                            setOnClickListener {
-                                PopupMenu(requireContext(), this).apply {
-                                    menu.item(R.string.edit) { edit() }
-                                    menu.item(R.string.reset) {
+                            setOnClickListener { anchorView ->
+                                WpMetroPopupMenu(requireContext(), inSettings = true).apply {
+                                    addItem(R.string.edit, R.drawable.ic_baseline_edit_24) { edit() }
+                                    addItem(R.string.reset, R.drawable.ic_baseline_delete_24, destructive = true) {
                                         entry.deleteOverride()
                                         ui.updateItem(ui.indexItem(entry), entry)
                                         // not sure if the content changes
                                         dustman.forceDirty()
                                     }
-                                    show()
+                                    show(anchorView)
                                 }
                             }
                         } else {

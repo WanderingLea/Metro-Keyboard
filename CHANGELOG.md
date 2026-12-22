@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.4.0-rc.7 (Release Candidate)
+
+### Changes since v0.4.0-rc.6
+- **Unified Metro Floating Context Menus (`WpMetroPopupMenu`)**:
+  - Replaced all system rounded `PopupMenu` instances across keyboard windows and settings with a unified `0dp` sharp-cornered Metro flyout featuring crisp borders, hairline dividers, wireframe icons, destructive-action highlighting, edge-safe horizontal margin, and non-focus-stealing IME presentation (`INPUT_METHOD_NOT_NEEDED`).
+  - Covers clipboard item long-press menu, clipboard delete-all confirmation menu, candidate long-press action menu, `...` status-area Fcitx5 submenus, and overridden quick-phrase action menu.
+- **Unified In-Keyboard Dialogs, Clipboard Editor & Global Dialog/Menu Themes**:
+  - Added `WpMetroDialog` and migrated the in-keyboard Input Method Picker (`InputMethodPickerDialog` with Metro accent bar & square radio indicators) and Add-More-Input-Methods prompt off raw platform Material dialogs.
+  - Restyled `ClipboardEditActivity` (`编辑剪贴板`) with sharp AMOLED Metro framing, accent-focused input border, and rectangular Metro buttons; added matching `1dp` border to key long-press icon strips (`PopupMenuUi`).
+  - Upgraded `Theme.WpMetroDialog`, `WpMetroPopupMenuStyle`, and `Theme.InputViewTheme` so all AppCompat/platform `AlertDialog`s and overflow menus across settings share `0dp` corners, `#2A2A2A` dividers, and sharp Metro button bars.
+
 ## v0.4.0-rc.6 (Release Candidate)
 
 ### Changes since v0.4.0-rc.5

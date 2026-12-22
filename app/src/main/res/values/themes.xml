@@ -16,6 +16,11 @@
         <item name="android:textColorSecondary">#FF9A9A9A</item>
         <item name="alertDialogTheme">@style/Theme.WpMetroDialog</item>
         <item name="android:alertDialogTheme">@style/Theme.WpMetroDialog</item>
+        <item name="popupMenuStyle">@style/WpMetroPopupMenuStyle</item>
+        <item name="android:popupMenuStyle">@style/WpMetroPopupMenuStyle</item>
+        <item name="actionOverflowMenuStyle">@style/WpMetroPopupMenuStyle</item>
+        <item name="popupMenuBackground">@drawable/wp_metro_popup_bg</item>
+        <item name="android:popupBackground">@drawable/wp_metro_popup_bg</item>
         <item name="colorLogFatal">@color/red_A700</item>
         <item name="colorLogError">@color/red_400</item>
         <item name="colorLogWarning">@color/yellow_500</item>
@@ -24,14 +29,48 @@
         <item name="colorLogVerbose">@color/grey_400</item>
     </style>
 
-    <style name="Theme.WpMetroDialog" parent="Theme.AppCompat.Dialog.Alert">
-        <item name="android:windowBackground">@drawable/wp_metro_dialog_bg</item>
-        <item name="colorAccent">#FF1BA1E2</item>
-        <item name="android:textColorPrimary">#FFFFFFFF</item>
-        <item name="android:textColorSecondary">#FFBBBBBB</item>
+    <style name="WpMetroPopupMenuStyle" parent="Widget.AppCompat.PopupMenu">
+        <item name="android:popupBackground">@drawable/wp_metro_popup_bg</item>
+        <item name="android:popupElevation">0dp</item>
     </style>
 
-    <style name="Theme.InputViewTheme" parent="@android:style/Theme.DeviceDefault.Settings" />
+    <style name="WpMetroDialogButton.Positive" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">
+        <item name="android:textColor">#FF1BA1E2</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:background">@drawable/wp_metro_btn_selector</item>
+        <item name="android:minHeight">40dp</item>
+    </style>
+
+    <style name="WpMetroDialogButton.Neutral" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">
+        <item name="android:textColor">#FFD0D0D0</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:background">@drawable/wp_metro_btn_selector</item>
+        <item name="android:minHeight">40dp</item>
+    </style>
+
+    <style name="Theme.WpMetroDialog" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/wp_metro_dialog_bg</item>
+        <item name="android:windowElevation">0dp</item>
+        <item name="dialogCornerRadius">0dp</item>
+        <item name="android:backgroundDimAmount">0.72</item>
+        <item name="colorAccent">#FF1BA1E2</item>
+        <item name="android:colorAccent">#FF1BA1E2</item>
+        <item name="android:textColorPrimary">#FFFFFFFF</item>
+        <item name="android:textColorSecondary">#FFBBBBBB</item>
+        <item name="android:listDivider">@drawable/wp_metro_list_divider</item>
+        <item name="listDividerAlertDialog">@drawable/wp_metro_list_divider</item>
+        <item name="buttonBarPositiveButtonStyle">@style/WpMetroDialogButton.Positive</item>
+        <item name="android:buttonBarPositiveButtonStyle">@style/WpMetroDialogButton.Positive</item>
+        <item name="buttonBarNegativeButtonStyle">@style/WpMetroDialogButton.Neutral</item>
+        <item name="android:buttonBarNegativeButtonStyle">@style/WpMetroDialogButton.Neutral</item>
+        <item name="buttonBarNeutralButtonStyle">@style/WpMetroDialogButton.Neutral</item>
+        <item name="android:buttonBarNeutralButtonStyle">@style/WpMetroDialogButton.Neutral</item>
+    </style>
+
+    <style name="Theme.InputViewTheme" parent="@android:style/Theme.DeviceDefault.Settings">
+        <item name="android:alertDialogTheme">@style/Theme.WpMetroDialog</item>
+        <item name="android:popupMenuStyle">@style/WpMetroPopupMenuStyle</item>
+    </style>
 
     <style name="Theme.DialogTheme" parent="@style/Theme.WpMetroDialog" />
 

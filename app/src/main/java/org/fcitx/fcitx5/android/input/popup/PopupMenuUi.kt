@@ -73,6 +73,15 @@ class PopupMenuUi(
     }
 
     override val root = horizontalLayout root@{
+        if (theme.isWindowsPhone) {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = 0f
+                setColor(theme.keyBackgroundColor)
+                setStroke(ctx.dp(1), if (theme.isDark) 0xFF5A5A5A.toInt() else 0xFFB0B0B0.toInt())
+            }
+            elevation = 0f
+        }
         for (i in 0 until columnCount) {
             val view = keyViews[columnOrder[i]]
             add(view, lParams(keySize, keySize))

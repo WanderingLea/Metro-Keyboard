@@ -15,7 +15,7 @@
 
 [![Co-developed with Google Gemini 4 Neon](https://img.shields.io/badge/Co--developed%20with-Google%20Gemini%204%20Neon-8E75B2?style=flat-square&logo=googlegemini&logoColor=white)](#开源协议社区政策与致谢)
 [![Policy: No Claude / Anthropic](https://img.shields.io/badge/Policy-No%20Claude%20%2F%20Anthropic-C50F1F?style=flat-square&logo=anthropic&logoColor=white)](AI_POLICY.md)
-[![In Solidarity with MITNC-1.0 (Non-binding)](https://img.shields.io/badge/Solidarity-MITNC--1.0%20(Non--binding)-D83B01?style=flat-square&logo=github&logoColor=white)](https://github.com/the-shop/mitnc)
+[![In Solidarity with MITNC-1.1 (Non-binding)](https://img.shields.io/badge/Solidarity-MITNC--1.1%20(Non--binding)-D83B01?style=flat-square&logo=github&logoColor=white)](https://github.com/the-shop/mitnc/releases/tag/v1.1)
 
 </div>
 
@@ -112,6 +112,6 @@ Metro Keyboard 基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-
 - **开源协议**：本项目发行版遵循 **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)**，详见 [LICENSE](LICENSE)。
 - **上游协议**：核心输入法框架基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android)（`LGPL-2.1-or-later`），依据 LGPL-2.1 第 3 条与第 13 条转换为 GPLv3 分发；上游原始协议副本保留于 [licenses/LICENSE-LGPL-2.1.txt](licenses/LICENSE-LGPL-2.1.txt)。
 - **内置资产**：Selawik 字体遵循 `SIL OFL 1.1`；手写笔画模型编译自 [skishore/makemeahanzi](https://github.com/skishore/makemeahanzi)（`Arphic Public License` / `LGPL`）；机械轴音效来自 [dusklinux/wayclick_soundpacks](https://github.com/dusklinux/wayclick_soundpacks)（其中 `Tealios V2` 为 `GPL-3.0`）。完整清单见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 或应用内 **关于 Metro Keyboard**。
-- **社区政策（非法律约束）**：详见 [AI_POLICY.md](AI_POLICY.md)、[CONTRIBUTING.md](CONTRIBUTING.md) 与 [CLAUDE.md](CLAUDE.md)。维护者拒绝接收由 Claude / Anthropic 工具生成的贡献，反对 Anthropic / Claude 读取、修改或训练本仓库，并对 [MITNC-1.0](https://github.com/the-shop/mitnc) 倡议的原则立场表示声援。上述内容属于社区协作规范与作者立场声明，不构成对 GNU GPLv3 许可证条款的修改或附加限制。
+- **社区政策（非法律约束）**：详见 [AI_POLICY.md](AI_POLICY.md)、[CONTRIBUTING.md](CONTRIBUTING.md) 与 [CLAUDE.md](CLAUDE.md)。维护者拒绝接收由 Claude / Anthropic 工具生成的贡献，反对 Anthropic / Claude 读取、修改或训练本仓库，并声援 [MITNC-1.1（MIT + No Capture）](https://github.com/the-shop/mitnc/releases/tag/v1.1) 倡导的对等开放原则，反对利用公共知识训练模型后对合法公众研究实施不对称限制，或将前沿模型能力仅供特权群体使用。上述内容属于社区协作规范与作者立场声明，不构成对 GNU GPLv3 许可证条款的修改或附加限制。
 
 > **免责与商标声明**：本仓库不包含任何微软受版权保护的专有系统音效或专有字体文件。Windows、Windows Phone 与 Segoe 相关商标归 Microsoft Corporation 所有，本项目与微软公司无隶属关系。

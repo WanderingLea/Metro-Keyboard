@@ -132,8 +132,10 @@ class PickerPageUi(
                     layoutParams = layoutParams.apply { height = itemCellHeightPx }
                 }
                 isEnabled = true
-                if (policy == null) {
-                    mainText.text = item
+                val isAdd = item == PickerPagesAdapter.ADD_CUSTOM_TOKEN
+                mainText.setTextColor(if (isAdd) theme.accentKeyBackgroundColor else theme.keyTextColor)
+                if (policy == null || isAdd) {
+                    mainText.text = if (isAdd) "＋" else item
                     setOnClickListener { onItemClick(item) }
                     setOnLongClickListener(null)
                     swipeEnabled = false

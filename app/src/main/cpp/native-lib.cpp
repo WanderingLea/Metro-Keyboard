@@ -93,6 +93,12 @@ public:
         p_quickphrase = addonMgr.addon("quickphrase");
         p_unicode = addonMgr.addon("unicode");
         p_clipboard = addonMgr.addon("clipboard", true);
+        if (!p_frontend) {
+            FCITX_ERROR() << "Missing androidfrontend, aborting startup before callback registration";
+            p_dispatcher->detach();
+            resetGlobalPointers();
+            return;
+        }
         setupCallback(p_frontend);
     }
 
@@ -507,7 +513,7 @@ Java_org_fcitx_fcitx5_android_core_Fcitx_setupLogStream(JNIEnv *env, jclass claz
 }
 
 extern "C"
-JNIEXPORT void JNICALL
+JNIEXPORT jboolean JNICALL
 Java_org_fcitx_fcitx5_android_core_Fcitx_startupFcitx(
         JNIEnv *env, jclass clazz,
         jstring locale,
@@ -518,7 +524,7 @@ Java_org_fcitx_fcitx5_android_core_Fcitx_startupFcitx(
         jobjectArray extDomains) {
     if (Fcitx::Instance().isRunning()) {
         FCITX_ERROR() << "Fcitx is already running!";
-        return;
+        return JNI_TRUE;
     }
     FCITX_INFO() << "Starting...";
 
@@ -733,7 +739,9 @@ Java_org_fcitx_fcitx5_android_core_Fcitx_startupFcitx(
         androidfrontend->template call<fcitx::IAndroidFrontend::setSwitchInputMethodCallback>(switchInputMethodCallback);
         androidfrontend->template call<fcitx::IAndroidFrontend::setToastCallback>(toastCallback);
     });
+    if (!Fcitx::Instance().isRunning()) return JNI_FALSE;
     FCITX_INFO() << "Finishing startup";
+    return JNI_TRUE;
 }
 
 extern "C"

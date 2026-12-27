@@ -196,6 +196,17 @@ object DataManager {
         // load app's data descriptor
         val mainDescriptor = appContext.assets.getDataDescriptor()
 
+        // The descriptor can survive loss of extracted assets after an OS update.
+        // Repair only bundled files. Never reset the user's config or dictionaries.
+        val missing = mainDescriptor.files.filter { (path, hash) ->
+            hash.isNotBlank() && path.startsWith("usr/") && oldDescriptor.files[path] == hash &&
+                dataDir.resolve(path).let { !it.isFile || !it.canRead() || it.length() == 0L }
+        }
+        if (missing.isNotEmpty()) {
+            android.util.Log.w("MetroStartup", "Restoring ${missing.size} bundled files, first=${missing.keys.first()}")
+            missing.keys.forEach { appContext.assets.copyFile(it) }
+        }
+
         val (parsedDescriptors, failed) = detectPlugins()
         failedPlugins.putAll(failed)
 

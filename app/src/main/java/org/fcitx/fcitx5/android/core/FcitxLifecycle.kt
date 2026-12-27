@@ -35,6 +35,10 @@ class FcitxLifecycleRegistry : FcitxLifecycle {
                     ensureAt(it, FcitxLifecycle.State.STOPPED)
                     FcitxLifecycle.State.STARTING
                 }
+                FcitxLifecycle.Event.ON_START_FAILED -> {
+                    ensureAt(it, FcitxLifecycle.State.STARTING)
+                    FcitxLifecycle.State.STOPPED
+                }
                 FcitxLifecycle.Event.ON_READY -> {
                     ensureAt(it, FcitxLifecycle.State.STARTING)
                     FcitxLifecycle.State.READY
@@ -75,6 +79,7 @@ interface FcitxLifecycle {
 
     enum class Event {
         ON_START,
+        ON_START_FAILED,
         ON_READY,
         ON_STOP,
         ON_STOPPED

@@ -558,7 +558,7 @@ class TextKeyboard(
             }
             is KeyAction.CapsAction -> {
                 capsSetAutomatically = false
-                switchCapsState(action.lock)
+                switchCapsState(action.lock || isPinyin)
             }
             else -> {}
         }
@@ -609,6 +609,7 @@ class TextKeyboard(
     }
 
     private var currentImeIsChinese = false
+    private var isPinyin = false
     private var isComposing = false
 
     private fun updateWpReturnKeyLabel() {
@@ -620,6 +621,7 @@ class TextKeyboard(
     }
 
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
+        isPinyin = ime.uniqueName in setOf("pinyin", "shuangpin") || ime.addon == "pinyin"
         currentImeIsChinese = ime.languageCode.startsWith("zh")
         val label = buildString {
             append(ime.displayName)

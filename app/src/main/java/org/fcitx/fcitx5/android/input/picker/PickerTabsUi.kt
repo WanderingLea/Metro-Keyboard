@@ -16,7 +16,8 @@ import android.widget.LinearLayout
 import androidx.annotation.DrawableRes
 import androidx.core.view.isVisible
 import org.fcitx.fcitx5.android.data.theme.Theme
-import org.fcitx.fcitx5.android.input.keyboard.CustomGestureView
+import android.widget.FrameLayout
+import android.view.MotionEvent
 import org.fcitx.fcitx5.android.utils.alpha
 import splitties.dimensions.dp
 import splitties.resources.drawable
@@ -60,7 +61,7 @@ class PickerTabsUi(override val ctx: Context, val theme: Theme) : Ui {
             }
         }
 
-        override val root = view(::CustomGestureView) {
+        override val root = view(::FrameLayout) {
             add(label, lParams(wrapContent, wrapContent) {
                 gravity = gravityCenter
             })
@@ -97,6 +98,78 @@ class PickerTabsUi(override val ctx: Context, val theme: Theme) : Ui {
             label.setTextColor(color)
             icon.imageDrawable?.setTint(color)
             root.background = if (active) activeIndicatorBg else null
+        }
+    }
+
+    var onMove: ((Int, Int) -> Unit)? = null
+
+    private fun enableDrag(tab: TabUi) {
+        val view = tab.root
+        var dragging = false
+        var grab = 0f
+        var target = tab.position
+        var lastX = 0f
+        fun preview() {
+            val x = lastX + scroller.scrollX - grab
+            view.translationX = x.coerceIn(0f, (strip.width - view.width).coerceAtLeast(0).toFloat()) - view.left
+            val center = view.x + view.width / 2
+            target = tabs.count { it !== tab && it.root.left + it.root.width / 2 < center }
+            for (other in tabs) {
+                if (other === tab) continue
+                other.root.translationX = when {
+                    other.position in (tab.position + 1)..target -> -view.width.toFloat()
+                    other.position in target until tab.position -> view.width.toFloat()
+                    else -> 0f
+                }
+            }
+        }
+        val edgeScroll = object : Runnable {
+            override fun run() {
+                if (!dragging || !view.isAttachedToWindow) return
+                val edge = ctx.dp(28)
+                val dx = when {
+                    lastX < edge -> -ctx.dp(5)
+                    lastX > scroller.width - edge -> ctx.dp(5)
+                    else -> 0
+                }
+                if (dx != 0) {
+                    scroller.scrollBy(dx, 0)
+                    preview()
+                }
+                view.postOnAnimation(this)
+            }
+        }
+        view.setOnLongClickListener {
+            dragging = true
+            view.parent.requestDisallowInterceptTouchEvent(true)
+            view.translationZ = ctx.dp(8).toFloat()
+            view.setBackgroundColor(theme.accentKeyBackgroundColor)
+            view.postOnAnimation(edgeScroll)
+            true
+        }
+        view.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    grab = event.x
+                    lastX = view.left + grab - scroller.scrollX
+                }
+                MotionEvent.ACTION_MOVE -> if (dragging) {
+                    lastX = view.x + event.x - scroller.scrollX
+                    preview()
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dragging) {
+                    dragging = false
+                    view.removeCallbacks(edgeScroll)
+                    view.translationZ = 0f
+                    tabs.forEach { it.root.translationX = 0f }
+                    tab.setActive(tab.position == selected)
+                    view.parent.requestDisallowInterceptTouchEvent(false)
+                    if (event.actionMasked == MotionEvent.ACTION_UP && target != tab.position)
+                        onMove?.invoke(tab.position, target)
+                    target = tab.position
+                }
+            }
+            false
         }
     }
 
@@ -142,6 +215,7 @@ class PickerTabsUi(override val ctx: Context, val theme: Theme) : Ui {
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
             }
             strip.addView(tabUi.root, lp)
+            if (onMove != null) enableDrag(tabUi)
         }
     }
 

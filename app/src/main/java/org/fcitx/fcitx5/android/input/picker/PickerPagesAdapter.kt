@@ -18,7 +18,8 @@ class PickerPagesAdapter(
     private val popupActionListener: PopupActionListener,
     private val rawData: List<Pair<PickerData.Category, Array<String>>>,
     private val density: PickerPageUi.Density,
-    recentlyUsedFileName: String,
+    private val recentlyUsedFileName: String,
+    private val context: android.content.Context,
     private val bordered: Boolean,
     private val policy: PickerPolicy,
     private val customItemsProvider: (() -> List<String>)? = null
@@ -26,91 +27,80 @@ class PickerPagesAdapter(
 
     class ViewHolder(val ui: PickerPageUi) : RecyclerView.ViewHolder(ui.root)
 
-    /**
-     * list<`Category` to `[start, end]`>, starting with empty "RecentlyUsed" category
-     */
-    private val categories: MutableList<Pair<PickerData.Category, IntRange>> = mutableListOf(
-        PickerData.RecentlyUsedCategory to IntRange(0, 0)
-    )
-
-    /**
-     * list<page of symbols>, starting with empty "RecentlyUsed" page
-     */
-    private val pages: MutableList<List<String>> = mutableListOf(listOf())
-
-    val defaultCategoryIndex: Int
-        get() = if (customItemsProvider != null) 2 else 1
-
-    private fun buildCategories(data: List<Pair<PickerData.Category, Array<String>>>) {
-        if (customItemsProvider != null) {
-            val customList = buildList {
-                addAll(customItemsProvider.invoke())
-                add(ADD_CUSTOM_TOKEN)
-            }
-            val pageIdx = pages.size
-            categories.add(PickerData.CustomCategory to IntRange(pageIdx, pageIdx))
-            pages.add(customList)
-        }
-        data.forEach { (cat, arr) ->
-            val list = arr.filter(policy::filter)
-            if (list.isEmpty()) return@forEach
-            val pageIdx = pages.size
-            // One vertically-scrollable grid page per category
-            categories.add(cat to IntRange(pageIdx, pageIdx))
-            pages.add(list)
-        }
-    }
-
-    init {
-        buildCategories(rawData)
-    }
+    private val categories = mutableListOf<PickerData.Category>()
+    private val pages = mutableListOf<List<String>>()
+    private val recentlyUsed = RecentlyUsed(recentlyUsedFileName, maxOf(density.pageSize * 3, 60))
+    private val prefs = context.getSharedPreferences("picker_$recentlyUsedFileName", 0)
+    private val editable get() = customItemsProvider != null
+    private var lastInvalidateKey = policy.invalidateKey()
+    private var dirty = true
+    val defaultCategoryIndex get() = if (editable) categories.indexOf(PickerData.RecentlyUsedCategory) else 1
 
     private fun rebuildCategories() {
         categories.clear()
-        // empty "RecentlyUsed" category
-        categories.add(PickerData.RecentlyUsedCategory to IntRange(0, 0))
         pages.clear()
-        // empty "RecentlyUsed" page
-        pages.add(emptyList())
-        buildCategories(rawData)
+        val entries = linkedMapOf(PickerData.RecentlyUsedCategory to recentlyUsed.items)
+        customItemsProvider?.let { entries[PickerData.CustomCategory] = it() }
+        rawData.forEach { (cat, arr) ->
+            val items = arr.filter(policy::filter)
+            if (editable || items.isNotEmpty()) entries[cat] = items
+        }
+        val order = prefs.getString("order", "")!!.split('|').map(android.net.Uri::decode)
+        categories.addAll(entries.keys.sortedBy { order.indexOf(it.label).takeIf { i -> i >= 0 } ?: Int.MAX_VALUE })
+        val counts = prefs.all
+        for (cat in categories) {
+            val base = entries.getValue(cat)
+            if (!editable) {
+                pages.add(base)
+                continue
+            }
+            val extra = if (cat == PickerData.CustomCategory) emptyList() else
+                org.fcitx.fcitx5.android.input.wp.WpCustomPickerStore.category(context, "$recentlyUsedFileName:${cat.label}")
+            val builtin = cat != PickerData.CustomCategory && cat != PickerData.RecentlyUsedCategory
+            val sorted = (base + extra).distinct().sortedByDescending {
+                val value = if (builtin) policy.transform(it) else it
+                counts["uses:$value"] as? Int ?: 0
+            }
+            pages.add(sorted + ADD_CUSTOM_TOKEN)
+        }
+        dirty = false
     }
 
-    private var lastInvalidateKey = policy.invalidateKey()
+    init { rebuildCategories() }
+
+    @SuppressLint("NotifyDataSetChanged")
+    fun move(from: Int, to: Int) {
+        if (!editable || from == to) return
+        categories.add(to, categories.removeAt(from))
+        pages.add(to, pages.removeAt(from))
+        prefs.edit().putString("order", categories.joinToString("|") { android.net.Uri.encode(it.label) }).apply()
+        notifyDataSetChanged()
+    }
 
     @SuppressLint("NotifyDataSetChanged")
     fun refreshIfNeeded(): Boolean {
         val newKey = policy.invalidateKey()
-        if (lastInvalidateKey != newKey) {
-            lastInvalidateKey = newKey
-            rebuildCategories()
-            notifyDataSetChanged()
-            return true
-        }
-        return false
+        if (!dirty && lastInvalidateKey == newKey) return false
+        lastInvalidateKey = newKey
+        rebuildCategories()
+        notifyDataSetChanged()
+        return true
     }
-
-    private val recentlyUsed = RecentlyUsed(recentlyUsedFileName, maxOf(density.pageSize * 3, 60))
 
     fun insertRecent(text: String) {
         if (text.length == 1 && text[0].code.let { it in Digit || it in FullWidthDigit }) return
         recentlyUsed.insert(text)
+        if (editable) {
+            val key = "uses:$text"
+            prefs.edit().putInt(key, prefs.getInt(key, 0) + 1).apply()
+            dirty = true
+        }
     }
 
-    fun getCategoryList(): List<PickerData.Category> {
-        return categories.map { it.first }
-    }
-
-    fun getCategoryIndexOfPage(page: Int): Int {
-        return categories.indexOfFirst { page in it.second }
-    }
-
-    fun getCategoryRangeOfPage(page: Int): IntRange {
-        return categories.find { page in it.second }?.second ?: IntRange(0, 0)
-    }
-
-    fun getRangeOfCategoryIndex(cat: Int): IntRange {
-        return categories[cat].second
-    }
+    fun getCategoryList() = categories.toList()
+    fun getCategoryIndexOfPage(page: Int) = page
+    fun getCategoryRangeOfPage(page: Int) = page..page
+    fun getRangeOfCategoryIndex(cat: Int) = cat..cat
 
     override fun getItemCount() = pages.size
 
@@ -119,27 +109,21 @@ class PickerPagesAdapter(
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        val customRange = if (customItemsProvider != null && categories.size > 1) categories[1].second else null
-        if (position == 0) {
-            // RecentlyUsed content should be displayed as-is, without popups
-            holder.ui.setItems(recentlyUsed.items)
-        } else if (customRange != null && position in customRange) {
-            holder.ui.setItems(pages[position])
+        val cat = categories[position]
+        if (cat == PickerData.RecentlyUsedCategory || cat == PickerData.CustomCategory) {
+            holder.ui.setItems(if (editable) pages[position] else recentlyUsed.items)
+            holder.ui.popupActionListener = null
         } else {
             holder.ui.setItems(pages[position], policy)
+            holder.ui.popupActionListener = popupActionListener
         }
     }
 
     override fun onViewAttachedToWindow(holder: ViewHolder) {
         holder.ui.keyActionListener = keyActionListener
-        val pos = holder.bindingAdapterPosition
-        val customRange = if (customItemsProvider != null && categories.size > 1) categories[1].second else null
-        holder.ui.popupActionListener = if (pos == 0 || (customRange != null && pos in customRange)) {
-            // prevent popup on RecentlyUsed and Custom pages
-            null
-        } else {
-            popupActionListener
-        }
+        val cat = categories.getOrNull(holder.bindingAdapterPosition)
+        if (cat != PickerData.RecentlyUsedCategory && cat != PickerData.CustomCategory)
+            holder.ui.popupActionListener = popupActionListener
     }
 
     override fun onViewDetachedFromWindow(holder: ViewHolder) {

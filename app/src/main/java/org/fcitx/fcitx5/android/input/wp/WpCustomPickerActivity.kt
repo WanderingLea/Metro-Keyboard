@@ -47,6 +47,9 @@ class WpCustomPickerActivity : AppCompatActivity() {
 
     private enum class Tab { PHRASE, KAOMOJI, EMOJI }
 
+    private val group by lazy { intent.getStringExtra("pickerCategory") }
+    private val categoryName by lazy { intent.getStringExtra("pickerLabel").orEmpty() }
+
     private var currentTab = Tab.PHRASE
     private lateinit var tabPhrase: TextView
     private lateinit var tabKaomoji: TextView
@@ -145,6 +148,12 @@ class WpCustomPickerActivity : AppCompatActivity() {
         pivotRow.addView(tabPhrase)
         pivotRow.addView(tabKaomoji)
         pivotRow.addView(tabEmoji)
+        if (group != null) {
+            tabPhrase.visibility = View.GONE
+            tabEmoji.visibility = if (currentTab == Tab.EMOJI) View.VISIBLE else View.GONE
+            tabKaomoji.visibility = if (currentTab == Tab.KAOMOJI) View.VISIBLE else View.GONE
+            (if (currentTab == Tab.EMOJI) tabEmoji else tabKaomoji).text = categoryName
+        }
         content.addView(pivotRow)
 
         // === Phrase input form + multi-format import/export ===
@@ -274,7 +283,9 @@ class WpCustomPickerActivity : AppCompatActivity() {
         })
         addRow.addView(WpMetroViews.button(this, tr("添加", "Add"), filled = true, accent = accentColor) {
             val raw = pickerInputField.text?.toString().orEmpty()
-            val ok = if (currentTab == Tab.KAOMOJI) {
+            val ok = if (group != null) {
+                WpCustomPickerStore.changeCategory(this@WpCustomPickerActivity, group!!, raw)
+            } else if (currentTab == Tab.KAOMOJI) {
                 WpCustomPickerStore.addCustomKaomoji(this@WpCustomPickerActivity, raw)
             } else {
                 WpCustomPickerStore.addCustomEmoji(this@WpCustomPickerActivity, raw)
@@ -284,7 +295,7 @@ class WpCustomPickerActivity : AppCompatActivity() {
                 refreshUi()
                 Toast.makeText(
                     this@WpCustomPickerActivity,
-                    tr("已添加到「★ 我的」分组", "Added to ★ Favorites"),
+                    if (group != null) tr("已添加到 $categoryName", "Added to $categoryName") else tr("已添加到「★ 我的」分组", "Added to ★ Favorites"),
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -493,11 +504,11 @@ class WpCustomPickerActivity : AppCompatActivity() {
             Tab.PHRASE -> renderPhraseList()
             Tab.KAOMOJI -> {
                 pickerInputField.hint = tr("输入或粘贴自定义颜文字（如 ᐕ)b）", "Enter or paste custom kaomoji (e.g. ᐕ)b)")
-                renderPickerList(WpCustomPickerStore.getCustomKaomoji(this), isKaomoji = true)
+                renderPickerList(group?.let { WpCustomPickerStore.category(this, it) } ?: WpCustomPickerStore.getCustomKaomoji(this), isKaomoji = true)
             }
             Tab.EMOJI -> {
                 pickerInputField.hint = tr("输入或粘贴自定义 Emoji 或组合符号", "Enter or paste custom Emoji or symbols")
-                renderPickerList(WpCustomPickerStore.getCustomEmojis(this), isKaomoji = false)
+                renderPickerList(group?.let { WpCustomPickerStore.category(this, it) } ?: WpCustomPickerStore.getCustomEmojis(this), isKaomoji = false)
             }
         }
     }
@@ -573,7 +584,7 @@ class WpCustomPickerActivity : AppCompatActivity() {
     }
 
     private fun renderPickerList(items: List<String>, isKaomoji: Boolean) {
-        countHint.text = tr(
+        countHint.text = if (group != null) tr("$categoryName · 已添加 ${items.size} 条", "$categoryName · ${items.size} added") else tr(
             "当前已收藏 ${items.size} 条 · 键盘内进入对应面板「★」分类即可一键输入",
             "${items.size} saved · Open the ★ tab in the keyboard picker to insert"
         )
@@ -614,7 +625,9 @@ class WpCustomPickerActivity : AppCompatActivity() {
                 setPadding(dp(12), dp(6), dp(12), dp(6))
                 setBackgroundColor(0xFF261212.toInt())
                 setOnClickListener {
-                    if (isKaomoji) {
+                    if (group != null) {
+                        WpCustomPickerStore.changeCategory(this@WpCustomPickerActivity, group!!, entry, true)
+                    } else if (isKaomoji) {
                         WpCustomPickerStore.removeCustomKaomoji(this@WpCustomPickerActivity, entry)
                     } else {
                         WpCustomPickerStore.removeCustomEmoji(this@WpCustomPickerActivity, entry)

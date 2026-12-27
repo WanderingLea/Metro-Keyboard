@@ -45,7 +45,7 @@ class FcitxDispatcher(private val controller: FcitxController) : CoroutineDispat
     private val internalScope = CoroutineScope(internalDispatcher)
 
     interface FcitxController {
-        fun nativeStartup()
+        fun nativeStartup(): Boolean
         fun nativeLoopOnce()
         fun nativeScheduleEmpty()
         fun nativeExit()
@@ -67,7 +67,10 @@ class FcitxDispatcher(private val controller: FcitxController) : CoroutineDispat
             runningLock.withLock {
                 if (isRunning.compareAndSet(false, true)) {
                     Timber.d("nativeStartup()")
-                    controller.nativeStartup()
+                    if (!controller.nativeStartup()) {
+                        isRunning.set(false)
+                        return@withLock
+                    }
                     while (isActive && isRunning.get()) {
                         // blocking...
                         controller.nativeLoopOnce()

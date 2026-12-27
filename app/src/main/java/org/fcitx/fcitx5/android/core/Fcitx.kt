@@ -243,7 +243,7 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
             extData: String,
             extCache: String,
             extDomains: Array<String>
-        )
+        ): Boolean
 
         @JvmStatic
         external fun getFcitxTranslation(domain: String, str: String): String
@@ -421,7 +421,7 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
     }
 
     private val dispatcher = FcitxDispatcher(object : FcitxDispatcher.FcitxController {
-        override fun nativeStartup() {
+        override fun nativeStartup(): Boolean {
             DataManager.sync()
             val locale = Locales.fcitxLocale
             val dataDir = DataManager.dataDir.absolutePath
@@ -446,7 +446,7 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
                extDomains=${extDomains.joinToString()}
             """.trimIndent()
             )
-            with(FcitxApplication.getInstance().directBootAwareContext) {
+            val started = with(FcitxApplication.getInstance().directBootAwareContext) {
                 startupFcitx(
                     locale,
                     dataDir,
@@ -456,11 +456,21 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
                     extDomains.toTypedArray()
                 )
             }
+            if (!started) {
+                ClipboardManager.removeOnUpdateListener(onClipboardUpdate)
+                FcitxPluginServices.disconnectAll()
+                unregisterFcitxEventHandler(::handleFcitxEvent)
+                if (firstRun) unregisterFcitxEventHandler(::handleFirstRunReadyEvent)
+                lifecycleRegistry.postEvent(FcitxLifecycle.Event.ON_START_FAILED)
+                showToast("Metro Keyboard: androidfrontend unavailable")
+                return false
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 lifecycle.launchWhenReady {
                     SubtypeManager.syncWith(enabledIme())
                 }
             }
+            return true
         }
 
         override fun nativeLoopOnce() {

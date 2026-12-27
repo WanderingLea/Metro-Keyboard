@@ -20,6 +20,22 @@ object WpCustomPickerStore {
 
     val version: Int get() = versionCounter.get()
 
+    private fun categoryFile(group: String) =
+        "category_" + android.net.Uri.encode(group) + ".json"
+
+    fun category(context: Context, group: String) = loadList(context, categoryFile(group))
+
+    @Synchronized
+    fun changeCategory(context: Context, group: String, raw: String, remove: Boolean = false): Boolean {
+        val item = raw.trim('\r', '\n')
+        if (item.isBlank() || item == "+ 添加") return false
+        val items = category(context, group)
+        items.remove(item)
+        if (!remove) items.add(0, item)
+        saveList(context, categoryFile(group), items)
+        return true
+    }
+
     private fun fileFor(context: Context, name: String): File {
         val dir = File(context.filesDir, DIR_NAME).apply { mkdirs() }
         return File(dir, name)

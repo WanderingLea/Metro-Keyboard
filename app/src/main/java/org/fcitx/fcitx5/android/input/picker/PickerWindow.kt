@@ -89,6 +89,11 @@ class PickerWindow(
                         val intent = Intent(context, WpCustomPickerActivity::class.java).apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             putExtra(WpCustomPickerActivity.EXTRA_MODE, mode)
+                            val cat = pickerPagesAdapter.getCategoryList()[pickerLayout.pager.currentItem]
+                            if (cat != PickerData.CustomCategory) {
+                                putExtra("pickerCategory", "${key.name}:${cat.label}")
+                                putExtra("pickerLabel", if (cat == PickerData.RecentlyUsedCategory) "最近使用" else cat.label)
+                            }
                         }
                         context.startActivity(intent)
                         return@KeyActionListener
@@ -130,9 +135,18 @@ class PickerWindow(
         }
         pickerPagesAdapter = PickerPagesAdapter(
             theme, keyActionListener, popupActionListener, data,
-            density, key.name, bordered, policy, customProvider
+            density, key.name, context, bordered, policy, customProvider
         )
         tabsUi.apply {
+            if (customProvider != null) onMove = { from, to ->
+                val active = pickerPagesAdapter.getCategoryList()[pager.currentItem]
+                pickerPagesAdapter.move(from, to)
+                val cats = pickerPagesAdapter.getCategoryList()
+                setTabs(cats)
+                val index = cats.indexOf(active)
+                pager.setCurrentItem(index, false)
+                activateTab(index)
+            }
             setTabs(pickerPagesAdapter.getCategoryList())
             setOnTabClickListener { i ->
                 pager.setCurrentItem(pickerPagesAdapter.getRangeOfCategoryIndex(i).first, false)
@@ -140,7 +154,6 @@ class PickerWindow(
         }
         pager.apply {
             adapter = pickerPagesAdapter
-            // show first content category by default (A-island for Emoticon, Smileys for Emoji)
             val defaultCat = pickerPagesAdapter.defaultCategoryIndex.coerceAtMost(
                 (pickerPagesAdapter.getCategoryList().size - 1).coerceAtLeast(0)
             )
@@ -176,6 +189,12 @@ class PickerWindow(
                 val curCat = pickerPagesAdapter.getCategoryIndexOfPage(pickerLayout.pager.currentItem)
                     .coerceIn(0, (pickerPagesAdapter.getCategoryList().size - 1).coerceAtLeast(0))
                 pickerLayout.tabsUi.activateTab(curCat)
+            }
+            if (key != Key.Symbol) {
+                val recent = pickerPagesAdapter.defaultCategoryIndex
+                pickerLayout.pager.setCurrentItem(recent, false)
+                pickerLayout.tabsUi.activateTab(recent)
+                pickerPagesAdapter.notifyItemChanged(recent)
             }
             it.onReturnDrawableUpdate(returnKeyDrawable.resourceId)
             it.keyActionListener = keyActionListener

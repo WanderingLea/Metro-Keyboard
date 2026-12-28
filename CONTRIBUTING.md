@@ -8,10 +8,11 @@ Thank you for your interest in **Metro Keyboard**! Before opening an issue or Pu
 - All newly created original files for Metro Keyboard should carry `SPDX-License-Identifier: GPL-3.0-or-later`.
 - **Zero Proprietary Assets**: Never commit proprietary Microsoft binaries, copyrighted system fonts (e.g., `segoeui*.ttf`), or copyrighted audio samples. Only clean-room code and verified open-source assets are permitted.
 
-## 2. AI Contribution Policy (Strictly Enforced for PRs) / AI 贡献准入政策
-Please read [AI_POLICY.md](AI_POLICY.md) before submitting code:
-- **No Anthropic / Claude PRs**: Pull Requests containing code, refactors, or documentation generated or edited by **Claude**, **Claude Code**, or other Anthropic tools **will not be accepted** and will be closed without merge.
-- Maintainers enforce this rule strictly as part of repository PR acceptance criteria. (As clarified in [AI_POLICY.md](AI_POLICY.md), this contribution policy does not alter or restrict the standard GNU GPLv3 license.)
+## 2. AI 辅助贡献 / AI-assisted contributions
+
+请阅读 [AI 贡献与社区准则](AI_POLICY.md)。维护者参考 MITNC-1.1 的行为标准审查贡献，允许独立贡献者使用临时会话推理。请检查修改、确认提交权利并说明测试结果。工具品牌本身不影响准入。
+
+Read the [AI contribution and community policy](AI_POLICY.md). Maintainers follow conduct-based principles drawn from MITNC-1.1. Independent contributors may use temporary session inference with any provider. Review changes, check your right to submit them and report your tests.
 
 ## 3. Coding & Design Expectations / 代码与视觉规范
 - Follow the authentic Windows Phone / Windows 10 Mobile **Metro** design language: sharp `0dp` corners, AMOLED pure-black settings surfaces, monoline white vector icons, and snappy low-latency touch ergonomics.

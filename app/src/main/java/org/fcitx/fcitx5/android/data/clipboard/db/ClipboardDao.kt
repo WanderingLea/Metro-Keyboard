@@ -23,6 +23,9 @@ interface ClipboardDao {
     @Query("UPDATE ${ClipboardEntry.TABLE_NAME} SET timestamp=:timestamp WHERE id=:id")
     suspend fun updateTime(id: Int, timestamp: Long)
 
+    @Query("SELECT text FROM clipboard WHERE deleted=0 AND sensitive=0 ORDER BY pinned DESC, timestamp DESC")
+    suspend fun pickerTexts(): List<String>
+
     @Query("SELECT COUNT(*) FROM ${ClipboardEntry.TABLE_NAME} WHERE deleted=0")
     suspend fun itemCount(): Int
 

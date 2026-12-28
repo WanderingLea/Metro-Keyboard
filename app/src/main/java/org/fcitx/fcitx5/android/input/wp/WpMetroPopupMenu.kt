@@ -6,6 +6,8 @@
 package org.fcitx.fcitx5.android.input.wp
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
@@ -99,7 +101,7 @@ class WpMetroPopupMenu(
     val isShowing: Boolean
         get() = popupWindow?.isShowing == true
 
-    fun show(anchor: View) {
+    fun show(anchor: View, fitContent: Boolean = false, joinTab: Boolean = false) {
         dismiss()
         if (entries.isEmpty() && headerText.isNullOrEmpty()) return
 
@@ -128,6 +130,39 @@ class WpMetroPopupMenu(
             }
             val pad = dp(1.5f)
             setPadding(pad, pad, pad, pad)
+        }
+
+        // The tab and popup live in different windows. Draw the shared opening
+        // in screen coordinates so clipping against either edge keeps it aligned.
+        val oldBackground = anchor.background
+        val oldForeground = anchor.foreground
+        if (joinTab) {
+            val stroke = dp(1.5f).toFloat()
+            val border = Paint().apply { color = borderCol }
+            val tabPos = IntArray(2)
+            val menuPos = IntArray(2)
+            fun outline(tab: Boolean) = object : ColorDrawable(surfaceBg) {
+                override fun draw(canvas: Canvas) {
+                    super.draw(canvas)
+                    val w = bounds.width().toFloat()
+                    val h = bounds.height().toFloat()
+                    canvas.drawRect(0f, 0f, stroke, h, border)
+                    canvas.drawRect(w - stroke, 0f, w, h, border)
+                    if (tab) {
+                        canvas.drawRect(0f, 0f, w, stroke, border)
+                    } else {
+                        anchor.getLocationOnScreen(tabPos)
+                        rootContainer.getLocationOnScreen(menuPos)
+                        val left = (tabPos[0] - menuPos[0]).toFloat()
+                        canvas.drawRect(0f, 0f, (left + stroke).coerceIn(0f, w), stroke, border)
+                        canvas.drawRect((left + anchor.width - stroke).coerceIn(0f, w), 0f, w, stroke, border)
+                        canvas.drawRect(0f, h - stroke, w, h, border)
+                    }
+                }
+            }
+            anchor.foreground = null
+            anchor.background = outline(true)
+            rootContainer.background = outline(false)
         }
 
         // Optional accent header
@@ -162,6 +197,7 @@ class WpMetroPopupMenu(
 
         val hasAnyIcon = entries.any { it is Entry.Item && (it.iconRes != null || it.iconDrawable != null) }
 
+        var widestRow = 0
         for (entry in entries) {
             when (entry) {
                 is Entry.Separator -> {
@@ -252,6 +288,11 @@ class WpMetroPopupMenu(
                         LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                     )
 
+                    if (fitContent) {
+                        // Measure natural text and icon widths before MATCH_PARENT expands rows.
+                        row.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+                        widestRow = maxOf(widestRow, row.measuredWidth)
+                    }
                     WpMetroTilt.attach(row, maxTiltDeg = 2.0f, pressScale = 0.985f)
                     row.setOnClickListener {
                         dismiss()
@@ -280,7 +321,7 @@ class WpMetroPopupMenu(
         )
 
         val outerWrapper = android.widget.FrameLayout(ctx).apply {
-            val hPad = dp(4f)
+            val hPad = if (joinTab) 0 else dp(4f)
             setPadding(hPad, 0, hPad, 0)
             addView(
                 rootContainer,
@@ -291,10 +332,20 @@ class WpMetroPopupMenu(
             )
         }
 
-        val minWidth = dp(164f)
-        val maxWidth = (ctx.resources.displayMetrics.widthPixels - dp(24f)).coerceAtMost(dp(272f))
+        val screenLimit = (ctx.resources.displayMetrics.widthPixels - dp(24f)).coerceAtLeast(1)
+        val maxWidth = if (joinTab) screenLimit else screenLimit.coerceAtMost(dp(272f))
+        val minWidth = when {
+            joinTab -> maxOf(anchor.width, dp(94f))
+            fitContent -> dp(88f)
+            else -> dp(164f)
+        }.coerceAtMost(maxWidth)
+        val naturalWidth = widestRow + rootContainer.paddingLeft + rootContainer.paddingRight +
+            outerWrapper.paddingLeft + outerWrapper.paddingRight
+        val widthSpec = if (fitContent && headerText.isNullOrEmpty()) {
+            View.MeasureSpec.makeMeasureSpec(naturalWidth.coerceIn(minWidth, maxWidth), View.MeasureSpec.EXACTLY)
+        } else View.MeasureSpec.makeMeasureSpec(maxWidth, View.MeasureSpec.AT_MOST)
         outerWrapper.measure(
-            View.MeasureSpec.makeMeasureSpec(maxWidth, View.MeasureSpec.AT_MOST),
+            widthSpec,
             View.MeasureSpec.makeMeasureSpec(maxListHeight + dp(48f), View.MeasureSpec.AT_MOST)
         )
         val popupWidth = outerWrapper.measuredWidth.coerceIn(minWidth, maxWidth)
@@ -312,18 +363,35 @@ class WpMetroPopupMenu(
                 if (popupWindow === this) {
                     popupWindow = null
                 }
+                if (joinTab) {
+                    anchor.background = oldBackground
+                    anchor.foreground = oldForeground
+                }
                 dismissListener?.invoke()
             }
         }
 
         // Overlap tall anchors (like multi-line clipboard cards) so the flyout stays neatly visible
-        val overlap = anchor.height > dp(56f)
+        val overlap = !joinTab && anchor.height > dp(56f)
         PopupWindowCompat.setOverlapAnchor(pw, overlap)
 
+        // Join one vertical edge without shifting the tab strip.
+        val alignRight = if (joinTab) {
+            val position = IntArray(2)
+            val visible = android.graphics.Rect()
+            anchor.getLocationOnScreen(position)
+            anchor.getWindowVisibleDisplayFrame(visible)
+            position[0] + popupWidth > visible.right
+        } else false
+        val gravity = when {
+            alignRight -> Gravity.RIGHT
+            joinTab -> Gravity.LEFT
+            else -> Gravity.START
+        }
         val xOff = if (overlap) dp(8f) else 0
-        val yOff = if (overlap) dp(8f) else dp(2f)
+        val yOff = if (joinTab) 0 else if (overlap) dp(8f) else dp(2f)
 
         popupWindow = pw
-        PopupWindowCompat.showAsDropDown(pw, anchor, xOff, yOff, Gravity.START)
+        PopupWindowCompat.showAsDropDown(pw, anchor, xOff, yOff, gravity)
     }
 }

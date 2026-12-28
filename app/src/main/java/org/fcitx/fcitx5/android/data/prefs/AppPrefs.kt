@@ -370,6 +370,11 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             50
         ) { wpKeyboardHandwriting.getValue() }
 
+        val keyReleaseFade = switch(
+            R.string.key_release_fade,
+            "key_release_fade",
+            false
+        )
         val wpHighlightEnterKey = switch(
             R.string.wp_highlight_enter_key,
             "wp_highlight_enter_key",
@@ -435,6 +440,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             "space_long_press_behavior",
             SpaceLongPressBehavior.Enumerate
         )
+        val spaceSwipeUp = switch(R.string.space_swipe_up, "space_swipe_up", false)
         val wpSpaceSwipeSwitchLang = switch(
             R.string.wp_space_swipe_switch_lang,
             "wp_space_swipe_switch_lang",

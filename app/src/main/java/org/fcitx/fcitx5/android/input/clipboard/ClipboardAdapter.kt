@@ -124,7 +124,7 @@ abstract class ClipboardAdapter(
                     if (popup === popupMenu) popupMenu = null
                 }
                 popupMenu = popup
-                popup.show(root)
+                popup.show(root, fitContent = true)
                 true
             }
         }

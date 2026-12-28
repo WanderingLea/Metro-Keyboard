@@ -6,7 +6,7 @@
 package org.fcitx.fcitx5.android.input.picker
 
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
-import org.fcitx.fcitx5.android.input.keyboard.KeyDef
+import org.fcitx.fcitx5.android.input.popup.PopupPreset
 import org.fcitx.fcitx5.android.input.popup.EmojiModifier
 import org.fcitx.fcitx5.android.input.wp.WpCustomPickerStore
 
@@ -24,7 +24,7 @@ interface PickerPolicy {
     /**
      * Long press options for this symbol
      */
-    fun popup(raw: String): KeyDef.Popup.Keyboard?
+    fun variants(raw: String): Array<String>? = null
 
     /**
      * Return different value to make the Picker rebuild all pages on attach
@@ -32,15 +32,9 @@ interface PickerPolicy {
     fun invalidateKey(): Any
 }
 
-/**
- * Default policy: show all symbols as provided and never need to rebuild
- */
-class DefaultPickerPolicy : PickerPolicy {
+open class DefaultPickerPolicy : PickerPolicy {
     override fun filter(raw: String) = true
     override fun transform(raw: String) = raw
-    override fun popup(raw: String) =
-        KeyDef.Popup.Keyboard.Preset(label = raw, transformPunctuation = false)
-
     override fun invalidateKey(): Any = WpCustomPickerStore.version
 }
 
@@ -68,10 +62,11 @@ class EmojiPickerPolicy : PickerPolicy {
         return EmojiModifier.getPreferredTone(raw, defaultSkinTone)
     }
 
-    override fun popup(raw: String): KeyDef.Popup.Keyboard? {
-        val items = EmojiModifier.produceSkinTones(raw, defaultSkinTone) ?: return null
-        return KeyDef.Popup.Keyboard.Explicit(items)
-    }
+    override fun variants(raw: String) = EmojiModifier.produceSkinTones(raw, defaultSkinTone)
 
     override fun invalidateKey(): Prefs = prefs
+}
+
+class SymbolPickerPolicy : DefaultPickerPolicy() {
+    override fun variants(raw: String) = PopupPreset[raw]
 }

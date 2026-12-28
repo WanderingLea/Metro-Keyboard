@@ -50,6 +50,10 @@ class RecentlyUsed(val type: String, val limit: Int) {
         }
     }
 
+    fun remove(item: String) {
+        if (map.remove(item) != null) save()
+    }
+
     fun insert(item: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             map.putLast(item, true)

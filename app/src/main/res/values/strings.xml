@@ -376,6 +376,7 @@
     <string name="wp_joystick_arrow_outline">Arrow contrast outline</string>
     <string name="wp_joystick_arrow_outline_summary">Draw a contrasting outline behind swipe arrows</string>
     <string name="wp_joystick_stage2_extra">Double-arrow trigger distance past single arrow</string>
+    <string name="key_release_fade">Fade key highlights on release</string>
     <string name="wp_highlight_enter_key">Highlight Enter key with accent color</string>
     <string name="wp_highlight_enter_key_summary">Tint Return key with accent color</string>
     <string name="wp_remove_bottom_inset">Remove bottom blank chin</string>
@@ -391,6 +392,7 @@
     <string name="wp_touch_calibration_summary">Correct touch offset &amp; adapt live while typing without moving keys</string>
     <string name="wp_run_calibration">Typing adaptation</string>
     <string name="wp_custom_picker_title">Add custom phrases &amp; emoji</string>
+    <string name="space_swipe_up">Swipe up on space to switch languages</string>
     <string name="wp_space_swipe_switch_lang">Swipe spacebar to switch language</string>
     <string name="wp_space_swipe_switch_lang_summary">Swipe left/right on spacebar to switch input language (authentic W10M); turn off to restore cursor swipe</string>
     <string name="wp_return_confirm">OK</string>

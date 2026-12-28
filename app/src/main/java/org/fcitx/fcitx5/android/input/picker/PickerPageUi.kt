@@ -15,24 +15,17 @@ import androidx.recyclerview.widget.RecyclerView
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.FcitxKeyMapping
 import org.fcitx.fcitx5.android.core.KeySym
-import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.input.AutoScaleTextView
-import org.fcitx.fcitx5.android.input.keyboard.CustomGestureView
-import org.fcitx.fcitx5.android.input.keyboard.CustomGestureView.OnGestureListener
 import org.fcitx.fcitx5.android.input.keyboard.ImageKeyView
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.CommitAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.SymAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyActionListener
 import org.fcitx.fcitx5.android.input.keyboard.KeyActionListener.Source
-import org.fcitx.fcitx5.android.input.keyboard.KeyDef
 import org.fcitx.fcitx5.android.input.keyboard.KeyDef.Appearance
 import org.fcitx.fcitx5.android.input.keyboard.KeyDef.Appearance.Border
 import org.fcitx.fcitx5.android.input.keyboard.KeyDef.Appearance.Variant
-import org.fcitx.fcitx5.android.input.keyboard.KeyView
 import org.fcitx.fcitx5.android.input.keyboard.TextKeyView
-import org.fcitx.fcitx5.android.input.popup.PopupAction
-import org.fcitx.fcitx5.android.input.popup.PopupActionListener
 import splitties.dimensions.dp
 import splitties.views.dsl.core.Ui
 import splitties.views.dsl.core.matchParent
@@ -67,10 +60,10 @@ class PickerPageUi(
         Low(12, 4, 3, 19f, true, false)
     }
 
-    private val popupOnKeyPress by AppPrefs.getInstance().keyboard.popupOnKeyPress
 
+    var onAdd: (() -> Unit)? = null
+    var onManage: ((String) -> Unit)? = null
     var keyActionListener: KeyActionListener? = null
-    var popupActionListener: PopupActionListener? = null
 
     private var currentItems: List<String> = emptyList()
     private var currentPolicy: PickerPolicy? = null
@@ -133,43 +126,15 @@ class PickerPageUi(
                 }
                 isEnabled = true
                 val isAdd = item == PickerPagesAdapter.ADD_CUSTOM_TOKEN
-                mainText.setTextColor(if (isAdd) theme.accentKeyBackgroundColor else theme.keyTextColor)
-                if (policy == null || isAdd) {
-                    mainText.text = if (isAdd) "＋" else item
-                    setOnClickListener { onItemClick(item) }
-                    setOnLongClickListener(null)
-                    swipeEnabled = false
-                    onGestureListener = null
-                } else {
-                    val transformed = policy.transform(item)
-                    mainText.text = transformed
-                    setOnClickListener { onItemClick(transformed) }
-                    val popupDef = policy.popup(item)
-                    if (popupDef != null) {
-                        setOnLongClickListener longClick@{ view ->
-                            if (view !is KeyView) return@longClick false
-                            onItemLongClick(view, popupDef)
-                            false
-                        }
-                        swipeEnabled = true
-                        onGestureListener = OnGestureListener { view, event ->
-                            view as KeyView
-                            when (event.type) {
-                                CustomGestureView.GestureType.Down -> false
-                                CustomGestureView.GestureType.Move ->
-                                    onPopupChangeFocus(view.id, event.x, event.y)
-                                CustomGestureView.GestureType.Up ->
-                                    onPopupTrigger(view.id).also {
-                                        onPopupAction(PopupAction.DismissAction(view.id))
-                                    }
-                            }
-                        }
-                    } else {
-                        setOnLongClickListener(null)
-                        swipeEnabled = false
-                        onGestureListener = null
-                    }
-                }
+                bindPickerColor(if (isAdd) theme.accentKeyBackgroundColor else theme.keyTextColor)
+                val value = if (isAdd) "＋" else policy?.transform(item) ?: item
+                mainText.text = value
+                setOnClickListener { if (isAdd) onAdd?.invoke() else onItemClick(value) }
+                val manage = onManage
+                setOnLongClickListener(if (isAdd || manage == null) null else View.OnLongClickListener {
+                    manage(item)
+                    true
+                })
             }
         }
     }
@@ -211,15 +176,7 @@ class PickerPageUi(
     }
 
     @SuppressLint("NotifyDataSetChanged")
-    fun setItems(items: List<String>) {
-        currentItems = items
-        currentPolicy = null
-        gridAdapter.notifyDataSetChanged()
-        recyclerView.scrollToPosition(0)
-    }
-
-    @SuppressLint("NotifyDataSetChanged")
-    fun setItems(items: List<String>, policy: PickerPolicy) {
+    fun setItems(items: List<String>, policy: PickerPolicy?) {
         currentItems = items
         currentPolicy = policy
         gridAdapter.notifyDataSetChanged()
@@ -228,32 +185,5 @@ class PickerPageUi(
 
     private fun onItemClick(item: String) {
         keyActionListener?.onKeyAction(CommitAction(item), Source.Keyboard)
-    }
-
-    private fun onPopupAction(action: PopupAction) {
-        popupActionListener?.onPopupAction(action)
-    }
-
-    private fun onItemLongClick(view: KeyView, popup: KeyDef.Popup.Keyboard) {
-        if (!popupOnKeyPress) {
-            view.updateBounds()
-        } else {
-            view.updateBounds()
-        }
-        onPopupAction(PopupAction.ShowKeyboardAction(view.id, popup, view.bounds))
-    }
-
-    private fun onPopupChangeFocus(viewId: Int, x: Float, y: Float): Boolean {
-        val changeFocusAction = PopupAction.ChangeFocusAction(viewId, x, y)
-        onPopupAction(changeFocusAction)
-        return changeFocusAction.outResult
-    }
-
-    private fun onPopupTrigger(viewId: Int): Boolean {
-        val triggerAction = PopupAction.TriggerAction(viewId)
-        onPopupAction(triggerAction)
-        val action = triggerAction.outAction ?: return false
-        keyActionListener?.onKeyAction(action, Source.Popup)
-        return true
     }
 }

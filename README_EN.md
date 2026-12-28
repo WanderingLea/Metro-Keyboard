@@ -23,11 +23,12 @@
 
 Metro Keyboard is a fork of [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) that brings a Windows 10 Mobile styled layout, virtual cursor pointing stick, offline Chinese Pinyin & handwriting input, English keyboard with offline word hints, and a dark AMOLED Metro settings UI to Android.
 
-- **Current Version**: `0.4.0-rc.10` (Release Candidate)
+- **Current Version**: `0.4.0-rc.11` (Release Candidate)
 - **Repository**: [WanderingLea/Metro-Keyboard](https://github.com/WanderingLea/Metro-Keyboard)
 - **License**: **GNU GPL-3.0-or-later** ([LICENSE](LICENSE)) with a separate non-binding community policy ([AI_POLICY.md](AI_POLICY.md))
 - **Package Name**: `org.metrokeyboard.android` (debug builds use `org.metrokeyboard.android.debug` and can coexist with upstream fcitx5-android)
 - **Developers**: [WanderingLea (鲤愚)](https://github.com/WanderingLea), Google Gemini 4 Neon (谷同光)
+- **Code contributor**: OpenAI Codex
 
 ---
 
@@ -42,8 +43,8 @@ Metro Keyboard is a fork of [fcitx5-android](https://github.com/fcitx5-android/f
 
 ### 2. Layout, Numeric Keypad, Gestures & Handwriting
 - **W10M Dark Layout, One-Handed Mode & 4-Key Intersection**: Bottom row `[&123 15%] [☺ 10%] [, 9%] [Space 32% centered] [. 9%] [↵ 25%]` keeps comma and period equal width, centers the spacebar, and places the default pointing stick `(25%, 75%)` directly on the `Z / X / ☺ / ,` 4-way seam. Supports W10M left/right docked one-handed mode with side gutter expand and swap buttons, and removes excess bottom gesture-bar padding on Android 15/16.
-- **Dual-Mode 10-Key Numeric Keypad**: Tap `&123` to open the 10-key numeric keypad; long-press `&123` to open the special symbol picker. Defaults to the Windows 10 Mobile 1709 4×4 numeric layout (`1 2 3 ⌫ / 4 5 6 - / 7 8 9 ␣ / ABC 0 . ↵`), with an optional setting (**Scrollable Numpad Symbol Strip**) that replaces the left column with a vertically scrollable symbol roller.
-- **Quick Gestures**: Long-press or swipe horizontally on the spacebar to switch languages; swipe up on letter keys to enter the secondary digit or symbol shown on the keycap.
+- **Dual-Mode 10-Key Numeric Keypad**: Tap `&123` to open the 10-key numeric keypad; swipe up on `&123` to open the special symbol picker. Defaults to the Windows 10 Mobile 1709 4×4 numeric layout (`1 2 3 ⌫ / 4 5 6 - / 7 8 9 ␣ / ABC 0 . ↵`), with an optional setting (**Scrollable Numpad Symbol Strip**) that replaces the left column with a vertically scrollable symbol roller.
+- **Quick Gestures**: Choose a long press or an upward swipe on the spacebar to switch between Pinyin and English. Horizontal switching is also available in long-press mode. Swipe up on letter keys to enter the secondary digit or symbol shown on the keycap.
 - **English Typing Assistants**: Includes sentence-start auto-capitalization (on by default), double-space to insert `". "` (on by default), auto-space after accepting an English word suggestion (on by default), and localized English touch calibration sentences.
 - **Offline Chinese Handwriting (Optional, Off by Default)**: Bundles a compact ~1.13 MB stroke recognizer compiled from MakeMeAHanzi (9,574 simplified and traditional characters). Can be enabled in settings for direct handwriting over the letter area in Chinese mode without conflicting with the pointing stick or swipe-up symbols.
 - **Touch Offset Calibration**: Guided touch calibration plus gradual live offset adaptation without shifting visual key positions.

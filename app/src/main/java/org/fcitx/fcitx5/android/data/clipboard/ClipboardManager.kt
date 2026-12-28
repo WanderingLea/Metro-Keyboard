@@ -102,6 +102,8 @@ object ClipboardManager : ClipboardManager.OnPrimaryClipChangedListener,
 
     suspend fun haveUnpinned() = clbDao.haveUnpinned()
 
+    suspend fun pickerTexts() = if (enabledPref.getValue()) clbDao.pickerTexts() else emptyList()
+
     fun allEntries() = clbDao.allEntries()
 
     suspend fun pin(id: Int) = clbDao.updatePinStatus(id, true)

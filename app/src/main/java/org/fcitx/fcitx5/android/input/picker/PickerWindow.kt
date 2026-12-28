@@ -4,7 +4,8 @@
  */
 package org.fcitx.fcitx5.android.input.picker
 
-import android.content.Intent
+import android.widget.Toast
+import org.fcitx.fcitx5.android.input.wp.WpL10n
 import androidx.core.content.ContextCompat
 import androidx.transition.Transition
 import androidx.viewpager2.widget.ViewPager2
@@ -16,14 +17,10 @@ import org.fcitx.fcitx5.android.input.keyboard.KeyAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyActionListener
 import org.fcitx.fcitx5.android.input.keyboard.KeyDef
 import org.fcitx.fcitx5.android.input.keyboard.KeyboardWindow
-import org.fcitx.fcitx5.android.input.popup.PopupAction
-import org.fcitx.fcitx5.android.input.popup.PopupActionListener
 import org.fcitx.fcitx5.android.input.popup.PopupComponent
 import org.fcitx.fcitx5.android.input.wm.EssentialWindow
 import org.fcitx.fcitx5.android.input.wm.InputWindow
 import org.fcitx.fcitx5.android.input.wm.InputWindowManager
-import org.fcitx.fcitx5.android.input.wp.WpCustomPickerActivity
-import org.fcitx.fcitx5.android.input.wp.WpCustomPickerStore
 import org.mechdancer.dependency.manager.must
 
 class PickerWindow(
@@ -31,7 +28,6 @@ class PickerWindow(
     private val data: List<Pair<PickerData.Category, Array<String>>>,
     private val density: PickerPageUi.Density,
     private val switchKey: KeyDef,
-    private val popupPreview: Boolean = true,
     private val followKeyBorder: Boolean = true,
     private val policy: PickerPolicy = DefaultPickerPolicy()
 ) : InputWindow.ExtendedInputWindow<PickerWindow>(), EssentialWindow {
@@ -50,6 +46,7 @@ class PickerWindow(
 
     private val keyBorder by ThemeManager.prefs.keyBorder
 
+    private var editor: PickerEditor? = null
     private lateinit var pickerLayout: PickerLayout
     private lateinit var pickerPagesAdapter: PickerPagesAdapter
 
@@ -78,26 +75,6 @@ class PickerWindow(
 
             else -> {
                 if (it is KeyAction.CommitAction) {
-                    if (it.text == PickerPagesAdapter.ADD_CUSTOM_TOKEN &&
-                        (key == Key.Emoji || key == Key.Emoticon)
-                    ) {
-                        val mode = if (key == Key.Emoji) {
-                            WpCustomPickerActivity.MODE_EMOJI
-                        } else {
-                            WpCustomPickerActivity.MODE_KAOMOJI
-                        }
-                        val intent = Intent(context, WpCustomPickerActivity::class.java).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            putExtra(WpCustomPickerActivity.EXTRA_MODE, mode)
-                            val cat = pickerPagesAdapter.getCategoryList()[pickerLayout.pager.currentItem]
-                            if (cat != PickerData.CustomCategory) {
-                                putExtra("pickerCategory", "${key.name}:${cat.label}")
-                                putExtra("pickerLabel", if (cat == PickerData.RecentlyUsedCategory) "最近使用" else cat.label)
-                            }
-                        }
-                        context.startActivity(intent)
-                        return@KeyActionListener
-                    }
                     pickerPagesAdapter.insertRecent(it.text)
                 }
                 commonKeyActionListener.listener.onKeyAction(it, source)
@@ -105,40 +82,35 @@ class PickerWindow(
         }
     }
 
-    private val popupActionListener: PopupActionListener by lazy {
-        PopupActionListener {
-            when (it) {
-                is PopupAction.PreviewAction -> {
-                    if (!popupPreview) return@PopupActionListener
-                }
-                is PopupAction.ShowKeyboardAction -> {
-                    // prevent ViewPager from consuming swipe gesture when popup keyboard shown
-                    pickerLayout.pager.isUserInputEnabled = false
-                }
-                is PopupAction.DismissAction -> {
-                    // restore ViewPager scrolling
-                    pickerLayout.pager.isUserInputEnabled = true
-                }
-                else -> {}
-            }
-            popup.listener.onPopupAction(it)
-        }
-    }
-
     override fun onCreateView() = PickerLayout(context, theme, switchKey).apply {
         pickerLayout = this
         val bordered = followKeyBorder && keyBorder
-        val customProvider: (() -> List<String>)? = when (key) {
-            Key.Emoji -> { { WpCustomPickerStore.getCustomEmojis(context) } }
-            Key.Emoticon -> { { WpCustomPickerStore.getCustomKaomoji(context) } }
-            else -> null
-        }
         pickerPagesAdapter = PickerPagesAdapter(
-            theme, keyActionListener, popupActionListener, data,
-            density, key.name, context, bordered, policy, customProvider
+            theme, keyActionListener, data, density, key, context, bordered, policy
         )
+        val panel = PickerEditor(this, theme, pickerPagesAdapter)
+        editor = panel
+        pickerPagesAdapter.onAdd = panel::add
+        tabsUi.onAddGroup = panel::addGroup
+        tabsUi.onDeleteGroup = { category ->
+            val active = pickerPagesAdapter.getCategoryList()[pager.currentItem]
+            if (pickerPagesAdapter.deleteGroup(category)) {
+                panel.close()
+                val groups = pickerPagesAdapter.getCategoryList()
+                val index = groups.indexOf(active).takeIf { it >= 0 }
+                    ?: pickerPagesAdapter.defaultCategoryIndex
+                tabsUi.setTabs(groups)
+                pager.setCurrentItem(index, false)
+                tabsUi.activateTab(index)
+            } else {
+                Toast.makeText(context, WpL10n.t(context, "删除分组失败", "Could not delete group"),
+                    Toast.LENGTH_SHORT).show()
+            }
+        }
+        pickerPagesAdapter.onManage = panel::manage
         tabsUi.apply {
-            if (customProvider != null) onMove = { from, to ->
+            onMove = { from, to ->
+                editor?.close()
                 val active = pickerPagesAdapter.getCategoryList()[pager.currentItem]
                 pickerPagesAdapter.move(from, to)
                 val cats = pickerPagesAdapter.getCategoryList()
@@ -149,6 +121,7 @@ class PickerWindow(
             }
             setTabs(pickerPagesAdapter.getCategoryList())
             setOnTabClickListener { i ->
+                editor?.close()
                 pager.setCurrentItem(pickerPagesAdapter.getRangeOfCategoryIndex(i).first, false)
             }
         }
@@ -186,22 +159,19 @@ class PickerWindow(
         pickerLayout.embeddedKeyboard.also {
             if (pickerPagesAdapter.refreshIfNeeded()) {
                 pickerLayout.tabsUi.setTabs(pickerPagesAdapter.getCategoryList())
-                val curCat = pickerPagesAdapter.getCategoryIndexOfPage(pickerLayout.pager.currentItem)
-                    .coerceIn(0, (pickerPagesAdapter.getCategoryList().size - 1).coerceAtLeast(0))
-                pickerLayout.tabsUi.activateTab(curCat)
             }
-            if (key != Key.Symbol) {
-                val recent = pickerPagesAdapter.defaultCategoryIndex
-                pickerLayout.pager.setCurrentItem(recent, false)
-                pickerLayout.tabsUi.activateTab(recent)
-                pickerPagesAdapter.notifyItemChanged(recent)
-            }
+            val recent = pickerPagesAdapter.defaultCategoryIndex
+            pickerLayout.pager.setCurrentItem(recent, false)
+            pickerLayout.tabsUi.activateTab(recent)
+            pickerPagesAdapter.notifyItemChanged(recent)
             it.onReturnDrawableUpdate(returnKeyDrawable.resourceId)
             it.keyActionListener = keyActionListener
         }
     }
 
     override fun onDetached() {
+        pickerLayout.tabsUi.dismissMenu()
+        editor?.close()
         popup.dismissAll()
         pickerLayout.embeddedKeyboard.keyActionListener = null
     }

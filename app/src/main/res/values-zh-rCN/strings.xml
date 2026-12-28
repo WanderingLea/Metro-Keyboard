@@ -376,6 +376,7 @@
     <string name="wp_joystick_arrow_outline">滑动箭头外描边</string>
     <string name="wp_joystick_arrow_outline_summary">为四向箭头添加对比描边</string>
     <string name="wp_joystick_stage2_extra">双箭头触发距离（越过单箭头外侧）</string>
+    <string name="key_release_fade">按键高亮淡出</string>
     <string name="wp_highlight_enter_key">回车键强调色高亮</string>
     <string name="wp_highlight_enter_key_summary">回车键常亮强调色</string>
     <string name="wp_remove_bottom_inset">去除键盘底部空白垫高</string>
@@ -391,6 +392,7 @@
     <string name="wp_touch_calibration_summary">不移动键位，根据拇指偏移弧度纠偏并在日常打字中自适应微调</string>
     <string name="wp_run_calibration">输入自适应</string>
     <string name="wp_custom_picker_title">添加自定义短语与表情</string>
+    <string name="space_swipe_up">上滑空格切换中英文</string>
     <string name="wp_space_swipe_switch_lang">左右滑动空格切换语言</string>
     <string name="wp_space_swipe_switch_lang_summary">还原原版 Windows 10 Mobile 体验，在空格键上左右滑动即可切换中英文/输入法（关闭后恢复滑动空格移光标）</string>
     <string name="wp_return_confirm">确认</string>

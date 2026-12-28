@@ -183,6 +183,11 @@ class AboutFragment : Fragment() {
             tr("谷同光", "Gu Tongguang (谷同光)"),
             "Google Gemini 4 Neon"
         ))
+        body.addView(buildInfoRow(
+            ctx,
+            "Codex",
+            tr("OpenAI · 代码贡献", "OpenAI · Code contributor")
+        ))
 
         // === 2. 核心开源项目 ===
         body.addView(WpMetroViews.sectionHeader(ctx, tr("核心开源引擎与框架", "Core Open-Source Engines"), accent, topMarginDp = 22))

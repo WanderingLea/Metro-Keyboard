@@ -112,7 +112,8 @@ class LayoutSwitchKey(
     val to: String = "",
     percentWidth: Float = 0.15f,
     variant: Variant = Variant.Alternative,
-    val longPressTo: String? = null
+    val longPressTo: String? = null,
+    swipeUpTo: String? = null
 ) : KeyDef(
     Appearance.Text(
         displayText,
@@ -123,6 +124,9 @@ class LayoutSwitchKey(
     ),
     buildSet {
         add(Behavior.Press(KeyAction.LayoutSwitchAction(to)))
+        if (swipeUpTo != null) {
+            add(Behavior.Swipe(KeyAction.LayoutSwitchAction(swipeUpTo), SwipeSymbolDirection.Up))
+        }
         if (longPressTo != null) {
             add(Behavior.LongPress(KeyAction.LayoutSwitchAction(longPressTo)))
         }

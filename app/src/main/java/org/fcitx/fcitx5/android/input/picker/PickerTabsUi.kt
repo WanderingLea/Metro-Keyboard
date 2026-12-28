@@ -5,12 +5,21 @@
 package org.fcitx.fcitx5.android.input.picker
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.Typeface
+import android.widget.ImageButton
+import android.widget.ImageView
+import androidx.core.graphics.ColorUtils
+import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.input.keyboard.KeyPressDrawable
+import org.fcitx.fcitx5.android.input.wp.WpL10n
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.StateListDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewConfiguration
+import org.fcitx.fcitx5.android.input.wp.WpMetroPopupMenu
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import androidx.annotation.DrawableRes
@@ -25,7 +34,6 @@ import splitties.views.dsl.core.Ui
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.imageView
 import splitties.views.dsl.core.lParams
-import splitties.views.dsl.core.matchParent
 import splitties.views.dsl.core.textView
 import splitties.views.dsl.core.view
 import splitties.views.dsl.core.wrapContent
@@ -101,18 +109,48 @@ class PickerTabsUi(override val ctx: Context, val theme: Theme) : Ui {
         }
     }
 
+    var onDeleteGroup: ((PickerData.Category) -> Unit)? = null
+    private var groupMenu: WpMetroPopupMenu? = null
+
+    fun dismissMenu() {
+        groupMenu?.dismiss()
+        groupMenu = null
+    }
+
+    private fun showDeleteMenu(tab: TabUi, category: PickerData.Category) {
+        val delete = onDeleteGroup ?: return
+        if (category == PickerData.RecentlyUsedCategory || category == PickerData.CustomCategory) return
+        dismissMenu()
+        val menu = WpMetroPopupMenu(ctx, theme)
+        menu.addItem(R.string.delete, R.drawable.ic_baseline_delete_24, destructive = true) {
+            delete(category)
+        }
+        menu.setOnDismissListener {
+            if (groupMenu === menu) groupMenu = null
+            tab.setActive(tab.position == selected)
+        }
+        groupMenu = menu
+        tab.setActive(true)
+        menu.show(tab.root, fitContent = true, joinTab = true)
+    }
+
+    var onAddGroup: (() -> Unit)? = null
     var onMove: ((Int, Int) -> Unit)? = null
 
-    private fun enableDrag(tab: TabUi) {
+    private fun enableDrag(tab: TabUi, category: PickerData.Category) {
         val view = tab.root
+        val slop = ViewConfiguration.get(ctx).scaledTouchSlop
+        var holding = false
         var dragging = false
         var grab = 0f
         var target = tab.position
         var lastX = 0f
         fun preview() {
             val x = lastX + scroller.scrollX - grab
-            view.translationX = x.coerceIn(0f, (strip.width - view.width).coerceAtLeast(0).toFloat()) - view.left
-            val center = view.x + view.width / 2
+            view.translationX = x.coerceIn(0f, (tabs.last().root.right - view.width).coerceAtLeast(0).toFloat()) - view.left
+            // The painted tab stops before the add button, but the finger can
+            // still cross the last tab's midpoint even when both widths match.
+            val center = x + view.width / 2f
             target = tabs.count { it !== tab && it.root.left + it.root.width / 2 < center }
             for (other in tabs) {
                 if (other === tab) continue
@@ -140,11 +178,9 @@ class PickerTabsUi(override val ctx: Context, val theme: Theme) : Ui {
             }
         }
         view.setOnLongClickListener {
-            dragging = true
+            holding = true
             view.parent.requestDisallowInterceptTouchEvent(true)
-            view.translationZ = ctx.dp(8).toFloat()
-            view.setBackgroundColor(theme.accentKeyBackgroundColor)
-            view.postOnAnimation(edgeScroll)
+            showDeleteMenu(tab, category)
             true
         }
         view.setOnTouchListener { _, event ->
@@ -153,16 +189,26 @@ class PickerTabsUi(override val ctx: Context, val theme: Theme) : Ui {
                     grab = event.x
                     lastX = view.left + grab - scroller.scrollX
                 }
-                MotionEvent.ACTION_MOVE -> if (dragging) {
+                MotionEvent.ACTION_MOVE -> if (holding) {
+                    if (!dragging && kotlin.math.abs(event.x - grab) > slop) {
+                        dragging = true
+                        dismissMenu()
+                        view.translationZ = ctx.dp(8).toFloat()
+                        view.setBackgroundColor(theme.accentKeyBackgroundColor)
+                        view.postOnAnimation(edgeScroll)
+                    }
+                    if (!dragging) return@setOnTouchListener false
                     lastX = view.x + event.x - scroller.scrollX
                     preview()
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dragging) {
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (holding) {
+                    holding = false
                     dragging = false
+                    if (event.actionMasked == MotionEvent.ACTION_CANCEL) dismissMenu()
                     view.removeCallbacks(edgeScroll)
                     view.translationZ = 0f
                     tabs.forEach { it.root.translationX = 0f }
-                    tab.setActive(tab.position == selected)
+                    if (groupMenu == null) tab.setActive(tab.position == selected)
                     view.parent.requestDisallowInterceptTouchEvent(false)
                     if (event.actionMasked == MotionEvent.ACTION_UP && target != tab.position)
                         onMove?.invoke(tab.position, target)
@@ -193,10 +239,11 @@ class PickerTabsUi(override val ctx: Context, val theme: Theme) : Ui {
     override val root: View = scroller
 
     fun setTabs(categories: List<PickerData.Category>) {
+        dismissMenu()
         strip.removeAllViews()
         selected = -1
         // Use horizontally scrollable Pivot strip when text labels are present or count is large
-        scrollableMode = categories.any { it.icon == 0 && it.label.length >= 2 }
+        scrollableMode = onAddGroup != null || categories.any { it.icon == 0 && it.label.length >= 2 }
         tabs = Array(categories.size) {
             val category = categories[it]
             TabUi().apply {
@@ -215,7 +262,25 @@ class PickerTabsUi(override val ctx: Context, val theme: Theme) : Ui {
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
             }
             strip.addView(tabUi.root, lp)
-            if (onMove != null) enableDrag(tabUi)
+            if (onMove != null) enableDrag(tabUi, categories[tabUi.position])
+        }
+        // This trailing action scrolls with the strip but is never a page or a drag target.
+        onAddGroup?.let { addGroup ->
+            val accent = theme.accentKeyBackgroundColor
+            val button = ImageButton(ctx).apply {
+                contentDescription = WpL10n.t(ctx, "新建分组", "New group")
+                setImageResource(R.drawable.ic_baseline_plus_24)
+                setColorFilter(Color.WHITE)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                backgroundTintList = null
+                background = KeyPressDrawable(
+                    ColorDrawable(accent),
+                    ColorDrawable(ColorUtils.blendARGB(accent, theme.backgroundColor, 0.30f))
+                )
+                setPadding(0, 0, 0, 0)
+                setOnClickListener { addGroup() }
+            }
+            strip.addView(button, LinearLayout.LayoutParams(ctx.dp(44), ViewGroup.LayoutParams.MATCH_PARENT))
         }
     }
 

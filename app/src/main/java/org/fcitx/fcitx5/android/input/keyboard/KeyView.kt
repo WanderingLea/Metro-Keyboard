@@ -17,7 +17,6 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
-import android.graphics.drawable.StateListDrawable
 import android.util.TypedValue
 import android.view.View
 import android.widget.ImageView
@@ -141,16 +140,10 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
                 theme.accentKeyBackgroundColor
             }
             val wpRadius = 0f
-            appearanceView.background = StateListDrawable().apply {
-                addState(
-                    intArrayOf(android.R.attr.state_pressed),
-                    insetRadiusDrawable(hMargin, vMargin, wpRadius, pressedColor)
-                )
-                addState(
-                    intArrayOf(),
-                    insetRadiusDrawable(hMargin, vMargin, wpRadius, bkgColor)
-                )
-            }
+            appearanceView.background = KeyPressDrawable(
+                insetRadiusDrawable(hMargin, vMargin, wpRadius, bkgColor),
+                insetRadiusDrawable(hMargin, vMargin, wpRadius, pressedColor)
+            )
             appearanceView.foreground = null
         } else if ((bordered && def.border != Border.Off) || def.border == Border.On) {
             val bkgColor = when (def.variant) {
@@ -202,23 +195,18 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
                 mask ?: highlightMaskDrawable(Color.WHITE)
             )
         } else if (bordered && borderStroke) {
-            StateListDrawable().apply {
-                addState(
-                    intArrayOf(android.R.attr.state_pressed),
-                    borderedKeyBackgroundDrawable(
-                        Color.TRANSPARENT, theme.keyShadowColor,
-                        radius, dp(2), hMargin, vMargin
-                    )
+            KeyPressDrawable(
+                ColorDrawable(Color.TRANSPARENT),
+                borderedKeyBackgroundDrawable(
+                    Color.TRANSPARENT, theme.keyShadowColor,
+                    radius, dp(2), hMargin, vMargin
                 )
-            }
+            )
         } else {
-            StateListDrawable().apply {
-                addState(
-                    intArrayOf(android.R.attr.state_pressed),
-                    // use mask drawable as highlight directly
-                    mask ?: highlightMaskDrawable(theme.keyPressHighlightColor)
-                )
-            }
+            KeyPressDrawable(
+                ColorDrawable(Color.TRANSPARENT),
+                mask ?: highlightMaskDrawable(theme.keyPressHighlightColor)
+            )
         }
     }
 
@@ -303,7 +291,7 @@ open class TextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Text) 
     private val isWpSpaceKey = theme.isWindowsPhone && def.viewId == R.id.button_space
     private val isWpSymbolSwitchKey = theme.isWindowsPhone && def.displayText == "&123"
 
-    private val normalMainTextColor: Int = when {
+    private var normalMainTextColor: Int = when {
         isWpSpaceKey -> theme.candidateCommentColor
         effectiveVariant == Variant.Normal -> theme.keyTextColor
         effectiveVariant == Variant.AltForeground || effectiveVariant == Variant.Alternative -> theme.altKeyTextColor
@@ -319,6 +307,12 @@ open class TextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Text) 
         textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
         setTypeface(org.fcitx.fcitx5.android.input.wp.WpMetroFonts.keyboardTypeface(ctx), def.textStyle)
         setTextColor(normalMainTextColor)
+    }
+
+    // Picker cells are recycled. Keep their bound colour across press/release.
+    fun bindPickerColor(color: Int) {
+        normalMainTextColor = color
+        mainText.setTextColor(if (isPressed) theme.accentKeyTextColor else color)
     }
 
     private var wpSpaceGripperPaint: Paint? = null
@@ -354,11 +348,11 @@ open class TextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Text) 
                     topMargin = vMargin + dp(4)
                 })
             } else if (isWpSymbolSwitchKey) {
-                // W10M authentic subtle "..." indicator at top-left of &123 key
+                // Swipe up for more symbols
                 val dots = view(::AutoScaleTextView) {
                     isClickable = false
                     isFocusable = false
-                    text = "···"
+                    text = "↑"
                     setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10f)
                     setTextColor(theme.candidateCommentColor)
                 }

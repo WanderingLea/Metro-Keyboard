@@ -85,12 +85,12 @@ class TextKeyboard(
                 // - x=0.25 aligns Z|X with ☺|, (exact 4-way cross for Pointing Stick default 25%, 75%)
                 // - x=0.75 aligns N|M with .|↵
                 // - Equal Comma & Period (0.09 each), Spacebar (0.32, 0.34..0.66) dead-center at 50.0%
-                // - Single tap &123 -> 10-key NumberKeyboard; Long press &123 -> Symbol picker
+                // - Single tap &123 -> 10-key NumberKeyboard; Swipe up on &123 -> Symbol picker
                 LayoutSwitchKey(
                     "&123",
                     NumberKeyboard.Name,
                     percentWidth = 0.15f,
-                    longPressTo = PickerWindow.Key.Symbol.name
+                    swipeUpTo = PickerWindow.Key.Symbol.name
                 ),
                 EmojiPickerKey(0.10f, KeyDef.Appearance.Variant.Alternative),
                 SymbolKey(",", 0.09f, KeyDef.Appearance.Variant.Normal),

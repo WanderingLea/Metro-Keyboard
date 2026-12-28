@@ -171,7 +171,7 @@ class CommonKeyActionListener :
                     }
                 }
                 is SpaceLongPressAction -> {
-                    when (spaceKeyLongPressBehavior) {
+                    when (if (kbdPrefs.spaceSwipeUp.getValue()) SpaceLongPressBehavior.Enumerate else spaceKeyLongPressBehavior) {
                         SpaceLongPressBehavior.None -> {}
                         SpaceLongPressBehavior.Enumerate -> service.postFcitxJob {
                             if (enabledIme().size < 2) {

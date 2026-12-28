@@ -8,6 +8,7 @@ import android.content.Context
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.View
 import androidx.annotation.CallSuper
 import androidx.annotation.DrawableRes
 import androidx.constraintlayout.widget.ConstraintLayout
@@ -61,12 +62,23 @@ abstract class BaseKeyboard(
 
     private val spaceSwipeMoveCursor = prefs.keyboard.spaceSwipeMoveCursor
     private val wpSpaceSwipeSwitchLang = prefs.keyboard.wpSpaceSwipeSwitchLang
+    private val spaceSwipeUp = prefs.keyboard.spaceSwipeUp
     private val spaceKeys = mutableListOf<KeyView>()
     private var lastTypingKeyMs = 0L
     private var spaceLangSwipedInGesture = false
 
     private fun updateSpaceSwipeConfig(view: KeyView) {
-        if (wpSpaceSwipeSwitchLang.getValue()) {
+        val vertical = spaceSwipeUp.getValue()
+        view.setOnLongClickListener(if (vertical) null else View.OnLongClickListener {
+            onAction(KeyAction.SpaceLongPressAction)
+            true
+        })
+        if (vertical) {
+            view.swipeEnabled = true
+            view.swipeRepeatEnabled = false
+            view.swipeThresholdX = if (spaceSwipeMoveCursor.getValue()) selectionSwipeThreshold else disabledSwipeThreshold
+            view.swipeThresholdY = inputSwipeThreshold
+        } else if (wpSpaceSwipeSwitchLang.getValue()) {
             view.swipeEnabled = true
             view.swipeRepeatEnabled = false
             view.swipeThresholdX = spaceLangSwipeThreshold
@@ -163,6 +175,7 @@ abstract class BaseKeyboard(
                 centerHorizontally()
             })
         }
+        spaceSwipeUp.registerOnChangeListener(spaceSwipeChangeListener)
         spaceSwipeMoveCursor.registerOnChangeListener(spaceSwipeChangeListener)
         wpSpaceSwipeSwitchLang.registerOnChangeListener(spaceSwipeChangeListener)
     }
@@ -182,19 +195,33 @@ abstract class BaseKeyboard(
                 else -> InputFeedbacks.SoundEffect.Standard
             }
             if (def is SpaceKey) {
+                var startX = 0f
+                var startY = 0f
                 spaceKeys.add(this)
                 updateSpaceSwipeConfig(this)
                 onGestureListener = OnGestureListener { view, event ->
                     when (event.type) {
                         GestureType.Down -> {
+                            startX = event.x
+                            startY = event.y
                             spaceLangSwipedInGesture = false
                             false
                         }
                         GestureType.Move -> {
                             val count = event.countX
-                            if (count == 0) {
+                            val vertical = spaceSwipeUp.getValue()
+                            val dy = startY - event.y
+                            if (spaceLangSwipedInGesture) {
+                                true
+                            } else if (vertical && !event.consumed && dy > (event.x - startX).absoluteValue) {
+                                if (dy < inputSwipeThreshold) return@OnGestureListener false
+                                spaceLangSwipedInGesture = true
+                                onAction(KeyAction.SpaceLongPressAction)
+                                InputFeedbacks.hapticFeedback(view)
+                                true
+                            } else if (count == 0) {
                                 false
-                            } else if (wpSpaceSwipeSwitchLang.getValue()) {
+                            } else if (!vertical && wpSpaceSwipeSwitchLang.getValue()) {
                                 val sinceTyping = SystemClock.uptimeMillis() - lastTypingKeyMs
                                 if (!spaceLangSwipedInGesture && sinceTyping >= SPACE_SWIPE_TYPING_GUARD_MS) {
                                     spaceLangSwipedInGesture = true
@@ -252,7 +279,7 @@ abstract class BaseKeyboard(
                         }
                     }
                     is KeyDef.Behavior.LongPress -> {
-                        setOnLongClickListener { _ ->
+                        if (def !is SpaceKey) setOnLongClickListener { _ ->
                             onAction(it.action)
                             true
                         }
@@ -272,7 +299,7 @@ abstract class BaseKeyboard(
                         onGestureListener = OnGestureListener { view, event ->
                             when (event.type) {
                                 GestureType.Up -> {
-                                    if (!event.consumed && swipeSymbolDirection.checkY(event.totalY)) {
+                                    if (!event.consumed && (it.direction ?: swipeSymbolDirection).checkY(event.totalY)) {
                                         onAction(it.action)
                                         true
                                     } else {

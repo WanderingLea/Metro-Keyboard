@@ -712,6 +712,15 @@ class WpSettingsCategoryFragment : Fragment() {
 
                 body.addView(WpMetroViews.toggleRow(
                     ctx,
+                    ctx.getString(R.string.key_release_fade),
+                    tr("松开时，主键盘和表情面板的按键高亮逐渐消失",
+                        "Fade highlights on the keyboard and emoji panel when you lift your finger"),
+                    kbd.keyReleaseFade.getValue(),
+                    accent
+                ) { kbd.keyReleaseFade.setValue(it) }.first)
+
+                body.addView(WpMetroViews.toggleRow(
+                    ctx,
                     ctx.getString(R.string.popup_on_key_press),
                     null,
                     kbd.popupOnKeyPress.getValue(),
@@ -937,7 +946,19 @@ class WpSettingsCategoryFragment : Fragment() {
                     accent
                 ) { kbd.expandKeypressArea.setValue(it) }.first)
 
+                val swipeUp = kbd.spaceSwipeUp.getValue()
                 body.addView(WpMetroViews.toggleRow(
+                    ctx,
+                    ctx.getString(R.string.space_swipe_up),
+                    tr("关闭时长按空格切换，开启时仅上滑切换", "Off: hold space. On: swipe up instead."),
+                    swipeUp,
+                    accent
+                ) {
+                    kbd.spaceSwipeUp.setValue(it)
+                    renderCategory(root)
+                }.first)
+
+                if (!swipeUp) body.addView(WpMetroViews.toggleRow(
                     ctx,
                     tr("左右滑动空格切换语言", "Swipe spacebar to switch language"),
                     tr("关闭后恢复滑动空格移动光标", "Turn off to restore spacebar cursor swipe"),
@@ -948,7 +969,7 @@ class WpSettingsCategoryFragment : Fragment() {
                     renderCategory(root)
                 }.first)
 
-                if (!kbd.wpSpaceSwipeSwitchLang.getValue()) {
+                if (swipeUp || !kbd.wpSpaceSwipeSwitchLang.getValue()) {
                     body.addView(WpMetroViews.toggleRow(
                         ctx,
                         ctx.getString(R.string.space_swipe_move_cursor),
@@ -989,7 +1010,7 @@ class WpSettingsCategoryFragment : Fragment() {
                     onCommit = { kbd.longPressDelay.setValue(it) }
                 ).first)
 
-                body.addView(buildEnumChoiceRow(
+                if (!swipeUp) body.addView(buildEnumChoiceRow(
                     ctx,
                     ctx.getString(R.string.space_long_press_behavior),
                     kbd.spaceKeyLongPressBehavior.getValue(),

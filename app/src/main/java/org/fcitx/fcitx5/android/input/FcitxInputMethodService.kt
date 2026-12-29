@@ -665,7 +665,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                     ic.endBatchEdit()
                 }
             } else {
-                // Classic fcitx internal preedit cursor navigation
+                // An explicit move to offset zero must override the trailing-cursor preference.
+                navigatingPreedit = true
                 val sym = if (steps > 0) FcitxKeyMapping.FcitxKey_Right else FcitxKeyMapping.FcitxKey_Left
                 val count = kotlin.math.abs(steps)
                 postFcitxJob {
@@ -1393,14 +1394,17 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     // those events need to be filtered.
     // because of https://android.googlesource.com/platform/frameworks/base.git/+/refs/tags/android-11.0.0_r45/core/java/android/view/inputmethod/BaseInputConnection.java#851
     // it's not possible to set cursor inside composing text
+    private var navigatingPreedit = false
+
     private fun updateComposingText(text: FormattedText) {
+        if (text.isEmpty() || composing.isEmpty()) navigatingPreedit = false
         val ic = currentInputConnection ?: return
         val lastSelection = selection.latest
         ic.beginBatchEdit()
         if (composingText.spanEquals(text)) {
             // composing text content is up-to-date
             // update cursor only when it's not empty AND cursor position is valid
-            val keepAtEnd = wpComposingCursorAtEnd && text.cursor == 0
+            val keepAtEnd = wpComposingCursorAtEnd && !navigatingPreedit && text.cursor == 0
             if (text.length > 0 && text.cursor >= 0) {
                 val p = if (keepAtEnd) composing.end else text.cursor + composing.start
                 if (p != lastSelection.start) {
@@ -1428,7 +1432,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 val start = if (composing.isEmpty()) lastSelection.start else composing.start
                 composing.update(start, start + text.length)
                 // Keep cursor trailing after unconfirmed preedit text when wpComposingCursorAtEnd is enabled
-                val keepAtEnd = wpComposingCursorAtEnd && text.cursor == 0
+                val keepAtEnd = wpComposingCursorAtEnd && !navigatingPreedit && text.cursor == 0
                 if (keepAtEnd || text.cursor == text.length || text.cursor < 0) {
                     selection.predict(composing.end)
                     ic.setComposingText(text.toSpannedString(highlightColor), 1)

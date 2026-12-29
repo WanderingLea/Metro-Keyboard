@@ -9,6 +9,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.core.FcitxAPI
+import org.fcitx.fcitx5.android.core.FcitxKeyMapping
+import org.fcitx.fcitx5.android.core.KeyStates
 import org.fcitx.fcitx5.android.daemon.launchOnReady
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.input.broadcast.PreeditEmptyStateComponent
@@ -90,6 +92,16 @@ class CommonKeyActionListener :
     val listener by lazy {
         KeyActionListener { action, _ ->
             when (action) {
+                KeyAction.PinyinSeparator -> service.postFcitxJob {
+                    val preedit = clientPreeditCached
+                    val inside = preedit.cursor in 1 until preedit.length
+                    val separator = FcitxKeyAction("'")
+                    sendKey(separator.act, separator.states.states, separator.code)
+                    // Otherwise Fcitx offers candidates only for the prefix before the cursor.
+                    if (inside && clientPreeditCached.isNotEmpty()) {
+                        sendKey(FcitxKeyMapping.FcitxKey_End, KeyStates.Virtual.states)
+                    }
+                }
                 is FcitxKeyAction -> service.postFcitxJob {
                     sendKey(action.act, action.states.states, action.code)
                 }

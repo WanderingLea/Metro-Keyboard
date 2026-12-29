@@ -506,10 +506,9 @@ class ImageKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Image) :
 
     private var pinyinHint: AutoScaleTextView? = null
 
-    fun showPinyinHint(show: Boolean) {
+    fun showPinyinHint(show: Boolean, composing: Boolean) {
         if (show && pinyinHint == null) {
             val hint = view(::AutoScaleTextView) {
-                text = "'"
                 setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.666667f)
                 setTypeface(org.fcitx.fcitx5.android.input.wp.WpMetroFonts.keyboardTypeface(context), Typeface.BOLD)
                 setTextColor(if (theme.isWindowsPhone) theme.candidateCommentColor else theme.altKeyTextColor)
@@ -524,6 +523,9 @@ class ImageKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Image) :
             }
             pinyinHint = hint
         }
+        pinyinHint?.text = if (composing) {
+            org.fcitx.fcitx5.android.input.wp.WpL10n.t(context, "分词", "Split")
+        } else "'"
         pinyinHint?.visibility = if (show) View.VISIBLE else View.GONE
     }
 

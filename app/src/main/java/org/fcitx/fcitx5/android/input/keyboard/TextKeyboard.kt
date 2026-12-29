@@ -510,7 +510,7 @@ class TextKeyboard(
     override fun onAction(action: KeyAction, source: KeyActionListener.Source) {
         if (action == KeyAction.PinyinSeparator) {
             // Send a key to the active composition, never commit punctuation directly.
-            if (isPinyin && isComposing) super.onAction(KeyAction.FcitxKeyAction("'"), source)
+            if (isPinyin && isComposing) super.onAction(action, source)
             return
         }
         val isSpaceTap = (action is KeyAction.SymAction && action.sym.sym == FcitxKeyMapping.FcitxKey_space) ||
@@ -628,7 +628,7 @@ class TextKeyboard(
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
         isPinyin = ime.uniqueName in setOf("pinyin", "shuangpin") || ime.addon == "pinyin"
         caps.swipeEnabled = isPinyin
-        caps.showPinyinHint(isPinyin)
+        caps.showPinyinHint(isPinyin, isComposing)
         currentImeIsChinese = ime.languageCode.startsWith("zh")
         val label = buildString {
             append(ime.displayName)
@@ -643,6 +643,7 @@ class TextKeyboard(
 
     override fun onPreeditEmptyStateUpdate(empty: Boolean) {
         isComposing = !empty
+        caps.showPinyinHint(isPinyin, isComposing)
         updateWpReturnKeyLabel()
     }
 

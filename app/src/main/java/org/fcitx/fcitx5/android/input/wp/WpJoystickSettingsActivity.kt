@@ -112,7 +112,7 @@ class WpJoystickSettingsActivity : AppCompatActivity() {
         body.addView(WpMetroViews.toggleRow(
             context = this,
             title = tr("摇杆整体搬运预输入内容", "Move unconfirmed text with stick"),
-            summary = tr("拼音组词未确认时拖动摇杆，可将光标连同预输入文字整体移动到输入框不同位置", "Drag the stick while composing to relocate preedit text together with the cursor"),
+            summary = tr("关闭时左右拨动可在拼音中移动光标，上滑 ⇧ 插入分词。开启后整体移动预输入文字。", "Off: move within pinyin and swipe up on Shift to split. On: move the whole composition."),
             initial = kbd.wpJoystickMoveComposing.getValue(),
             accent = accentColor
         ) { on -> kbd.wpJoystickMoveComposing.setValue(on) }.first)

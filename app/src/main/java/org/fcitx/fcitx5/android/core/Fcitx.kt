@@ -465,6 +465,25 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
                 showToast("Metro Keyboard: androidfrontend unavailable")
                 return false
             }
+            // Android defaults to panel-only Pinyin. Migrate once so later user choices survive.
+            lifecycle.launchWhenReady {
+                val prefs = context.getSharedPreferences("pinyin_defaults", Context.MODE_PRIVATE)
+                if (!prefs.getBoolean("inline_preedit", false)) {
+                    try {
+                        val cfg = getImConfig("pinyin").findByName("cfg") ?: return@launchWhenReady
+                        val mode = cfg.findByName("PreeditMode") ?: return@launchWhenReady
+                        if (mode.value == "Do not show") {
+                            mode.value = "Composing pinyin"
+                            setImConfig("pinyin", cfg)
+                        }
+                        prefs.edit().putBoolean("inline_preedit", true).apply()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Timber.w(e, "Unable to initialize inline Pinyin")
+                    }
+                }
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 lifecycle.launchWhenReady {
                     SubtypeManager.syncWith(enabledIme())

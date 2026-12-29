@@ -1107,7 +1107,7 @@ class WpSettingsCategoryFragment : Fragment() {
                 body.addView(WpMetroViews.toggleRow(
                     ctx,
                     tr("摇杆整体搬运预输入内容", "Move unconfirmed text with stick"),
-                    null,
+                    tr("关闭时左右拨动可在拼音中移动光标，上滑 ⇧ 插入分词。开启后整体移动预输入文字。", "Off: move within pinyin and swipe up on Shift to split. On: move the whole composition."),
                     kbd.wpJoystickMoveComposing.getValue(),
                     accent
                 ) { kbd.wpJoystickMoveComposing.setValue(it) }.first)

@@ -315,7 +315,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val wpJoystickMoveComposing = switch(
             R.string.wp_joystick_move_composing,
             "wp_joystick_move_composing",
-            true,
+            false,
             summary = R.string.wp_joystick_move_composing_summary
         ) { wpCaretJoystick.getValue() }
         val wpJoystickMoveSelection = switch(

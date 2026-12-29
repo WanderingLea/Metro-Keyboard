@@ -160,6 +160,10 @@ object MetroPluginManager {
                 source = PluginSource.MKADDON,
                 author = addon.author,
                 addonType = addon.type,
+                manualShare = addon.library?.optString("hold") == "share",
+                isLibrary = addon.library != null,
+                shareOnTap = addon.library?.optString("tap") == "share",
+                pasteFallback = addon.library?.optString("fallback") == "paste",
                 customIconPath = addon.iconFile?.absolutePath,
                 directExecute = addon.directExecute,
                 itemCount = addon.itemCount

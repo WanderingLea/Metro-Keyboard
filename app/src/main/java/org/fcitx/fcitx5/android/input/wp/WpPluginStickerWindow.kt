@@ -65,7 +65,12 @@ class WpPluginStickerWindow(
 
     private var categories: List<StickerCategory> = emptyList()
     private var selectedCategoryId: String = ""
-    private var items: List<StickerItem> = emptyList()
+    private val items = mutableListOf<StickerItem>()
+    private var localRows = emptyList<Pair<MetroAddonManager.StickerItemDef, File>>()
+    private var nextOffset: Int? = null
+
+    private val decoder = Dispatchers.IO.limitedParallelism(4)
+
     private var loadJob: Job? = null
 
     private lateinit var tabRow: LinearLayout
@@ -101,10 +106,16 @@ class WpPluginStickerWindow(
             return StickerHolder(cell, iv)
         }
 
+        override fun onViewRecycled(holder: StickerHolder) {
+            holder.decode?.cancel()
+            holder.image.setImageDrawable(null)
+        }
+
         override fun getItemCount(): Int = items.size
 
         override fun onBindViewHolder(holder: StickerHolder, position: Int) {
             val item = items[position]
+            holder.decode?.cancel()
             holder.boundId = item.id
             holder.image.setImageBitmap(null)
             holder.image.contentDescription = item.label
@@ -113,7 +124,7 @@ class WpPluginStickerWindow(
             if (cached != null) {
                 holder.image.setImageBitmap(cached)
             } else {
-                service.lifecycleScope.launch(Dispatchers.IO) {
+                holder.decode = service.lifecycleScope.launch(decoder) {
                     val bmp = if (item.localFile != null) {
                         decodeLocalThumb(item.localFile)
                     } else {
@@ -130,15 +141,22 @@ class WpPluginStickerWindow(
                 }
             }
 
+            if (plugin.manualShare) holder.itemView.setOnLongClickListener {
+                shareSticker(item)
+                true
+            }
             holder.itemView.setOnClickListener {
-                sendSticker(item)
+                if (plugin.shareOnTap) shareSticker(item) else sendSticker(item)
             }
         }
     }
 
     private class StickerHolder(val cell: FrameLayout, val image: ImageView) : RecyclerView.ViewHolder(cell) {
         var boundId: String = ""
+        var decode: Job? = null
     }
+
+    private var pasteMode = false
 
     override val title: String get() = plugin.name
 
@@ -146,6 +164,17 @@ class WpPluginStickerWindow(
         return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            if (plugin.pasteFallback) addView(ToolButton(context, R.drawable.ic_clipboard, theme).apply {
+                contentDescription = tr("粘贴模式（会覆盖剪贴板）", "Paste mode (replaces clipboard)")
+                setOnClickListener {
+                    pasteMode = !pasteMode
+                    setBackgroundColor(if (pasteMode) WpMetroStyle.currentAccent() else Color.TRANSPARENT)
+                    val message = if (pasteMode) tr("直插失败时将覆盖剪贴板并尝试粘贴图片",
+                        "If insertion fails, replace the clipboard and try pasting the image")
+                    else tr("已关闭粘贴模式", "Paste mode off")
+                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                }
+            }, LinearLayout.LayoutParams(dp(40), dp(40)))
             addView(ToolButton(context, R.drawable.ic_baseline_settings_24, theme).apply {
                 contentDescription = tr("扩展设置", "Add-on Settings")
                 setOnClickListener {
@@ -182,6 +211,11 @@ class WpPluginStickerWindow(
             adapter = this@WpPluginStickerWindow.adapter
             setPadding(dp(4), dp(4), dp(4), dp(8))
             clipToPadding = false
+            addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+                    if (dy >= 0) requestMoreIfNeeded()
+                }
+            })
         }
         emptyView = TextView(context).apply {
             text = tr("正在加载 ${plugin.name}…", "Loading ${plugin.name}...")
@@ -211,6 +245,7 @@ class WpPluginStickerWindow(
     override fun onDetached() {
         loadJob?.cancel()
         loadJob = null
+        nextOffset = null
         thumbCache.evictAll()
     }
 
@@ -240,28 +275,50 @@ class WpPluginStickerWindow(
         }
     }
 
-    private suspend fun loadStickersForCategory(catId: String) {
-        val loaded = withContext(Dispatchers.IO) {
-            if (plugin.isMkAddon) {
-                MetroAddonManager.loadStickersForCategory(context, plugin.id, catId).mapNotNull { (def, file) ->
-                    val contentUri = runCatching {
-                        MetroAddonManager.getFileContentUri(context, file)
-                    }.getOrNull() ?: return@mapNotNull null
-                    StickerItem(
-                        id = def.id,
-                        uri = contentUri,
-                        thumbUri = null,
-                        localFile = file,
-                        mimeType = MetroAddonManager.mimeTypeForFile(file),
-                        label = def.label
-                    )
-                }
-            } else {
-                val auth = plugin.providerAuthority ?: return@withContext emptyList()
-                queryExternalStickers(auth, catId)
-            }
+    private fun requestMoreIfNeeded() {
+        val offset = nextOffset ?: return
+        val layout = recycler.layoutManager as? GridLayoutManager ?: return
+        if (layout.findLastVisibleItemPosition() < items.size - layout.spanCount * 3) return
+        val rows = localRows
+        nextOffset = null
+        loadJob = service.lifecycleScope.launch {
+            val page = withContext(Dispatchers.IO) { localPage(rows, offset) }
+            val start = items.size
+            items.addAll(page)
+            nextOffset = (offset + batch).takeIf { it < rows.size }
+            if (page.isNotEmpty()) adapter.notifyItemRangeInserted(start, page.size)
+            if (nextOffset != null) recycler.post { requestMoreIfNeeded() }
         }
-        items = loaded
+    }
+
+    private val batch = 40
+
+    private fun localPage(rows: List<Pair<MetroAddonManager.StickerItemDef, File>>, offset: Int) =
+        rows.subList(offset, minOf(rows.size, offset + batch)).mapNotNull { (def, file) ->
+            val uri = runCatching { MetroAddonManager.getFileContentUri(context, file) }.getOrNull()
+                ?: return@mapNotNull null
+            StickerItem(def.id, uri, null, file, MetroAddonManager.mimeTypeForFile(file), def.label)
+        }
+
+    private suspend fun loadStickersForCategory(catId: String) {
+        nextOffset = null
+        localRows = emptyList()
+        items.clear()
+        adapter.notifyDataSetChanged()
+        emptyView.text = tr("正在加载…", "Loading…")
+        emptyView.visibility = View.VISIBLE
+        if (plugin.isMkAddon) {
+            val rows = withContext(Dispatchers.IO) {
+                MetroAddonManager.loadStickersForCategory(context, plugin.id, catId)
+            }
+            localRows = rows
+            items.addAll(withContext(Dispatchers.IO) { localPage(rows, 0) })
+            nextOffset = batch.takeIf { it < rows.size }
+        } else {
+            val auth = plugin.providerAuthority ?: return
+            items.addAll(withContext(Dispatchers.IO) { queryExternalStickers(auth, catId) })
+        }
+        recycler.scrollToPosition(0)
         adapter.notifyDataSetChanged()
         if (items.isEmpty()) {
             emptyView.visibility = View.VISIBLE
@@ -391,6 +448,24 @@ class WpPluginStickerWindow(
         }
     }.getOrNull()
 
+    private fun shareSticker(item: StickerItem) {
+        val shared = runCatching {
+            require(plugin.isMkAddon)
+            val share = Intent(Intent.ACTION_SEND).apply {
+                type = item.mimeType
+                putExtra(Intent.EXTRA_STREAM, item.uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(share, tr("发送表情", "Share sticker")).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+            if (!plugin.manualShare) MetroAddonManager.recordStickerUsage(context, plugin.id, item.id)
+        }
+        if (shared.isFailure) Toast.makeText(context, tr("无法分享这张图片", "Unable to share this image"),
+            Toast.LENGTH_SHORT).show()
+    }
+
     private fun sendSticker(item: StickerItem) {
         val committed = service.commitMediaContent(item.uri, item.mimeType, item.label)
         if (committed) {
@@ -412,28 +487,24 @@ class WpPluginStickerWindow(
             return
         }
 
-        if (plugin.isMkAddon) {
-            // Fallback for apps that don't accept IME commitContent(): hand off via Android share sheet
-            val shared = runCatching {
-                val share = Intent(Intent.ACTION_SEND).apply {
-                    type = item.mimeType
-                    putExtra(Intent.EXTRA_STREAM, item.uri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (plugin.isLibrary) {
+            if (plugin.pasteFallback && pasteMode) {
+                val copied = runCatching {
+                    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                    val clip = android.content.ClipData(item.label, arrayOf(item.mimeType), android.content.ClipData.Item(item.uri))
+                    checkNotNull(clipboard).setPrimaryClip(clip)
+                }.isSuccess
+                if (copied) {
+                    service.currentInputConnection?.performContextMenuAction(android.R.id.paste)
+                    return
                 }
-                val chooser = Intent.createChooser(share, tr("发送表情", "Send Sticker")).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(chooser)
-                MetroAddonManager.recordStickerUsage(context, plugin.id, item.id)
-                true
-            }.getOrDefault(false)
-            if (!shared) {
-                Toast.makeText(
-                    context,
-                    tr("当前输入框不支持直接发送图片", "Current input field does not accept direct image insertion"),
-                    Toast.LENGTH_SHORT
-                ).show()
             }
+            Toast.makeText(context, tr("无法直接插图，可开启粘贴模式或长按分享",
+                "Cannot insert here. Try paste mode or hold to share."), Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (plugin.isMkAddon) {
+            shareSticker(item)
             return
         }
 

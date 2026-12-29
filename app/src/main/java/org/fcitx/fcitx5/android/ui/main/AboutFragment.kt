@@ -185,8 +185,8 @@ class AboutFragment : Fragment() {
         ))
         body.addView(buildInfoRow(
             ctx,
-            "Codex",
-            tr("OpenAI · 代码贡献", "OpenAI · Code contributor")
+            "橘皮糖",
+            "OpenAI GPT 6.3 Astra"
         ))
 
         // === 2. 核心开源项目 ===

@@ -34,6 +34,7 @@ android {
     }
 
     buildFeatures {
+        aidl = true
         viewBinding = true
         resValues = true
     }
@@ -77,6 +78,8 @@ ksp {
 }
 
 dependencies {
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
     ksp(project(":codegen"))
     implementation(project(":lib:fcitx5"))
     implementation(project(":lib:fcitx5-lua"))

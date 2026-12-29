@@ -425,4 +425,5 @@
     <string name="wp_title_font_settings">Font Settings</string>
     <string name="wp_title_online_dicts">Online Open-Source Dictionaries</string>
     <string name="wp_title_plugins">Plugins</string>
+    <string name="library_share_title">Add to keyboard library</string>
 </resources>

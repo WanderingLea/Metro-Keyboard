@@ -71,6 +71,10 @@ data class MetroPluginDescriptor(
     val source: PluginSource = PluginSource.EXTERNAL_APK,
     val author: String = "",
     val addonType: String? = null,
+    val manualShare: Boolean = false,
+    val pasteFallback: Boolean = false,
+    val shareOnTap: Boolean = false,
+    val isLibrary: Boolean = false,
     val customIconPath: String? = null,
     val directExecute: Boolean = false,
     val itemCount: Int = 0

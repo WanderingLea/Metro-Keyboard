@@ -262,6 +262,16 @@ class WpAddonImportActivity : AppCompatActivity() {
             })
         }
 
+        if (preview.library) {
+            card.addView(TextView(this).apply {
+                text = tr("独立图库插件 · 更新保留个人图片。仅导出插件时不含用户数据。",
+                    "Library plugin · updates keep your images. Plugin exports exclude user data.")
+                textSize = 12f
+                setTextColor(0xFFBBBBBB.toInt())
+                setPadding(0, dp(8), 0, 0)
+            })
+        }
+
         if (preview.existingVersion != null) {
             card.addView(TextView(this).apply {
                 text = tr(
@@ -364,7 +374,10 @@ class WpAddonImportActivity : AppCompatActivity() {
                         tr("已导入：${installed.name}", "Imported: ${installed.name}"),
                         Toast.LENGTH_SHORT
                     ).show()
-                    if (!openedFromInsideApp) {
+                    if (installed.library != null) {
+                        startActivity(Intent(this@WpAddonImportActivity, WpAddonDetailActivity::class.java)
+                            .putExtra(WpAddonDetailActivity.EXTRA_ADDON_ID, installed.id))
+                    } else if (!openedFromInsideApp) {
                         startActivity(Intent(this@WpAddonImportActivity, WpPluginManagerActivity::class.java))
                     }
                     setResult(RESULT_OK)

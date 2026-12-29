@@ -50,6 +50,9 @@
 
     <uses-permission android:name="${applicationId}.permission.PLUGIN" />
 
+    <!-- The provider and QQ import UI are disabled on API 23. -->
+    <uses-sdk tools:overrideLibrary="rikka.shizuku.api" />
+
     <application
         android:name=".FcitxApplication"
         android:allowBackup="true"
@@ -112,6 +115,19 @@
             android:name=".input.wp.WpPluginManagerActivity"
             android:exported="false"
             android:label="@string/wp_title_plugins" />
+        <activity
+            android:name=".input.wp.LibraryShareActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/library_share_title">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".input.wp.WpAddonDetailActivity"
             android:exported="false"
@@ -234,6 +250,14 @@
             android:name=".updater.WpDictUpdateJobService"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:enabled="@bool/qq_import_supported"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

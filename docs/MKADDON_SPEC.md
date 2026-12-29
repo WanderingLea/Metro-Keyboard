@@ -1,4 +1,4 @@
-# Metro Keyboard `.mkaddon` Specification (v1)
+# Metro Keyboard `.mkaddon` Specification (v1 / v2)
 
 `.mkaddon` is Metro Keyboard's native **functional extension package** format — a standard ZIP archive renamed to `.mkaddon` containing a declarative `addon.json` manifest and optional assets. Opening a `.mkaddon` file on Android launches Metro Keyboard's import confirmation screen directly with zero extra APKs, zero launcher icons, and zero background services.
 
@@ -6,7 +6,7 @@
 
 ---
 
-## Archive Structure
+## v1 Archive Structure
 
 ```text
 my-extension.mkaddon (ZIP)
@@ -21,7 +21,7 @@ my-extension.mkaddon (ZIP)
 
 ---
 
-## `addon.json` Common Fields
+## v1 `addon.json` Common Fields
 
 | Field | Required | Type | Description |
 | :--- | :---: | :--- | :--- |
@@ -109,3 +109,40 @@ Renders a pure-black AMOLED 2-column action grid inside the keyboard (or execute
   ]
 }
 ```
+
+## v2 · Programmable sticker libraries
+
+A v2 .mkaddon is a ZIP containing only UTF-8 addon.json, at most 1 MiB. The host interprets the menu, data mappings, filters and gestures. No native code, scripts, executable paths or extra APKs are accepted. Use v1 for static image packs and action panels.
+
+```json
+{
+  "format_version": 2,
+  "type": "sticker_pack",
+  "id": "studio.local_gallery",
+  "version": "1.0.0",
+  "name": "Local gallery",
+  "default_placement": "toolbar",
+  "library": {
+    "menu": [
+      {"op":"import","source":"photos","zh":"选择图片","en":"Select photos"},
+      {"op":"import","source":"folder","zh":"导入文件夹","en":"Import folder",
+       "mapping":{"groups":["tags.json","groups","title","files"],
+                  "frames":["items.json","entries","filename","count"],
+                  "usage":["history.json","counts"]}}
+    ],
+    "tabs": ["all","groups","recent","frequent","animated","still","unsorted"],
+    "receive_images": true,
+    "tap": "insert",
+    "hold": "share",
+    "fallback": "paste",
+    "recent_limit": 48
+  }
+}
+```
+
+- Use a unique lowercase ID of at most 64 characters. Changing the ID creates a separate library. Keep it stable across updates.
+- Menu entries run only when tapped. List each source once. Photos use the Android picker. Folder mappings specify a sibling JSON filename, array or map name, and optional field names for the file/group name and the value. Filenames in mappings are lowercase. No recursive traversal.
+- The optional source `qq.favorites` requires a nonempty `group` string. Set `incremental` to true to offer incremental imports. It invokes the host's fixed read-only provider after user confirmation and Shizuku authorization on API 24+. No command or path parameters are accepted.
+- Start tabs with all. Other tabs are optional. Tap can insert or share. Omit hold and fallback to disable long-press sharing and paste mode. The recent limit is 1–500. Shared images require user confirmation and a library selection if multiple receivers are installed.
+- Package files live under mkaddons/ID. Personal media and the index live under mkdata/ID. Reinstalling preserves data. Uninstalling leaves data until explicitly cleared. Only distribute .mkaddon.
+- .mkdata contains data.json and images named by URL-safe unpadded SHA-256. .mkbackup also contains package.json as its first entry. Backups are private and unencrypted. Restore replaces data after verification. Limits are 8 GiB total image bytes, 100,000 images, 64 MiB per image and 64 MiB of metadata. Maintain space for the original library, archive and staging directory.

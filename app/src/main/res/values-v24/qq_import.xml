@@ -1,0 +1,3 @@
+<resources>
+    <bool name="qq_import_supported">true</bool>
+</resources>

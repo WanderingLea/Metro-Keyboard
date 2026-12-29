@@ -11,9 +11,11 @@
 package org.fcitx.fcitx5.android.input.wp
 
 import android.content.Intent
+import android.net.Uri
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
+import androidx.appcompat.app.AlertDialog
+import org.fcitx.fcitx5.android.plugin.LibraryPackage
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -32,6 +34,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.data.DataManager
 import org.fcitx.fcitx5.android.plugin.MetroAddonManager
 import org.fcitx.fcitx5.android.plugin.MetroPluginDescriptor
@@ -63,6 +66,42 @@ class WpPluginManagerActivity : AppCompatActivity() {
             putExtra(WpAddonImportActivity.EXTRA_FROM_MANAGER, true)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         })
+    }
+
+    private val restoreBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val host = this
+        lifecycleScope.launch {
+            val manifest = withContext(Dispatchers.IO) {
+                runCatching { LibraryPackage.previewBackup(host, uri) }.getOrNull()
+            }
+            if (manifest == null) {
+                Toast.makeText(host, tr("请选择完整备份 .mkbackup", "Choose a full .mkbackup file"), Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            val id = manifest.getString("id")
+            AlertDialog.Builder(host).setTitle(tr("恢复完整备份", "Restore full backup"))
+                .setMessage(manifest.optString("name") + " · " + id + "\n\n" +
+                    tr("将安装缺失的插件，保留已安装的版本，并替换同 ID 的本地图库。请确认来源可信。",
+                        "Install if missing, keep the installed version and replace this ID’s library. Only restore trusted files."))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok) { _, _ ->
+                    val progress = AlertDialog.Builder(host).setMessage(tr("正在恢复…", "Restoring…")).setCancelable(false).show()
+                    lifecycleScope.launch {
+                        try {
+                            val count = withContext(Dispatchers.IO) {
+                                runCatching { LibraryPackage.restore(host, id, uri, manifest) }.getOrNull()
+                            }
+                            val msg = if (count != null) tr("已恢复 $count 张图片", "Restored $count images")
+                                else tr("恢复失败，请检查备份和可用空间", "Restore failed. Check archive and free space.")
+                            Toast.makeText(host, msg, Toast.LENGTH_LONG).show()
+                            renderContent()
+                        } finally {
+                            progress.dismiss()
+                        }
+                    }
+                }.show()
+        }
     }
 
     private val folderToStickerLauncher = registerForActivityResult(
@@ -206,6 +245,10 @@ class WpPluginManagerActivity : AppCompatActivity() {
             folderToStickerLauncher.launch(null)
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         bodyContainer.addView(primaryRow)
+
+        bodyContainer.addView(WpMetroViews.button(this,
+            tr("恢复完整备份 .mkbackup", "Restore full backup .mkbackup"), filled = false, accent = accent
+        ) { restoreBackup.launch(arrayOf("*/*")) })
 
         // Secondary links: Rescan & Specs
         val linkRow = LinearLayout(this).apply {
@@ -495,7 +538,7 @@ class WpPluginManagerActivity : AppCompatActivity() {
             setPadding(0, dp(10), 0, 0)
         }
         val manageLabel = if (plugin.isMkAddon) {
-            tr("管理内容与导出 .mkaddon", "Manage & Export .mkaddon")
+            tr("管理", "Manage")
         } else {
             tr("打开插件设置 ↗", "Open Plugin Settings ↗")
         }

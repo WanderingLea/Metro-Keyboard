@@ -2,7 +2,7 @@
 
 本文档说明第三方 Android 应用如何以零后台驻留、零悬浮球的方式接入 **Metro Keyboard**（`org.metrokeyboard.android`）。
 
-Metro Keyboard 的「插件管理」同时支持两套体系：
+图库插件使用原生 [.mkaddon v2](MKADDON_SPEC.md) 格式，直接在键盘内安装。下文仅介绍涉及外部 APK 的两种方式。
 1. **Fcitx5 引擎插件**：兼容原版 `fcitx5-android` 的语言/引擎插件 APK（如 Rime、Anthy、Hangul、Chewing、Jyutping、ClearURLs 等）。
 2. **Metro 开放插件协议（MKP v1）**：面向高自由度功能扩展（表情包/图库面板直接发图、快捷工具动作、文本转换等）。
 
@@ -31,13 +31,13 @@ Metro Keyboard 的「插件管理」同时支持两套体系：
 ### 1.2 `res/xml/metro_plugin.xml`
 ```xml
 <metro-plugin>
-    <id>com.example.emotelib</id>
+    <id>com.example.stickers</id>
     <apiVersion>1</apiVersion>
-    <name>EmoteLib 表情库</name>
+    <name>示例表情库</name>
     <description>快速浏览与直接发送本地表情包及动图</description>
     <!-- 可选值（逗号分隔）：sticker_panel, toolbar_action, text_transform, candidate_augment -->
     <capabilities>sticker_panel</capabilities>
-    <providerAuthority>com.example.emotelib.metro_plugin</providerAuthority>
+    <providerAuthority>com.example.stickers.metro_plugin</providerAuthority>
     <!-- 可选：默认入口位置 toolbar（快捷栏）或 more_menu（二级菜单，默认） -->
     <defaultPlacement>more_menu</defaultPlacement>
     <!-- 可选：在 Metro 插件管理页点击「打开插件设置」时跳转的 Activity -->
@@ -90,7 +90,7 @@ Metro Keyboard 的「插件管理」同时支持两套体系：
 以下是一个精简的纯 Java `ContentProvider` 骨架，直接挂到现有表情库应用即可接入 Metro Keyboard：
 
 ```java
-package com.example.emotelib;
+package com.example.stickers;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;

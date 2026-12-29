@@ -37,6 +37,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.plugin.MetroAddonManager
+import org.fcitx.fcitx5.android.plugin.StickerLibrary
+import org.fcitx.fcitx5.android.plugin.LibraryPackage
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -49,10 +51,35 @@ class WpAddonDetailActivity : AppCompatActivity() {
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).roundToInt()
     private fun tr(zh: String, en: String): String = WpL10n.t(this, zh, en)
 
+    private val libraryLauncher = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (tree != null && MetroAddonManager.getInstalledAddon(this, addonId)?.library != null) importLibrary(tree = tree)
+    }
+
+    private var importing = false
+    private val qq by lazy { QQImportController(this, addonId) { renderContent() } }
+
+    private fun importLibrary(images: List<Uri> = emptyList(), tree: Uri? = null) {
+        if (importing) return
+        importing = true
+        Toast.makeText(this, tr("正在复制到键盘表情库…", "Copying to keyboard…"), Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                StickerLibrary.importImages(this@WpAddonDetailActivity, addonId, images, tree)
+            }
+            importing = false
+            showLibraryReport(result)
+            renderContent()
+        }
+    }
+
     private val addImagesLauncher = registerForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
         if (uris.isNullOrEmpty() || addonId.isBlank()) return@registerForActivityResult
+        if (MetroAddonManager.getInstalledAddon(this, addonId)?.library != null) {
+            importLibrary(uris)
+            return@registerForActivityResult
+        }
         lifecycleScope.launch {
             val res = withContext(Dispatchers.IO) {
                 MetroAddonManager.addImagesToStickerAddon(this@WpAddonDetailActivity, addonId, uris)
@@ -235,6 +262,10 @@ class WpAddonDetailActivity : AppCompatActivity() {
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = dp(12) })
 
+        if (addon.library == null && LibraryPackage.legacy(addon.id)) {
+            renderStickerBody(addon)
+            return
+        }
         // Action bar: Export + Uninstall
         val actRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -242,11 +273,11 @@ class WpAddonDetailActivity : AppCompatActivity() {
         }
         actRow.addView(WpMetroViews.button(
             this,
-            tr("导出为 .mkaddon", "Export .mkaddon"),
+            if (addon.library != null) tr("仅导出插件", "Export plugin only") else tr("导出为 .mkaddon", "Export .mkaddon"),
             filled = true,
             accent = accent
         ) {
-            exportLauncher.launch("${addon.id}.mkaddon")
+            if (!importing) exportLauncher.launch("${addon.id}.mkaddon")
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         actRow.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
         actRow.addView(WpMetroViews.button(
@@ -257,7 +288,7 @@ class WpAddonDetailActivity : AppCompatActivity() {
         ) {
             AlertDialog.Builder(this)
                 .setTitle(tr("卸载扩展", "Uninstall Add-on"))
-                .setMessage(tr("确定移除「${addon.name}」及其本地数据？", "Remove \"${addon.name}\" and its local files?"))
+                .setMessage(if (addon.library != null) tr("卸载插件，保留个人图库。重新安装同 ID 插件后可继续使用。", "Uninstall but keep the library for reinstalls with the same ID?") else tr("确定移除「${addon.name}」及其本地数据？", "Remove \"${addon.name}\" and its local files?"))
                 .setNegativeButton(tr("取消", "Cancel"), null)
                 .setPositiveButton(tr("卸载", "Uninstall")) { _, _ ->
                     MetroAddonManager.deleteAddon(this, addon.id)
@@ -275,17 +306,106 @@ class WpAddonDetailActivity : AppCompatActivity() {
         }
     }
 
+    private fun task(block: () -> String) {
+        if (importing) return
+        importing = true
+        val progress = AlertDialog.Builder(this).setMessage(tr("正在处理图库…", "Processing library…"))
+            .setCancelable(false).show()
+        lifecycleScope.launch {
+            try {
+                val message = withContext(Dispatchers.IO) { runCatching(block) }.getOrElse {
+                    tr("操作失败，请检查插件 ID、文件完整性、权限和剩余空间。", "Check package ID, archive integrity, access and free space.")
+                }
+                Toast.makeText(this@WpAddonDetailActivity, message, Toast.LENGTH_LONG).show()
+                renderContent()
+            } finally {
+                importing = false
+                progress.dismiss()
+            }
+        }
+    }
+
+    private fun backupLauncher(full: Boolean) = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        if (uri != null) task {
+            LibraryPackage.backup(this, addonId, uri, full)
+            tr("备份完成，文件包含个人图片", "Backup saved with personal images")
+        }
+    }
+
+    private val dataBackup = backupLauncher(false)
+    private val fullBackup = backupLauncher(true)
+    private val restore = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) confirmReplace(false) {
+            val n = LibraryPackage.restore(this, addonId, uri)
+            tr("已恢复 $n 张图片", "Restored $n images")
+        }
+    }
+
+    private fun confirmReplace(clear: Boolean, block: () -> String) {
+        AlertDialog.Builder(this)
+            .setTitle(if (clear) tr("清空本地图库", "Clear library") else tr("恢复并替换图库", "Restore library"))
+            .setMessage(if (clear) tr("删除所有个人图片、分组和记录，保留插件。此操作无法撤销。", "Delete images, groups and history but keep the plugin? This cannot be undone.")
+                else tr("验证通过后将替换当前图库和使用记录。请先备份。插件版本保持不变。", "Replace the library and history after validation? Back up first. The installed plugin stays unchanged."))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ -> task(block) }.show()
+    }
+
+    private fun renderLibrary(addon: MetroAddonManager.InstalledAddon) {
+        val program = checkNotNull(addon.library)
+        fun button(label: String, primary: Boolean = false, color: Int = accent, action: () -> Unit) {
+            bodyContainer.addView(WpMetroViews.button(this, label, filled = primary, accent = color) {
+                if (!importing) action()
+            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        }
+        val info = TextView(this).apply {
+            setTextColor(Color.LTGRAY)
+            textSize = 13f
+            setPadding(0, dp(4), 0, dp(10))
+        }
+        bodyContainer.addView(info)
+        lifecycleScope.launch {
+            val sizes = withContext(Dispatchers.IO) {
+                listOf(addon.dir, LibraryPackage.data(addon.dir)).map { folder ->
+                    android.text.format.Formatter.formatFileSize(this@WpAddonDetailActivity,
+                        folder.walkTopDown().filter { it.isFile }.sumOf { it.length() })
+                }
+            }
+            info.text = tr("插件 ${sizes[0]}  ·  用户数据 ${sizes[1]}  ·  ${addon.itemCount} 张",
+                "Plugin ${sizes[0]}  ·  Data ${sizes[1]}  ·  ${addon.itemCount} images")
+        }
+        for (op in LibraryPackage.menu(program)) {
+            val source = op.getString("source")
+            val label = tr(op.getString("zh"), op.getString("en"))
+            when (source) {
+                "qq.favorites" -> if (android.os.Build.VERSION.SDK_INT >= 24) button(label, true) { qq.choose() }
+                "folder" -> button(label) { libraryLauncher.launch(android.provider.DocumentsContract.buildDocumentUri(
+                    "com.android.externalstorage.documents", "primary:Download")) }
+                "photos" -> button(label) { addImagesLauncher.launch(arrayOf("image/*")) }
+            }
+        }
+        button(tr("备份用户数据 .mkdata", "Back up data .mkdata")) { dataBackup.launch("$addonId.mkdata") }
+        button(tr("完整备份 .mkbackup", "Full backup .mkbackup")) { fullBackup.launch("$addonId.mkbackup") }
+        button(tr("恢复数据或旧版混合包", "Restore data or legacy archive")) { restore.launch(arrayOf("*/*")) }
+        button(tr("清空用户数据", "Clear data"), color = 0xFFCC4444.toInt()) {
+            confirmReplace(true) {
+                LibraryPackage.clear(this, addonId)
+                tr("已清空图库", "Library cleared")
+            }
+        }
+    }
+
     private fun renderStickerBody(addon: MetroAddonManager.InstalledAddon) {
-        bodyContainer.addView(WpMetroViews.button(
-            this,
-            tr("添加图片 / 动图到此表情包", "Add Images / GIFs to Pack"),
-            filled = false,
-            accent = accent
-        ) {
-            addImagesLauncher.launch(arrayOf("image/*"))
-        }, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(14) })
+        if (addon.library != null) renderLibrary(addon)
+        else if (LibraryPackage.legacy(addon.id)) {
+            bodyContainer.addView(TextView(this).apply {
+                text = tr("请导入新版插件以分离并保留现有图库。", "Install the updated package to migrate your library.")
+                setTextColor(Color.WHITE)
+            })
+        } else bodyContainer.addView(WpMetroViews.button(this,
+            tr("添加图片 / 动图到此表情包", "Add images / GIFs"), filled = false, accent = accent
+        ) { addImagesLauncher.launch(arrayOf("image/*")) })
 
         val allStickers = MetroAddonManager.loadStickersForCategory(
             this, addon.id, MetroAddonManager.CATEGORY_ALL
@@ -313,43 +433,53 @@ class WpAddonDetailActivity : AppCompatActivity() {
         }
         val cellSize = ((resources.displayMetrics.widthPixels - dp(40) - dp(24)) / 4).coerceAtLeast(dp(64))
 
-        allStickers.take(120).forEach { (def, file) ->
-            val cell = FrameLayout(this).apply {
-                setBackgroundColor(0xFF141414.toInt())
-                setPadding(dp(4), dp(4), dp(4), dp(4))
-            }
-            val iv = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.FIT_CENTER
-            }
-            cell.addView(iv, FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            ))
-            lifecycleScope.launch(Dispatchers.IO) {
-                val bmp = decodeThumb(file)
-                if (bmp != null) {
-                    withContext(Dispatchers.Main) { iv.setImageBitmap(bmp) }
+        var offset = 0
+        val more = WpMetroViews.button(this, tr("显示更多", "Show more"), filled = false, accent = accent) {}
+        fun appendBatch() {
+            val end = minOf(offset + 40, allStickers.size)
+            allStickers.subList(offset, end).forEach { (def, file) ->
+                val cell = FrameLayout(this).apply {
+                    setBackgroundColor(0xFF141414.toInt())
+                    setPadding(dp(4), dp(4), dp(4), dp(4))
                 }
-            }
-            cell.setOnClickListener {
-                AlertDialog.Builder(this)
-                    .setTitle(def.label)
-                    .setMessage(tr("要从该表情包中移除这张图片吗？", "Remove this image from the pack?"))
-                    .setNegativeButton(tr("取消", "Cancel"), null)
-                    .setPositiveButton(tr("移除", "Remove")) { _, _ ->
-                        MetroAddonManager.removeStickerFromAddon(this, addon.id, def.id)
-                        renderContent()
+                val iv = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                }
+                cell.addView(iv, FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                ))
+                lifecycleScope.launch(Dispatchers.IO) {
+                    val bmp = decodeThumb(file)
+                    if (bmp != null) {
+                        withContext(Dispatchers.Main) { iv.setImageBitmap(bmp) }
                     }
-                    .show()
+                }
+                cell.setOnClickListener {
+                    AlertDialog.Builder(this)
+                        .setTitle(def.label)
+                        .setMessage(tr("要从该表情包中移除这张图片吗？", "Remove this image from the pack?"))
+                        .setNegativeButton(tr("取消", "Cancel"), null)
+                        .setPositiveButton(tr("移除", "Remove")) { _, _ ->
+                            MetroAddonManager.removeStickerFromAddon(this, addon.id, def.id)
+                            renderContent()
+                        }
+                        .show()
+                }
+                val lp = GridLayout.LayoutParams().apply {
+                    width = cellSize
+                    height = cellSize
+                    setMargins(dp(3), dp(3), dp(3), dp(3))
+                }
+                grid.addView(cell, lp)
             }
-            val lp = GridLayout.LayoutParams().apply {
-                width = cellSize
-                height = cellSize
-                setMargins(dp(3), dp(3), dp(3), dp(3))
-            }
-            grid.addView(cell, lp)
+            offset = end
+            more.visibility = if (offset < allStickers.size) View.VISIBLE else View.GONE
         }
+        more.setOnClickListener { appendBatch() }
+        appendBatch()
         bodyContainer.addView(grid)
+        bodyContainer.addView(more)
     }
 
     private fun renderActionBody(addon: MetroAddonManager.InstalledAddon) {

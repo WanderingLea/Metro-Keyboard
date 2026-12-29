@@ -49,8 +49,8 @@ Built on [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android).
 Drag the dot on the live keyboard to a comfortable key intersection. Turn on corner snapping and try typing without leaving the calibration screen.
 
 <table>
-<tr><th>Live calibration</th><th>Cursor and selection</th><th>Metro themes</th></tr>
-<tr><td width="33%"><img src="docs/screenshots/calibration.png" alt="Touch radius and snap points over the live keyboard" width="100%"></td><td width="33%"><img src="docs/screenshots/cursor.png" alt="Options for moving text and selections" width="100%"></td><td width="33%"><img src="docs/screenshots/themes.png" alt="Light and dark themes with keyboard preview" width="100%"></td></tr>
+<tr><th>Live calibration</th><th>Cursor and selection</th><th>Dictionary manager</th></tr>
+<tr><td width="33%"><img src="docs/screenshots/calibration.png" alt="Touch radius and snap points over the live keyboard" width="100%"></td><td width="33%"><img src="docs/screenshots/cursor.png" alt="Options for moving text and selections" width="100%"></td><td width="33%"><img src="docs/screenshots/dictionaries.png" alt="Search and install dictionaries by category" width="100%"></td></tr>
 </table>
 
 ### 2. Layout, Numeric Keypad, Gestures & Handwriting
@@ -62,6 +62,14 @@ Drag the dot on the live keyboard to a comfortable key intersection. Turn on cor
 - **Touch Offset Calibration**: Guided touch calibration plus gradual live offset adaptation without shifting visual key positions.
 
 ### 3. Dictionaries, User Habit Export, Phrases & Picker
+
+<table>
+<tr><th>Kaomoji panel</th><th>Plugin manager</th></tr>
+<tr><td width="50%"><img src="docs/screenshots/kaomoji.png" alt="Kaomoji grouped by expression" width="100%"></td><td width="50%"><img src="docs/screenshots/plugins.png" alt="Import a plugin, create a sticker pack from a folder or restore a full backup" width="100%"></td></tr>
+</table>
+
+Long-press a kaomoji to move or delete it. Hold and drag a tab to reorder categories. To turn your own images into a sticker pack, open **Plugins → Folder → Stickers**.
+
 - **Offline Engines & Multi-Format Dictionary Import**: Powered by Fcitx5, libime, and OpenCC for Chinese Pinyin, Shuangpin, clipboard history, and English word hints (`en_dict.fscd`). Supports local import of Fcitx5 `.dict`, Sogou `.scel`, plain `.txt`, and **Rime / Rime-Ice / Wanxiang `.dict.yaml`** dictionaries.
 - **Online Open-Source Dictionary Hub (On-Demand Download & Updates)**: Browse, search, and install 17 curated open-source GitHub dictionaries (Wikipedia, Wiktionary, Moegirl, CustomPinyinDictionary, Rime-Ice, and Wanxiang topic packs) directly inside the app, with lightweight `ETag` / GitHub Release update checking, one-tap Update All, and an optional weekly Wi-Fi-only `JobScheduler` update check (off by default, never auto-downloads large files).
 - **Universal User Habit Export**: Exports your local learned dictionary and word-frequency history (`user.dict` + `user.history`) sorted by frequency to **Universal TSV**, **Rime `.dict.yaml`**, or **Fcitx5 `.txt`** for migration to other IMEs.

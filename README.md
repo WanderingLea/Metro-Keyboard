@@ -49,8 +49,8 @@
 在真实键盘上拖动圆点，试试哪个按键交界处最顺手。打开边角吸附后，调好位置就能直接试打。
 
 <table>
-<tr><th>可视化调校</th><th>光标与选区</th><th>Metro 主题</th></tr>
-<tr><td width="33%"><img src="docs/screenshots/calibration.png" alt="键盘上的触发范围与吸附位置" width="100%"></td><td width="33%"><img src="docs/screenshots/cursor.png" alt="摇杆移动文字和选区的设置" width="100%"></td><td width="33%"><img src="docs/screenshots/themes.png" alt="深浅主题和键盘预览" width="100%"></td></tr>
+<tr><th>可视化调校</th><th>光标与选区</th><th>词库管理</th></tr>
+<tr><td width="33%"><img src="docs/screenshots/calibration.png" alt="键盘上的触发范围与吸附位置" width="100%"></td><td width="33%"><img src="docs/screenshots/cursor.png" alt="摇杆移动文字和选区的设置" width="100%"></td><td width="33%"><img src="docs/screenshots/dictionaries.png" alt="按分类检索并安装在线词库" width="100%"></td></tr>
 </table>
 
 ### 2. 键盘布局、数字小键盘、手写与英文输入辅助
@@ -62,6 +62,14 @@
 - **手指落点校准**：提供引导校准并在日常输入中逐步微调触控偏移（不改变按键视觉位置）。
 
 ### 3. 词库生态、短语迁移与表情面板
+
+<table>
+<tr><th>颜文字面板</th><th>插件管理</th></tr>
+<tr><td width="50%"><img src="docs/screenshots/kaomoji.png" alt="按表情分类的颜文字键盘" width="100%"></td><td width="50%"><img src="docs/screenshots/plugins.png" alt="导入扩展、从文件夹创建表情包和恢复完整备份" width="100%"></td></tr>
+</table>
+
+长按颜文字可移动或删除，长按分类标签可拖动排序。想用自己的图片做表情包，打开「插件管理 → 从文件夹建表情包」即可。
+
 - **离线引擎与多格式词库导入**：基于 Fcitx5 + libime + OpenCC，支持全拼、双拼、剪贴板历史、简繁转换，以及本地导入 Fcitx5 `.dict`、搜狗 `.scel`、纯文本 `.txt` 与 **Rime / 雾凇 / 万象 `.dict.yaml`** 词库（自动清洗声调与辅助码并本地编译）。
 - **在线开源词库中心（按需下载与更新）**：内置 17 个主流开源 GitHub 词库索引（维基百科、萌娘百科、雾凇拼音、万象地名/名人/医药/化学/诗词/方言等），支持分类筛选、关键词搜索、一键下载编译、基于 `ETag` / Release 标签的轻量检查更新、一键更新全部，以及默认关闭的可选「每周仅 Wi-Fi 自动检查词库更新」（走系统 `JobScheduler`，不自动下载、无后台常驻）。
 - **个人高频词与输入习惯导出**：通过原生 libime 接口读取本地自学习词典与词频历史（`user.dict` + `user.history`），支持按词频排序导出为通用 TSV、Rime `.dict.yaml` 或 Fcitx5 `.txt`，方便迁移至其他输入法。

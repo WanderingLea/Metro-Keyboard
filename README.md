@@ -20,7 +20,14 @@
 
 ---
 
-Metro Keyboard 基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 二次开发，在 Android 上实现 Windows 10 Mobile 风格的键盘界面、虚拟光标小红点、离线中文拼音/手写输入以及深色 Metro 设置页。
+把 Windows Phone 的小摇杆带到 Android。拇指放在键盘上就能逐字修正、跨行移动，还能把整段选中文字拖到新位置。中文全拼、双拼和英文联想均可离线使用。
+
+<table>
+<tr><th>轻拨 · 逐字移动</th><th>推远 · 连续快移</th></tr>
+<tr><td width="50%"><img src="docs/screenshots/precise.png" alt="左拨小摇杆，单箭头亮起" width="100%"></td><td width="50%"><img src="docs/screenshots/fast.png" alt="向右越过第二段阈值，出现双箭头" width="100%"></td></tr>
+</table>
+
+基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 开发。
 
 - **当前版本**：`0.4.0-rc.12`（Release Candidate）
 - **代码仓库**：[WanderingLea/Metro-Keyboard](https://github.com/WanderingLea/Metro-Keyboard)
@@ -34,10 +41,17 @@ Metro Keyboard 基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-
 
 ### 1. 虚拟光标小红点（Pointing Stick）
 - **两段式光标移动**：按住小红点呼出固定四向箭头；向任意方向轻拖进行单格移动，越过外侧阈值后出现双箭头进入快速移动。
-- **预输入与选区拖动**：拼音预输入时光标默认保持在预输入内容末尾；拖动小红点可连同光标一起移动未确认的预输入内容或已选中的文本块（支持跨行移动）。
+- **编辑拼音与选区**：默认左右拨动可在未确认的拼音中定位，上滑 ⇧ 可补分词。开启「摇杆整体搬运预输入内容」可移动整段拼音。选中文字后也能用摇杆跨行搬移选区。
 - **双击操作**：已选中文本时双击小红点取消选择，未选中时双击全选输入框内容。以上光标与选区功能均可在设置中单独开关。
 - **可视化调校**：在真实键盘上直接调节锚点位置（支持按键边角吸附）、触发半径、圆点尺寸、箭头大小/线宽/描边/圆角、弹出距离、二段阈值和动画时长，并提供分组滑块与迷你图例。
 - **振动与配色**：支持按住待命、一段移动、二段加速的分级振动反馈；圆点颜色支持跟随系统取色、ThinkPad 红、WP 强调色和自定义色值。
+
+在真实键盘上拖动圆点，试试哪个按键交界处最顺手。打开边角吸附后，调好位置就能直接试打。
+
+<table>
+<tr><th>可视化调校</th><th>光标与选区</th><th>Metro 主题</th></tr>
+<tr><td width="33%"><img src="docs/screenshots/calibration.png" alt="键盘上的触发范围与吸附位置" width="100%"></td><td width="33%"><img src="docs/screenshots/cursor.png" alt="摇杆移动文字和选区的设置" width="100%"></td><td width="33%"><img src="docs/screenshots/themes.png" alt="深浅主题和键盘预览" width="100%"></td></tr>
+</table>
 
 ### 2. 键盘布局、数字小键盘、手写与英文输入辅助
 - **W10M 深色布局、单手模式与四键交界对齐**：底栏为 `[&123 15%] [☺ 10%] [, 9%] [空格 32% 居中] [。 9%] [↵ 25%]`，逗号与句号等宽、空格键居中，小红点默认锚点 `(25%, 75%)` 精确落在 `Z / X / ☺ / ,` 四键交界处；支持左/右贴边单手收窄模式（带侧边恢复全宽与换边按钮）；中文组词时回车键切换为「确认」；去除 Android 15/16 底部多余留白。
@@ -55,6 +69,7 @@ Metro Keyboard 基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-
 - **中文全角标点、Emoji、颜文字与剪贴板拆词**：符号面板提供独立中文全角标点标签页；Emoji 与颜文字面板支持竖向滚动，内置标准 Emoji 分组（通过 `Paint.hasGlyph()` 过滤系统缺失字形）与 10 组代表颜文字标签的 A岛/X岛常用颜文字；剪贴板支持顶栏快捷粘贴、置顶、编辑以及长按条目进入键盘内「拆词」（按词/按字点选上屏或复制）。
 
 ### 4. 插件管理、设置界面、字体、音效与更新检查
+- **图库插件与个人数据分离**：v2 图库支持仅导出插件、单独备份用户数据（`.mkdata`）或完整备份（`.mkbackup`）。卸载插件会保留图库。
 - **双轨功能扩展系统（`.mkaddon` + Fcitx5 引擎插件）**：提供独立一级「插件管理」入口，支持直接打开或导入零 APK 安装、无桌面图标的 **`.mkaddon` 功能扩展包**（[规范文档](docs/MKADDON_SPEC.md)，涵盖表情包/动图面板与快捷工具/文本处理面板，支持从本地文件夹一键生成表情包与导出 `.mkaddon`），同时兼容原版 `fcitx5-android` 引擎插件（Rime、日语、韩语、粤拼等）与外部 [MKP v1](docs/PLUGIN_PROTOCOL.md) 应用。
 - **统一设置结构**：将自定义 Metro 选项与 Fcitx5 原生设置整理为外观与排版、输入与手势（含剪贴板历史与输入自适应）、光标与小红点摇杆、拼音与词库、短语与表情（含三标签统一的「添加自定义短语与表情」）、Fcitx5 设置、插件管理与关于页，采用纯黑 AMOLED 界面、直角按钮与 41 枚纯白线框图标。
 - **字体与音效导入**：默认内置开源字体 [Microsoft Selawik](https://github.com/microsoft/Selawik)（`SIL OFL 1.1`）与 6 套开源实录机械轴/轻触音效（来自 [dusklinux/wayclick_soundpacks](https://github.com/dusklinux/wayclick_soundpacks)）；支持用户自行导入本地 `.ttf` / `.otf` 字体和外部 `.zip` 音效包或单个音频文件。

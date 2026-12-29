@@ -20,7 +20,14 @@
 
 ---
 
-Metro Keyboard is a fork of [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) that brings a Windows 10 Mobile styled layout, virtual cursor pointing stick, offline Chinese Pinyin & handwriting input, English keyboard with offline word hints, and a dark AMOLED Metro settings UI to Android.
+The Windows Phone pointing stick comes to Android. Keep your thumb on the keyboard to move one character at a time, cross lines, or reposition a selection. Full Pinyin, Shuangpin and English suggestions work offline.
+
+<table>
+<tr><th>Nudge · one character</th><th>Push farther · fast repeat</th></tr>
+<tr><td width="50%"><img src="docs/screenshots/precise.png" alt="Single arrow lit while nudging left" width="100%"></td><td width="50%"><img src="docs/screenshots/fast.png" alt="Double arrow while moving quickly to the right" width="100%"></td></tr>
+</table>
+
+Built on [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android).
 
 - **Current Version**: `0.4.0-rc.12` (Release Candidate)
 - **Repository**: [WanderingLea/Metro-Keyboard](https://github.com/WanderingLea/Metro-Keyboard)
@@ -34,10 +41,17 @@ Metro Keyboard is a fork of [fcitx5-android](https://github.com/fcitx5-android/f
 
 ### 1. Virtual Cursor Pointing Stick
 - **Two-Stage Cursor Movement**: Press and hold the pointing stick to reveal four stationary directional arrows. Drag toward an arrow for single-step cursor movement; drag past the outer threshold to display a double arrow for faster movement.
-- **Composing & Selection Relocation**: During Pinyin composition, the cursor stays at the end of preedit text by default. Dragging the pointing stick can move unconfirmed preedit text or an active text selection block horizontally or across lines.
+- **Edit Pinyin and move selections.** By default, move left or right within unconfirmed Pinyin and swipe up on Shift to split syllables. Enable “Move unconfirmed text with stick” to move the entire composition. You can also drag a selection across lines.
 - **Double-Tap Action**: Double-tap the pointing stick to clear the current selection, or select all text when nothing is selected. Each cursor behavior can be toggled individually.
 - **Live Visual Tuning**: Adjust anchor position (with key-corner snapping), touch radius, dot size, arrow size/stroke/outline/corner radius, ring distance, Stage-2 threshold, and animation duration directly over the real keyboard.
 - **Haptics & Color**: Separate vibration feedback for hold, Stage-1 step, and Stage-2 fast movement. Dot color supports dynamic system accent, ThinkPad red, WP accent, or custom hex color.
+
+Drag the dot on the live keyboard to a comfortable key intersection. Turn on corner snapping and try typing without leaving the calibration screen.
+
+<table>
+<tr><th>Live calibration</th><th>Cursor and selection</th><th>Metro themes</th></tr>
+<tr><td width="33%"><img src="docs/screenshots/calibration.png" alt="Touch radius and snap points over the live keyboard" width="100%"></td><td width="33%"><img src="docs/screenshots/cursor.png" alt="Options for moving text and selections" width="100%"></td><td width="33%"><img src="docs/screenshots/themes.png" alt="Light and dark themes with keyboard preview" width="100%"></td></tr>
+</table>
 
 ### 2. Layout, Numeric Keypad, Gestures & Handwriting
 - **W10M Dark Layout, One-Handed Mode & 4-Key Intersection**: Bottom row `[&123 15%] [☺ 10%] [, 9%] [Space 32% centered] [. 9%] [↵ 25%]` keeps comma and period equal width, centers the spacebar, and places the default pointing stick `(25%, 75%)` directly on the `Z / X / ☺ / ,` 4-way seam. Supports W10M left/right docked one-handed mode with side gutter expand and swap buttons, and removes excess bottom gesture-bar padding on Android 15/16.
@@ -55,6 +69,7 @@ Metro Keyboard is a fork of [fcitx5-android](https://github.com/fcitx5-android/f
 - **Chinese Punctuation, Emoji/Kaomoji Picker & Clipboard Segmentation**: Includes a dedicated Chinese full-width punctuation tab, vertical scrolling Emoji (filtered via `Paint.hasGlyph()`) and representative-kaomoji-tabbed Kaomoji picker with favorites, plus a Metro clipboard drawer featuring top-bar quick paste, pinning, editing, and long-press in-keyboard word/character segmentation (Big-Bang).
 
 ### 4. Plugins, Bilingual Settings, Fonts, Sound Packs & Update Checker
+- **Separate gallery plugins and personal data.** Export a v2 plugin without personal images, save data alone (`.mkdata`), or back up both (`.mkbackup`). Uninstalling the plugin keeps its gallery.
 - **Dual-Track Functional Extensions (`.mkaddon` + Fcitx5 Engine Plugins)**: Dedicated top-level **Plugins** hub supporting zero-APK, launcher-free **`.mkaddon` functional packages** ([spec](docs/MKADDON_SPEC.md)) for in-keyboard sticker/GIF panels (`FileProvider` + `commitContent`) and declarative quick-action/text-transform panels (with folder-to-pack creation and `.mkaddon` export), alongside upstream `fcitx5-android` engine plugins (Rime, Anthy, Hangul, Chewing, Jyutping, ClearURLs, etc.) and external [MKP v1](docs/PLUGIN_PROTOCOL.md) apps.
 - **Unified Dark Metro Settings**: Organizes Metro controls and upstream Fcitx5 settings into Appearance & Layout, Input & Gestures (including Clipboard History and Typing Adaptation), Cursor & Pointing Stick, Pinyin & Dictionaries, Phrases & Expressions (with a unified 3-tab Custom Phrases / Kaomoji / Emoji manager), Fcitx5 Settings, Plugins, and About on pure-black AMOLED surfaces with 41 white wireframe vector icons. Full Chinese and English localization follows the system locale.
 - **Open-Source Fonts & Sound Packs**: Ships with Microsoft's open-source [Selawik](https://github.com/microsoft/Selawik) (`SIL OFL 1.1`) and 6 recorded open-source mechanical/tick sound packs from [dusklinux/wayclick_soundpacks](https://github.com/dusklinux/wayclick_soundpacks). Users can also import local `.ttf` / `.otf` fonts and external `.zip` sound packs or single audio files.

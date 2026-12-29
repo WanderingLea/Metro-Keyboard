@@ -504,6 +504,29 @@ class ImageKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Image) :
 
     private val normalImgTint: ColorStateList = ColorStateList.valueOf(normalImgColor)
 
+    private var pinyinHint: AutoScaleTextView? = null
+
+    fun showPinyinHint(show: Boolean) {
+        if (show && pinyinHint == null) {
+            val hint = view(::AutoScaleTextView) {
+                text = "'"
+                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.666667f)
+                setTypeface(org.fcitx.fcitx5.android.input.wp.WpMetroFonts.keyboardTypeface(context), Typeface.BOLD)
+                setTextColor(if (theme.isWindowsPhone) theme.candidateCommentColor else theme.altKeyTextColor)
+            }
+            appearanceView.apply {
+                add(hint, lParams(wrapContent, wrapContent) {
+                    topToTop = parentId
+                    topMargin = vMargin
+                    rightToRight = parentId
+                    rightMargin = hMargin + dp(4)
+                })
+            }
+            pinyinHint = hint
+        }
+        pinyinHint?.visibility = if (show) View.VISIBLE else View.GONE
+    }
+
     private var wpReturnTextView: AutoScaleTextView? = null
 
     /**

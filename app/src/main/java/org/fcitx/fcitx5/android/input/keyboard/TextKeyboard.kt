@@ -508,6 +508,11 @@ class TextKeyboard(
     private fun transformPunctuation(p: String) = punctuationMapping.getOrDefault(p, p)
 
     override fun onAction(action: KeyAction, source: KeyActionListener.Source) {
+        if (action == KeyAction.PinyinSeparator) {
+            // Send a key to the active composition, never commit punctuation directly.
+            if (isPinyin && isComposing) super.onAction(KeyAction.FcitxKeyAction("'"), source)
+            return
+        }
         val isSpaceTap = (action is KeyAction.SymAction && action.sym.sym == FcitxKeyMapping.FcitxKey_space) ||
             (action is KeyAction.FcitxKeyAction && action.act == " ")
         if (isSpaceTap && source == KeyActionListener.Source.Keyboard) {
@@ -622,6 +627,8 @@ class TextKeyboard(
 
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
         isPinyin = ime.uniqueName in setOf("pinyin", "shuangpin") || ime.addon == "pinyin"
+        caps.swipeEnabled = isPinyin
+        caps.showPinyinHint(isPinyin)
         currentImeIsChinese = ime.languageCode.startsWith("zh")
         val label = buildString {
             append(ime.displayName)

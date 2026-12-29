@@ -103,7 +103,8 @@ class CapsKey : KeyDef(
     setOf(
         Behavior.Press(KeyAction.CapsAction(false)),
         Behavior.LongPress(KeyAction.CapsAction(true)),
-        Behavior.DoubleTap(KeyAction.CapsAction(true))
+        Behavior.DoubleTap(KeyAction.CapsAction(true)),
+        Behavior.Swipe(KeyAction.PinyinSeparator, SwipeSymbolDirection.Up)
     )
 )
 

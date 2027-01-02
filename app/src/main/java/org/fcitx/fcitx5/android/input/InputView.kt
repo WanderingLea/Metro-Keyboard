@@ -339,10 +339,28 @@ class InputView(
         gutter.addView(flipBtn, LinearLayout.LayoutParams(btnSize, btnSize))
     }
 
-    private fun updateKeyboardSize() {
+    private var galleryExpanded = false
+
+    internal fun setGalleryExpanded(expanded: Boolean) {
+        if (galleryExpanded == expanded) return
+        galleryExpanded = expanded
+        updatePanelHeight()
+    }
+
+    private fun updatePanelHeight() {
+        val normal = keyboardHeightPx
+        val screen = resources.displayMetrics.heightPixels
+        val available = if (height > 0) minOf(height, screen) else screen
+        val reserved = dp(KawaiiBarComponent.barHeightDp()) + keyboardBottomPaddingPx +
+            (bottomPaddingSpace.layoutParams as LayoutParams).bottomMargin.coerceAtLeast(0)
+        val expanded = (available * 68 / 100 - reserved).coerceAtLeast(normal)
         windowManager.view.updateLayoutParams {
-            height = keyboardHeightPx
+            height = if (galleryExpanded) expanded else normal
         }
+    }
+
+    private fun updateKeyboardSize() {
+        updatePanelHeight()
         val bp = keyboardBottomPaddingPx
         val stripBottom = shouldStripBottomInset
         bottomPaddingSpace.updateLayoutParams<LayoutParams> {
@@ -419,6 +437,7 @@ class InputView(
         bottomPaddingSpace.updateLayoutParams<LayoutParams> {
             bottomMargin = getNavBarBottomInset(insets)
         }
+        if (galleryExpanded) updatePanelHeight()
         return insets
     }
 

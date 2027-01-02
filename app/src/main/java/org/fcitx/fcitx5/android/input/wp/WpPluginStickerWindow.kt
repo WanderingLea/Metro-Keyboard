@@ -13,6 +13,7 @@ import org.fcitx.fcitx5.android.input.picker.PickerData
 import org.fcitx.fcitx5.android.input.picker.PickerSheet
 import org.fcitx.fcitx5.android.input.picker.PickerTabsUi
 import org.fcitx.fcitx5.android.plugin.StickerLibrary
+import org.fcitx.fcitx5.android.plugin.StickerUsage
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -80,7 +81,9 @@ class WpPluginStickerWindow(
     private var pivot: PickerTabsUi? = null
     private var sheet: GroupSheet? = null
     private var preview: android.widget.PopupWindow? = null
-    private val storage = Dispatchers.IO.limitedParallelism(1)
+    private val storage = StickerUsage.storage
+    private var usageJob: Job? = null
+    private var expanded = false
     private lateinit var tabRow: LinearLayout
     private lateinit var recycler: RecyclerView
     private lateinit var emptyView: TextView
@@ -176,6 +179,20 @@ class WpPluginStickerWindow(
         return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            addView(ToolButton(context, R.drawable.ic_baseline_expand_less_24, theme).apply {
+                fun updateIcon() {
+                    iconRotation = if (expanded) 180f else 0f
+                    contentDescription = if (expanded) tr("收起图库", "Collapse gallery")
+                        else tr("展开图库", "Expand gallery")
+                }
+                updateIcon()
+                setOnClickListener {
+                    pivot?.dismissMenu()
+                    expanded = !expanded
+                    service.setGalleryExpanded(expanded)
+                    updateIcon()
+                }
+            }, LinearLayout.LayoutParams(dp(40), dp(40)))
             if (plugin.pasteFallback) addView(ToolButton(context, R.drawable.ic_clipboard, theme).apply {
                 contentDescription = tr("粘贴模式（会覆盖剪贴板）", "Paste mode (replaces clipboard)")
                 setOnClickListener {
@@ -204,7 +221,7 @@ class WpPluginStickerWindow(
 
         if (plugin.pickerTabs) {
             root.setBackgroundColor(theme.keyboardColor)
-            pivot = PickerTabsUi(context, theme).apply {
+            pivot = PickerTabsUi(context, theme, filledAddButton = false).apply {
                 this.root.setBackgroundColor(theme.backgroundColor)
                 if (plugin.runtime?.editableGroups == true) onAddGroup = { sheet?.create() }
                 canDelete = { plugin.runtime?.editableGroups == true && categories[it].custom }
@@ -278,10 +295,26 @@ class WpPluginStickerWindow(
     }
 
     override fun onAttached() {
+        usageJob?.cancel()
+        if (plugin.isLibrary) usageJob = service.lifecycleScope.launch {
+            StickerUsage.changes.collect { addon ->
+                val active = selectedCategoryId
+                if (addon == plugin.id && (active == MetroAddonManager.CATEGORY_FREQUENT || active == StickerLibrary.RECENT)) {
+                    loadJob?.cancel()
+                    loadJob = service.lifecycleScope.launch { loadStickersForCategory(active) }
+                }
+            }
+        }
         loadCategoriesAndStickers()
     }
 
     override fun onDetached() {
+        if (expanded) {
+            expanded = false
+            service.setGalleryExpanded(false)
+        }
+        usageJob?.cancel()
+        usageJob = null
         preview?.dismiss()
         pivot?.dismissMenu()
         sheet?.close()
@@ -569,7 +602,8 @@ class WpPluginStickerWindow(
                 clipData = android.content.ClipData(item.label, arrayOf(item.mimeType), android.content.ClipData.Item(item.uri))
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            val chooser = Intent.createChooser(share, tr("发送表情", "Share sticker")).apply {
+            val callback = if (plugin.isLibrary) StickerUsage.callback(context, plugin.id, item.id) else null
+            val chooser = Intent.createChooser(share, tr("发送表情", "Share sticker"), callback).apply {
                 // The keyboard's own import activity rejects its own FileProvider URIs.
                 if (android.os.Build.VERSION.SDK_INT >= 24) {
                     putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS,
@@ -584,32 +618,18 @@ class WpPluginStickerWindow(
             Toast.LENGTH_SHORT).show()
     }
 
-    private suspend fun recordUsage(item: StickerItem) {
-        MetroAddonManager.recordStickerUsage(context, plugin.id, item.id)
-        withContext(Dispatchers.Main) {
-            if (plugin.pickerTabs && recycler.isAttachedToWindow && selectedCategoryId == MetroAddonManager.CATEGORY_FREQUENT) {
-                loadJob?.cancel()
-                loadJob = service.lifecycleScope.launch { loadStickersForCategory(selectedCategoryId) }
-            }
-        }
-    }
-
     private fun sendSticker(item: StickerItem) {
         val committed = service.commitMediaContent(item.uri, item.mimeType, item.label)
         if (committed) {
-            service.lifecycleScope.launch(storage) {
-                if (plugin.isMkAddon) {
-                    recordUsage(item)
-                } else {
-                    val auth = plugin.providerAuthority ?: return@launch
-                    runCatching {
-                        context.contentResolver.call(
-                            Uri.parse("content://$auth"),
-                            MetroPluginManager.METHOD_RECORD_USAGE,
-                            item.id,
-                            null
-                        )
-                    }
+            if (plugin.isMkAddon) {
+                StickerUsage.record(context, plugin.id, item.id)
+            } else service.lifecycleScope.launch(storage) {
+                val auth = plugin.providerAuthority ?: return@launch
+                runCatching {
+                    context.contentResolver.call(
+                        Uri.parse("content://$auth"),
+                        MetroPluginManager.METHOD_RECORD_USAGE, item.id, null
+                    )
                 }
             }
             return
@@ -624,9 +644,7 @@ class WpPluginStickerWindow(
                 }.isSuccess
                 if (copied) {
                     if (service.currentInputConnection?.performContextMenuAction(android.R.id.paste) == true) {
-                        service.lifecycleScope.launch(storage) {
-                            recordUsage(item)
-                        }
+                        StickerUsage.record(context, plugin.id, item.id)
                     }
                     return
                 }

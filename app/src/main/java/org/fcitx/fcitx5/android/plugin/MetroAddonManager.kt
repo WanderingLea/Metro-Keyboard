@@ -828,13 +828,13 @@ object MetroAddonManager {
         val dir = if (library == null) packageDir else LibraryPackage.data(packageDir)
         if (!dir.isDirectory) return
         runCatching {
-            if (library != null) StickerLibrary.record(ctx, addonId, stickerId, library.library.optInt("recent_limit", 48))
             val map = readUsageMap(dir).toMutableMap()
             map[stickerId] = (map[stickerId] ?: 0) + 1
             val json = JSONObject()
             map.forEach { (k, v) -> json.put(k, v) }
             StickerLibrary.write(File(dir, USAGE_FILE), json)
-        }
+            if (library != null) StickerLibrary.record(ctx, addonId, stickerId, library.library.optInt("recent_limit", 48))
+        }.onFailure { Timber.w(it, "Could not persist sticker usage") }
     }
 
     // === Runtime Action Panel Queries & Execution ===

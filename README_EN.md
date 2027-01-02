@@ -29,7 +29,7 @@ The Windows Phone pointing stick comes to Android. Keep your thumb on the keyboa
 
 Built on [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android).
 
-- **Current Version**: `0.4.0-rc.13` (Release Candidate)
+- **Current Version**: `0.4.0-rc.14` (Release Candidate)
 - **Repository**: [WanderingLea/Metro-Keyboard](https://github.com/WanderingLea/Metro-Keyboard)
 - **License**: **GNU GPL-3.0-or-later** ([LICENSE](LICENSE)) with a separate non-binding community policy ([AI_POLICY.md](AI_POLICY.md))
 - **Package Name**: `org.metrokeyboard.android` (debug builds use `org.metrokeyboard.android.debug` and can coexist with upstream fcitx5-android)

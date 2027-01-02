@@ -115,6 +115,9 @@
             android:name=".input.wp.WpPluginManagerActivity"
             android:exported="false"
             android:label="@string/wp_title_plugins" />
+        <receiver
+            android:name=".plugin.StickerChosenReceiver"
+            android:exported="false" />
         <activity
             android:name=".input.wp.LibraryShareActivity"
             android:enabled="false"

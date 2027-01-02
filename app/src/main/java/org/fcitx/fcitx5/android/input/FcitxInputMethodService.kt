@@ -99,6 +99,10 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     private lateinit var decorView: View
     private lateinit var contentView: FrameLayout
     private var inputView: InputView? = null
+
+    internal fun setGalleryExpanded(expanded: Boolean) {
+        inputView?.setGalleryExpanded(expanded)
+    }
     private var candidatesView: CandidatesView? = null
 
     private val navbarMgr = NavigationBarManager()

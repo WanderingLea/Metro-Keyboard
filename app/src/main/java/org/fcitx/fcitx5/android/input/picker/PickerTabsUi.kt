@@ -40,7 +40,11 @@ import splitties.views.dsl.core.wrapContent
 import splitties.views.gravityCenter
 import splitties.views.imageDrawable
 
-class PickerTabsUi(override val ctx: Context, val theme: Theme) : Ui {
+class PickerTabsUi(
+    override val ctx: Context,
+    val theme: Theme,
+    private val filledAddButton: Boolean = true
+) : Ui {
 
     inner class TabUi : Ui {
         override val ctx = this@PickerTabsUi.ctx
@@ -277,12 +281,15 @@ class PickerTabsUi(override val ctx: Context, val theme: Theme) : Ui {
             val button = ImageButton(ctx).apply {
                 contentDescription = WpL10n.t(ctx, "新建分组", "New group")
                 setImageResource(R.drawable.ic_baseline_plus_24)
-                setColorFilter(Color.WHITE)
+                setColorFilter(if (filledAddButton) Color.WHITE else accent)
                 scaleType = ImageView.ScaleType.CENTER_INSIDE
                 backgroundTintList = null
-                background = KeyPressDrawable(
+                background = if (filledAddButton) KeyPressDrawable(
                     ColorDrawable(accent),
                     ColorDrawable(ColorUtils.blendARGB(accent, theme.backgroundColor, 0.30f))
+                ) else KeyPressDrawable(
+                    ColorDrawable(Color.TRANSPARENT),
+                    ColorDrawable(ColorUtils.blendARGB(theme.backgroundColor, accent, 0.18f))
                 )
                 setPadding(0, 0, 0, 0)
                 setOnClickListener { addGroup() }

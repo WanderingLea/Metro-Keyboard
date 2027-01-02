@@ -22,7 +22,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.DrawableRes
-import androidx.constraintlayout.widget.ConstraintLayout
+import android.view.ViewGroup
 import androidx.core.graphics.ColorUtils
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.lifecycle.lifecycleScope
@@ -40,17 +40,12 @@ import org.fcitx.fcitx5.android.input.wp.WpL10n
 import splitties.dimensions.dp
 
 /** An IME cannot ask itself for another keyboard. Keep the draft local to the picker. */
-internal class PickerEditor(
-    private val host: PickerLayout,
-    private val theme: Theme,
-    private val pages: PickerPagesAdapter
-) {
-    private val ctx = host.context
+internal open class PickerSheet(private val host: ViewGroup, protected val theme: Theme) {
+    protected val ctx = host.context
     private var loadJob: Job? = null
     private var panel: LinearLayout? = null
-    private val current get() = pages.getCategoryList()[host.pager.currentItem]
-    private fun tr(zh: String, en: String) = WpL10n.t(ctx, zh, en)
-    private fun message(text: String) = Toast.makeText(ctx, text, Toast.LENGTH_SHORT).show()
+    protected fun tr(zh: String, en: String) = WpL10n.t(ctx, zh, en)
+    protected fun message(text: String) = Toast.makeText(ctx, text, Toast.LENGTH_SHORT).show()
 
     private var leaving: View? = null
 
@@ -66,7 +61,7 @@ internal class PickerEditor(
         leaving = null
     }
 
-    private fun dismiss() {
+    protected fun dismiss() {
         val sheet = panel ?: return
         loadJob?.cancel()
         loadJob = null
@@ -81,7 +76,7 @@ internal class PickerEditor(
             }.start()
     }
 
-    private fun open(): LinearLayout {
+    protected fun open(): LinearLayout {
         close()
         return object : LinearLayout(ctx) {
             override fun onInterceptTouchEvent(event: android.view.MotionEvent): Boolean =
@@ -90,7 +85,7 @@ internal class PickerEditor(
             orientation = LinearLayout.VERTICAL
             isClickable = true
             setBackgroundColor(theme.keyboardColor)
-            host.addView(this, ConstraintLayout.LayoutParams(-1, -1))
+            host.addView(this, -1, -1)
             panel = this
             translationY = host.height.toFloat()
             animate().translationY(0f).setInterpolator(DecelerateInterpolator(1.5f))
@@ -135,7 +130,7 @@ internal class PickerEditor(
         addView(it, LinearLayout.LayoutParams(-1, 0, 1f))
     }
 
-    private fun keyLabel(label: String, accent: Boolean = false) = TextView(ctx).apply {
+    protected fun keyLabel(label: String, accent: Boolean = false) = TextView(ctx).apply {
         text = label
         gravity = Gravity.CENTER
         textSize = if (label.length > 2) 14f else 18f
@@ -191,24 +186,14 @@ internal class PickerEditor(
             .filter { it.isNotEmpty() && it != PickerPagesAdapter.ADD_CUSTOM_TOKEN }.distinct()
     }
 
-    fun add() = editDraft(createGroup = false)
-
-    fun addGroup() = editDraft(createGroup = true)
-
-    private fun editDraft(createGroup: Boolean, movingItem: String? = null) {
-        val category = current
+    protected fun draft(hintText: String, symbols: Boolean = false, multiple: Boolean = false, save: (String) -> Boolean) {
         val box = open()
         val row = box.row()
         val input = EditText(ctx).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             showSoftInputOnFocus = false
             isSingleLine = true
-            hint = when {
-                createGroup -> tr("新分组名称", "New group name")
-                pages.key == PickerWindow.Key.Symbol -> tr("输入符号", "Symbol")
-                pages.key == PickerWindow.Key.Emoji -> tr("输入表情", "Emoji")
-                else -> tr("输入颜文字", "Kaomoji")
-            }
+            hint = hintText
             textSize = 18f
             setTextColor(theme.keyTextColor)
             setHintTextColor(theme.altKeyTextColor)
@@ -297,24 +282,9 @@ internal class PickerEditor(
             val value = input.text.toString().trim()
             if (value.isEmpty() || value == PickerPagesAdapter.ADD_CUSTOM_TOKEN) {
                 message(tr("请输入有效内容", "Enter a valid item"))
-            } else if (createGroup) {
-                when {
-                    value.codePointCount(0, value.length) > 16 ->
-                        message(tr("分组名最多 16 个字符", "Use up to 16 characters"))
-                    pages.getCategoryList().any { it.label == value } ->
-                        message(tr("分组已存在", "Group already exists"))
-                    pages.createGroup(value, category, movingItem) -> {
-                        val groups = pages.getCategoryList()
-                        host.tabsUi.setTabs(groups)
-                        host.pager.setCurrentItem(groups.lastIndex, false)
-                        host.tabsUi.activateTab(groups.lastIndex)
-                        dismiss()
-                    }
-                    else -> message(tr("未能新建分组", "Could not create group"))
-                }
             } else {
-                if (!updateItem(value, null, category)) return@iconKey
-                if (importing) {
+                if (!save(value)) return@iconKey
+                if (multiple && importing) {
                     saved.add(value)
                     input.text.clear()
                     input.hint = tr("已保存，继续选择", "Saved. Pick next")
@@ -343,7 +313,7 @@ internal class PickerEditor(
                 symbols.forEach { symbol -> line.key(symbol.toString()) { insert(symbol.toString()) } }
             }
         }
-        layout(if (!createGroup && pages.key == PickerWindow.Key.Symbol) 3 else 0)
+        layout(if (symbols) 3 else 0)
         manual.row().apply {
             listOf("^_^", "abc", "ABC", "123", "☆").forEachIndexed { i, label ->
                 key(label) { layout(i) }
@@ -362,7 +332,7 @@ internal class PickerEditor(
     }
 
     // Keep a full touch target while drawing a thinner control inside it.
-    private fun LinearLayout.menuButton(
+    protected fun LinearLayout.menuButton(
         label: String, primary: Boolean = false, outlined: Boolean = false,
         @DrawableRes icon: Int = 0, star: Boolean = false, action: () -> Unit
     ) {
@@ -399,13 +369,16 @@ internal class PickerEditor(
         addView(button, LinearLayout.LayoutParams(0, -1, 1f))
     }
 
-    private fun LinearLayout.menuRow() = LinearLayout(ctx).also {
+    protected fun LinearLayout.menuRow() = LinearLayout(ctx).also {
         it.isBaselineAligned = false
         it.weightSum = 3f
         addView(it, LinearLayout.LayoutParams(-1, ctx.dp(48)))
     }
 
-    private fun showGroups(box: LinearLayout, item: String, category: PickerData.Category) {
+    protected fun destinations(
+        box: LinearLayout, destinations: List<PickerData.Category>,
+        create: () -> Unit, select: (PickerData.Category) -> Unit
+    ) {
         box.removeAllViews()
         box.menuRow().apply {
             addView(TextView(ctx).apply {
@@ -421,10 +394,6 @@ internal class PickerEditor(
         box.addView(ScrollView(ctx).apply { addView(groups) }, LinearLayout.LayoutParams(-1, 0, 1f))
         val recent = PickerData.RecentlyUsedCategory
         val favorites = PickerData.CustomCategory
-        val targets = listOf(recent, favorites) + pages.getCategoryList().filterNot {
-            it == recent || it == favorites
-        }
-        val destinations = targets.filterNot { it == category }
         var line = groups.menuRow()
         destinations.forEachIndexed { index, target ->
             if (index > 0 && index % 3 == 0) line = groups.menuRow()
@@ -434,12 +403,60 @@ internal class PickerEditor(
                 else -> target.label
             }
             line.menuButton(label, outlined = true, icon = target.icon, star = target == favorites) {
-                if (updateItem(item, category, target)) dismiss()
+                select(target)
             }
         }
         if (destinations.size % 3 == 0) line = groups.menuRow()
-        line.menuButton(tr("新建分组", "New group"), primary = true, icon = R.drawable.ic_baseline_plus_24) {
-            editDraft(createGroup = true, movingItem = item)
+        line.menuButton(tr("新建分组", "New group"), primary = true, icon = R.drawable.ic_baseline_plus_24, action = create)
+    }
+}
+
+internal class PickerEditor(
+    private val host: PickerLayout, theme: Theme, private val pages: PickerPagesAdapter
+) : PickerSheet(host, theme) {
+    private val current get() = pages.getCategoryList()[host.pager.currentItem]
+
+    fun add() = editDraft(createGroup = false)
+
+    fun addGroup() = editDraft(createGroup = true)
+
+    private fun editDraft(createGroup: Boolean, movingItem: String? = null) {
+        val category = current
+        val hint = when {
+            createGroup -> tr("新分组名称", "New group name")
+            pages.key == PickerWindow.Key.Symbol -> tr("输入符号", "Symbol")
+            pages.key == PickerWindow.Key.Emoji -> tr("输入表情", "Emoji")
+            else -> tr("输入颜文字", "Kaomoji")
+        }
+        draft(hint, !createGroup && pages.key == PickerWindow.Key.Symbol, !createGroup) { value ->
+            if (!createGroup) return@draft updateItem(value, null, category)
+            when {
+                value.codePointCount(0, value.length) > 16 ->
+                    message(tr("分组名最多 16 个字符", "Use up to 16 characters"))
+                pages.getCategoryList().any { it.label == value } ->
+                    message(tr("分组已存在", "Group already exists"))
+                pages.createGroup(value, category, movingItem) -> {
+                    val groups = pages.getCategoryList()
+                    host.tabsUi.setTabs(groups)
+                    host.pager.setCurrentItem(groups.lastIndex, false)
+                    host.tabsUi.activateTab(groups.lastIndex)
+                    return@draft true
+                }
+                else -> message(tr("未能新建分组", "Could not create group"))
+            }
+            false
+        }
+    }
+
+    private fun showGroups(box: LinearLayout, item: String, category: PickerData.Category) {
+        val recent = PickerData.RecentlyUsedCategory
+        val favorites = PickerData.CustomCategory
+        val targets = listOf(recent, favorites) + pages.getCategoryList().filterNot {
+            it == recent || it == favorites
+        }
+        val destinations = targets.filterNot { it == category }
+        destinations(box, destinations, { editDraft(createGroup = true, movingItem = item) }) { target ->
+            if (updateItem(item, category, target)) dismiss()
         }
     }
 

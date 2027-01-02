@@ -109,6 +109,8 @@ class PickerTabsUi(override val ctx: Context, val theme: Theme) : Ui {
         }
     }
 
+    var canDelete: (Int) -> Boolean = { true }
+    var onDeleteAt: ((Int) -> Unit)? = null
     var onDeleteGroup: ((PickerData.Category) -> Unit)? = null
     private var groupMenu: WpMetroPopupMenu? = null
 
@@ -118,12 +120,13 @@ class PickerTabsUi(override val ctx: Context, val theme: Theme) : Ui {
     }
 
     private fun showDeleteMenu(tab: TabUi, category: PickerData.Category) {
-        val delete = onDeleteGroup ?: return
-        if (category == PickerData.RecentlyUsedCategory || category == PickerData.CustomCategory) return
+        if (!canDelete(tab.position)) return
+        if (onDeleteAt == null && (onDeleteGroup == null ||
+                category == PickerData.RecentlyUsedCategory || category == PickerData.CustomCategory)) return
         dismissMenu()
         val menu = WpMetroPopupMenu(ctx, theme)
         menu.addItem(R.string.delete, R.drawable.ic_baseline_delete_24, destructive = true) {
-            delete(category)
+            onDeleteAt?.invoke(tab.position) ?: onDeleteGroup?.invoke(category)
         }
         menu.setOnDismissListener {
             if (groupMenu === menu) groupMenu = null
@@ -243,7 +246,7 @@ class PickerTabsUi(override val ctx: Context, val theme: Theme) : Ui {
         strip.removeAllViews()
         selected = -1
         // Use horizontally scrollable Pivot strip when text labels are present or count is large
-        scrollableMode = onAddGroup != null || categories.any { it.icon == 0 && it.label.length >= 2 }
+        scrollableMode = onMove != null || onAddGroup != null || categories.any { it.icon == 0 && it.label.length >= 2 }
         tabs = Array(categories.size) {
             val category = categories[it]
             TabUi().apply {
@@ -263,6 +266,10 @@ class PickerTabsUi(override val ctx: Context, val theme: Theme) : Ui {
             }
             strip.addView(tabUi.root, lp)
             if (onMove != null) enableDrag(tabUi, categories[tabUi.position])
+            else if (onDeleteAt != null && canDelete(tabUi.position)) tabUi.root.setOnLongClickListener {
+                showDeleteMenu(tabUi, categories[tabUi.position])
+                true
+            }
         }
         // This trailing action scrolls with the strip but is never a page or a drag target.
         onAddGroup?.let { addGroup ->

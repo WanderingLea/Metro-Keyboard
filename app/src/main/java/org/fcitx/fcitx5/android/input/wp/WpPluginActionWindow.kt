@@ -8,6 +8,10 @@
  */
 package org.fcitx.fcitx5.android.input.wp
 
+import android.content.Context
+import org.fcitx.fcitx5.android.input.picker.PickerData
+import org.fcitx.fcitx5.android.input.picker.PickerTabsUi
+import org.fcitx.fcitx5.android.plugin.AddonRuntime
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -132,7 +136,7 @@ class WpPluginActionWindow(
             setBackgroundColor(Color.BLACK)
         }
         recycler = RecyclerView(context).apply {
-            layoutManager = GridLayoutManager(context, 2)
+            layoutManager = GridLayoutManager(context, plugin.runtime?.columns ?: 2)
             adapter = this@WpPluginActionWindow.adapter
             setPadding(dp(6), dp(6), dp(6), dp(8))
             clipToPadding = false
@@ -151,14 +155,58 @@ class WpPluginActionWindow(
         frame.addView(emptyView, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         ))
-        return frame
+        val runtime = plugin.runtime ?: return frame
+        val strip = PickerTabsUi(context, theme).apply {
+            root.setBackgroundColor(theme.backgroundColor)
+            if (runtime.reorder) onMove = { from, to ->
+                val active = pages[current].id
+                pages.add(to, pages.removeAt(from))
+                prefs.edit().putString(plugin.id, pages.joinToString(",") { it.id }).apply()
+                bindPages(pages.indexOfFirst { it.id == active })
+            }
+            setOnTabClickListener { selectPage(it) }
+        }
+        tabs = strip
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(strip.root, -1, dp(44))
+            addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
+        }
+    }
+
+    private val prefs by lazy { context.getSharedPreferences("mk_action_tabs", Context.MODE_PRIVATE) }
+    private var tabs: PickerTabsUi? = null
+    private val pages = mutableListOf<AddonRuntime.Page>()
+    private var current = 0
+    private var byId = emptyMap<String, MetroAddonManager.ActionItemDef>()
+
+    private fun bindPages(index: Int) {
+        tabs?.setTabs(pages.map { PickerData.Category(it.label) })
+        selectPage(index)
+    }
+
+    private fun selectPage(index: Int) {
+        current = index
+        tabs?.activateTab(index)
+        actions = pages[index].actions.mapNotNull(byId::get)
+        recycler.scrollToPosition(0)
+        refresh()
     }
 
     override fun onAttached() {
         actions = MetroAddonManager.loadActions(context, plugin.id)
+        val runtime = plugin.runtime ?: return refresh()
+        byId = actions.associateBy { it.id }
+        val order = if (runtime.reorder) prefs.getString(plugin.id, "").orEmpty().split(',') else emptyList()
+        pages.clear()
+        pages.addAll(runtime.pages.sortedBy { order.indexOf(it.id).takeIf { pos -> pos >= 0 } ?: Int.MAX_VALUE })
+        if (pages.isNotEmpty()) bindPages(0) else refresh()
+    }
+
+    private fun refresh() {
         adapter.notifyDataSetChanged()
         emptyView.visibility = if (actions.isEmpty()) View.VISIBLE else View.GONE
     }
 
-    override fun onDetached() {}
+    override fun onDetached() { tabs?.dismissMenu() }
 }

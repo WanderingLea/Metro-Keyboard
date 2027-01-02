@@ -17,12 +17,17 @@ import java.util.zip.ZipOutputStream
 internal object LibraryPackage {
     fun legacy(id: String) = id == "emotelib"
     fun data(pkg: File) = File(File(pkg.parentFile!!.parentFile, "mkdata"), pkg.name)
-    fun program(pkg: File): JSONObject? {
+    data class Program(val library: JSONObject, val runtime: AddonRuntime?)
+
+    fun program(pkg: File): Program? {
         val manifest = File(pkg, "addon.json")
         if (!manifest.isFile) return null
         val obj = JSONObject(manifest.readText())
-        return if (obj.optInt("format_version") == 2) validate(obj) else null
+        return if (isLibrary(obj)) validate(obj) else null
     }
+
+    fun isLibrary(obj: JSONObject) = obj.optInt("format_version") == 2 ||
+        (obj.optInt("format_version") == 3 && obj.optString("type") == "sticker_pack")
 
     fun menu(program: JSONObject): List<JSONObject> {
         val ops = program.getJSONArray("menu")
@@ -30,12 +35,13 @@ internal object LibraryPackage {
     }
 
     fun command(ctx: Context, id: String, source: String) =
-        menu(checkNotNull(program(MetroAddonManager.addonDir(ctx, id)))).single { it.getString("source") == source }
+        menu(checkNotNull(program(MetroAddonManager.addonDir(ctx, id))).library).single { it.getString("source") == source }
 
-    fun validate(obj: JSONObject): JSONObject {
+    fun validate(obj: JSONObject): Program {
         val id = obj.getString("id")
         require(id == MetroAddonManager.sanitizeId(id) && obj.getString("type") == "sticker_pack")
-        require(obj.getInt("format_version") == 2 && obj.optJSONArray("stickers")?.length() in listOf(null, 0))
+        require(isLibrary(obj) && obj.optJSONArray("stickers")?.length() in listOf(null, 0))
+        val runtime = if (obj.getInt("format_version") == 3) AddonRuntime.compile(obj) else null
         val lib = obj.getJSONObject("library")
         val actions = menu(lib)
         require(actions.size in 1..3 && actions.distinctBy { it.getString("source") }.size == actions.size)
@@ -50,7 +56,11 @@ internal object LibraryPackage {
         val names = List(tabs.length()) { tabs.getString(it) }
         require(names.firstOrNull() == "all" && names.distinct() == names &&
             names.all { it in setOf("all", "groups", "recent", "frequent", "animated", "still", "unsorted") })
-        return lib
+        require(lib.optString("tab_style") in listOf("", "picker"))
+        require(lib.optString("all_order") in listOf("", "newest"))
+        if (lib.optString("tab_style") == "picker") require("groups" in names)
+        val plan = runtime ?: AddonRuntime.legacyPicker.takeIf { lib.optString("tab_style") == "picker" }
+        return Program(lib, plan)
     }
 
     fun index(dir: File, id: String): JSONObject {
@@ -94,6 +104,7 @@ internal object LibraryPackage {
     private fun clean(obj: JSONObject) = JSONObject().put("id", obj.getString("id"))
         .put("type","sticker_pack").put("categories", obj.getJSONArray("categories"))
         .put("stickers", obj.getJSONArray("stickers"))
+        .putOpt("tab_order", obj.optJSONArray("tab_order"))
 
     fun backup(ctx: Context, id: String, uri: Uri, full: Boolean) = synchronized(MetroAddonManager) {
         val pkg = MetroAddonManager.addonDir(ctx, id)
@@ -171,7 +182,7 @@ internal object LibraryPackage {
     fun restore(ctx: Context, id: String, uri: Uri, approved: JSONObject? = null): Int = synchronized(MetroAddonManager) {
         val pkg = MetroAddonManager.addonDir(ctx, id)
         if (approved == null || pkg.exists()) checkNotNull(program(pkg))
-        else require(approved.getString("id") == id && validate(approved).length() > 0)
+        else require(approved.getString("id") == id && validate(approved).library.length() > 0)
         val dir = data(pkg)
         val stage = File(dir.parentFile, ".restore-" + java.util.UUID.randomUUID())
         check(File(stage, "images").mkdirs())

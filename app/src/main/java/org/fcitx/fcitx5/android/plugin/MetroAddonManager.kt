@@ -96,6 +96,7 @@ object MetroAddonManager {
         val iconFile: File?,
         val itemCount: Int,
         val categoryCount: Int,
+        val runtime: AddonRuntime? = null,
         val library: JSONObject? = null
     )
 
@@ -158,8 +159,10 @@ object MetroAddonManager {
         return runCatching {
             val obj = JSONObject(manifestFile.readText(Charsets.UTF_8))
             val format = obj.optInt("format_version", FORMAT_VERSION)
-            if (format !in 1..2) return null
-            val library = if (format == 2) LibraryPackage.validate(obj) else null
+            if (format !in 1..3) return null
+            val program = if (LibraryPackage.isLibrary(obj)) LibraryPackage.validate(obj) else null
+            val library = program?.library
+            val runtime = program?.runtime ?: if (format == 3) AddonRuntime.compile(obj) else null
             val type = obj.optString("type", "").trim().lowercase(Locale.ROOT)
             if (type != TYPE_STICKER_PACK && type != TYPE_ACTION_PANEL) return null
             val id = sanitizeId(obj.optString("id", dir.name))
@@ -199,6 +202,7 @@ object MetroAddonManager {
                 iconFile = iconFile,
                 itemCount = itemCount,
                 categoryCount = catCount,
+                runtime = runtime,
                 library = library
             )
         }.onFailure { Timber.w(it, "MetroAddonManager: failed to parse addon dir ${dir.name}") }.getOrNull()
@@ -276,8 +280,9 @@ object MetroAddonManager {
             )
         )
         val format = obj.optInt("format_version", FORMAT_VERSION)
-        if (format == 2) LibraryPackage.validate(obj)
-        if (format !in 1..2) {
+        if (LibraryPackage.isLibrary(obj)) LibraryPackage.validate(obj)
+        else if (format == 3) AddonRuntime.compile(obj)
+        if (format !in 1..3) {
             error(WpL10n.t(ctx, "不支持的 .mkaddon 格式版本：$format", "Unsupported .mkaddon format version: $format"))
         }
         val type = obj.optString("type", "").trim().lowercase(Locale.ROOT)
@@ -351,7 +356,7 @@ object MetroAddonManager {
             iconBitmap = iconBitmap,
             previewThumbs = thumbs,
             actionLabels = actionLabels,
-            library = format == 2,
+            library = LibraryPackage.isLibrary(obj),
             existingVersion = existing?.version
         )
     }
@@ -405,7 +410,13 @@ object MetroAddonManager {
             val incoming = JSONObject(File(tmpDir, MANIFEST_FILE).readText())
             require(sanitizeId(incoming.getString("id")) == preview.id && incoming.getString("type") == preview.type)
             val existing = getInstalledAddon(ctx, preview.id)
-            if (incoming.optInt("format_version") == 2) {
+            val format = incoming.optInt("format_version", FORMAT_VERSION)
+            require(format in 1..3)
+            if (format == 3) {
+                AddonRuntime.compile(incoming)
+                require(entries == 1 && totalBytes <= 1024 * 1024 && tmpDir.listFiles()?.size == 1)
+            }
+            if (LibraryPackage.isLibrary(incoming)) {
                 LibraryPackage.validate(incoming)
                 require(preview.library && entries == 1 && totalBytes <= 1024 * 1024 && tmpDir.listFiles()?.size == 1)
                 LibraryPackage.install(targetDir, tmpDir, existing)
@@ -666,6 +677,10 @@ object MetroAddonManager {
                 rows.remove((0 until rows.length()).first { rows.getJSONObject(it).getString("id") == stickerId })
                 StickerLibrary.write(manifestFile, obj)
                 safeChild(dir, target.fileRelPath)?.delete()
+                val usage = readUsageMap(dir)
+                if (stickerId in usage) StickerLibrary.write(File(dir, USAGE_FILE), JSONObject(usage - stickerId))
+                val recent = StickerLibrary.recent(ctx, addonId) - stickerId
+                StickerLibrary.prefs(ctx, addonId).edit().putString("ids", recent.joinToString(",")).apply()
                 MetroPluginManager.notifyAddonsChanged(ctx)
                 return true
             }
@@ -731,10 +746,9 @@ object MetroAddonManager {
         if (!manifestFile.isFile) return emptyList()
         val obj = runCatching { JSONObject(manifestFile.readText(Charsets.UTF_8)) }.getOrNull() ?: return emptyList()
         val (cats, _) = resolveStickersFromManifestAndDir(dir, obj)
-        val usage = readUsageMap(dir)
         val out = mutableListOf<StickerCategoryDef>()
         if (library != null) {
-            val tabs = library.getJSONArray("tabs")
+            val tabs = library.library.getJSONArray("tabs")
             for (i in 0 until tabs.length()) when (tabs.getString(i)) {
                 "all" -> out.add(StickerCategoryDef(CATEGORY_ALL, WpL10n.t(ctx, "全部", "All")))
                 "recent" -> out.add(StickerCategoryDef(StickerLibrary.RECENT, WpL10n.t(ctx, "最近", "Recent")))
@@ -744,9 +758,12 @@ object MetroAddonManager {
                 "still" -> out.add(StickerCategoryDef(StickerLibrary.STILL, WpL10n.t(ctx, "静图", "Still")))
                 "unsorted" -> out.add(StickerCategoryDef(StickerLibrary.UNGROUPED, WpL10n.t(ctx, "未分类", "Unsorted")))
             }
-            return out
+            if (library.runtime?.reorder == false) return out
+            val order = obj.optJSONArray("tab_order") ?: return out
+            val rank = (0 until order.length()).associateBy { order.optString(it) }
+            return out.sortedBy { rank[it.id] ?: Int.MAX_VALUE }
         }
-        if (usage.isNotEmpty()) {
+        if (readUsageMap(dir).isNotEmpty()) {
             out.add(StickerCategoryDef(CATEGORY_FREQUENT, WpL10n.t(ctx, "常用", "Recent")))
         }
         if (cats.size > 1) {
@@ -756,7 +773,7 @@ object MetroAddonManager {
         return out
     }
 
-    fun loadStickersForCategory(
+    @Synchronized fun loadStickersForCategory(
         ctx: Context,
         addonId: String,
         categoryId: String
@@ -773,17 +790,25 @@ object MetroAddonManager {
             item to f
         }
         if (library != null) {
+            val ordered = if (library.library.optString("all_order") == "newest") resolved.asReversed() else resolved
             when (categoryId) {
+                CATEGORY_ALL -> return ordered
+                StickerLibrary.ANIM -> return ordered.filter { it.first.animated }
+                StickerLibrary.STILL -> return ordered.filterNot { it.first.animated }
                 StickerLibrary.RECENT -> {
                     val lookup = resolved.associateBy { it.first.id }
                     return StickerLibrary.recent(ctx, addonId).mapNotNull(lookup::get)
                 }
-                StickerLibrary.ANIM -> return resolved.filter { it.first.animated }
-                StickerLibrary.STILL -> return resolved.filterNot { it.first.animated }
+
                 CATEGORY_FREQUENT -> {
                     val usage = readUsageMap(dir)
-                    return resolved.sortedByDescending { it.first.sourceCount.toLong() + (usage[it.first.id] ?: 0) }
+                    val recent = StickerLibrary.recent(ctx, addonId)
+                    val rank = library.runtime?.ranking
+                        ?: AddonRuntime.Ranking()
+                    fun count(item: StickerItemDef) = item.sourceCount.toLong() + (usage[item.id] ?: 0)
+                    return rank.apply(resolved, recent, { it.first.id }, { count(it.first) })
                 }
+                else -> return ordered.filter { it.first.categoryId == categoryId || categoryId in it.first.alsoIn }
             }
         }
         return when (categoryId) {
@@ -803,12 +828,12 @@ object MetroAddonManager {
         val dir = if (library == null) packageDir else LibraryPackage.data(packageDir)
         if (!dir.isDirectory) return
         runCatching {
-            if (library != null) StickerLibrary.record(ctx, addonId, stickerId, library.optInt("recent_limit", 48))
+            if (library != null) StickerLibrary.record(ctx, addonId, stickerId, library.library.optInt("recent_limit", 48))
             val map = readUsageMap(dir).toMutableMap()
             map[stickerId] = (map[stickerId] ?: 0) + 1
             val json = JSONObject()
             map.forEach { (k, v) -> json.put(k, v) }
-            File(dir, USAGE_FILE).writeText(json.toString(), Charsets.UTF_8)
+            StickerLibrary.write(File(dir, USAGE_FILE), json)
         }
     }
 
@@ -826,12 +851,14 @@ object MetroAddonManager {
 
     fun executeAction(ctx: Context, service: FcitxInputMethodService, action: ActionItemDef): Boolean {
         val ic = service.currentInputConnection
-        val selected = ic?.getSelectedText(0)?.toString().orEmpty()
-        val clipboard = readClipboardText(ctx)
+        val selected by lazy { ic?.getSelectedText(0)?.toString().orEmpty() }
+        val clipboard by lazy { readClipboardText(ctx) }
 
         return when (action.kind.lowercase(Locale.ROOT)) {
             "template" -> {
-                val rendered = expandTemplate(action.template, selected, clipboard)
+                val rendered = expandTemplate(action.template,
+                    if ("{{selection}}" in action.template) selected else "",
+                    if ("{{clipboard}}" in action.template) clipboard else "")
                 if (rendered.isNotEmpty()) {
                     service.commitText(rendered)
                     true
@@ -889,7 +916,7 @@ object MetroAddonManager {
         out = Regex("\\{\\{random:(\\d+)-(\\d+)\\}\\}").replace(out) { m ->
             val lo = m.groupValues[1].toIntOrNull() ?: 0
             val hi = m.groupValues[2].toIntOrNull() ?: 100
-            if (hi >= lo) Random.nextInt(lo, hi + 1).toString() else lo.toString()
+            if (hi >= lo) Random.nextLong(lo.toLong(), hi.toLong() + 1).toString() else lo.toString()
         }
         return out
     }

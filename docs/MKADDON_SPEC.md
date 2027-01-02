@@ -1,10 +1,16 @@
-# Metro Keyboard `.mkaddon` Specification (v1 / v2)
+# Metro Keyboard `.mkaddon` Specification (v1 / v2 / v3)
 
 `.mkaddon` is Metro Keyboard's native **functional extension package** format — a standard ZIP archive renamed to `.mkaddon` containing a declarative `addon.json` manifest and optional assets. Opening a `.mkaddon` file on Android launches Metro Keyboard's import confirmation screen directly with zero extra APKs, zero launcher icons, and zero background services.
 
 > **Scope Boundary**: `.mkaddon` is strictly for **functional keyboard extensions** (`sticker_pack` and `action_panel`). Sound packs, fonts, dictionaries, custom phrases, and kaomoji keep their dedicated import entries inside Metro Keyboard's settings.
 
 ---
+
+## v3 shared UI runtime
+
+See the [bilingual component guide](mkaddon/README.md), [quick actions](mkaddon/quick.json)
+and [editable gallery](mkaddon/gallery.json). v3 uses one UTF-8 addon.json in a ZIP.
+Existing v1/v2 packages can keep their current format.
 
 ## v1 Archive Structure
 
@@ -130,7 +136,9 @@ A v2 .mkaddon is a ZIP containing only UTF-8 addon.json, at most 1 MiB. The host
                   "frames":["items.json","entries","filename","count"],
                   "usage":["history.json","counts"]}}
     ],
-    "tabs": ["all","groups","recent","frequent","animated","still","unsorted"],
+    "tabs": ["all","frequent","groups","animated","still","unsorted"],
+    "tab_style": "picker",
+    "all_order": "newest",
     "receive_images": true,
     "tap": "insert",
     "hold": "share",
@@ -144,5 +152,7 @@ A v2 .mkaddon is a ZIP containing only UTF-8 addon.json, at most 1 MiB. The host
 - Menu entries run only when tapped. List each source once. Photos use the Android picker. Folder mappings specify a sibling JSON filename, array or map name, and optional field names for the file/group name and the value. Filenames in mappings are lowercase. No recursive traversal.
 - The optional source `qq.favorites` requires a nonempty `group` string. Set `incremental` to true to offer incremental imports. It invokes the host's fixed read-only provider after user confirmation and Shizuku authorization on API 24+. No command or path parameters are accepted.
 - Start tabs with all. Other tabs are optional. Tap can insert or share. Omit hold and fallback to disable long-press sharing and paste mode. The recent limit is 1–500. Shared images require user confirmation and a library selection if multiple receivers are installed.
+- Optional `tab_style: "picker"` requires `groups`. It uses the keyboard picker strip, with drag ordering, group creation and group deletion. Deleting a group preserves its images. With `hold: "share"`, long press previews the image and tapping it opens the share chooser.
+- Use `all_order: "newest"` with the picker to display new images first. Move to front changes the gallery order without changing usage counts. Frequent includes only positive imported or local counts, highest total first. Recent usage breaks ties within the configured history limit. Opening the preview or share chooser does not count as a send.
 - Package files live under mkaddons/ID. Personal media and the index live under mkdata/ID. Reinstalling preserves data. Uninstalling leaves data until explicitly cleared. Only distribute .mkaddon.
 - .mkdata contains data.json and images named by URL-safe unpadded SHA-256. .mkbackup also contains package.json as its first entry. Backups are private and unencrypted. Restore replaces data after verification. Limits are 8 GiB total image bytes, 100,000 images, 64 MiB per image and 64 MiB of metadata. Maintain space for the original library, archive and staging directory.

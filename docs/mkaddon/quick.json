@@ -1,0 +1,80 @@
+{
+  "format_version": 3,
+  "id": "sample.quick",
+  "type": "action_panel",
+  "name": "Metro Quick",
+  "version": "1.0",
+  "default_placement": "toolbar",
+  "runtime": {
+    "template": "metro.actions@1",
+    "columns": 2,
+    "tabs": {
+      "use": "metro.tabs@1",
+      "reorder": true,
+      "pages": [
+        {
+          "id": "reply",
+          "label": "快捷回复",
+          "actions": [
+            "hello",
+            "thanks"
+          ]
+        },
+        {
+          "id": "clock",
+          "label": "日期时间",
+          "actions": [
+            "date",
+            "time"
+          ]
+        },
+        {
+          "id": "case",
+          "label": "大小写",
+          "actions": [
+            "upper",
+            "lower"
+          ]
+        }
+      ]
+    }
+  },
+  "actions": [
+    {
+      "id": "hello",
+      "label": "打招呼",
+      "kind": "template",
+      "template": "你好！"
+    },
+    {
+      "id": "thanks",
+      "label": "致谢",
+      "kind": "template",
+      "template": "谢谢！"
+    },
+    {
+      "id": "date",
+      "label": "今天",
+      "kind": "template",
+      "template": "{{date}}"
+    },
+    {
+      "id": "time",
+      "label": "现在",
+      "kind": "template",
+      "template": "{{time}}"
+    },
+    {
+      "id": "upper",
+      "kind": "transform",
+      "label": "转大写",
+      "mode": "upper"
+    },
+    {
+      "id": "lower",
+      "kind": "transform",
+      "label": "转小写",
+      "mode": "lower"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "format_version": 3,
+  "id": "sample.gallery",
+  "type": "sticker_pack",
+  "name": "Metro Gallery",
+  "version": "1.0",
+  "default_placement": "toolbar",
+  "library": {
+    "menu": [
+      {
+        "op": "import",
+        "source": "photos",
+        "zh": "添加照片",
+        "en": "Add photos"
+      }
+    ],
+    "tabs": [
+      "all",
+      "frequent",
+      "groups",
+      "unsorted"
+    ],
+    "tap": "insert",
+    "all_order": "newest"
+  },
+  "runtime": {
+    "template": "metro.gallery@1",
+    "columns": 3,
+    "tabs": {
+      "use": "metro.tabs@1",
+      "reorder": true
+    },
+    "groups": "metro.groups@1",
+    "preview": {
+      "use": "metro.preview@1",
+      "tap": "insert",
+      "buttons": [
+        "group",
+        "share"
+      ]
+    },
+    "frequent": {
+      "minimum": 2,
+      "sort": "recent",
+      "limit": 24
+    }
+  }
+}

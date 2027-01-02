@@ -9,6 +9,10 @@
  */
 package org.fcitx.fcitx5.android.input.wp
 
+import org.fcitx.fcitx5.android.input.picker.PickerData
+import org.fcitx.fcitx5.android.input.picker.PickerSheet
+import org.fcitx.fcitx5.android.input.picker.PickerTabsUi
+import org.fcitx.fcitx5.android.plugin.StickerLibrary
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -73,6 +77,10 @@ class WpPluginStickerWindow(
 
     private var loadJob: Job? = null
 
+    private var pivot: PickerTabsUi? = null
+    private var sheet: GroupSheet? = null
+    private var preview: android.widget.PopupWindow? = null
+    private val storage = Dispatchers.IO.limitedParallelism(1)
     private lateinit var tabRow: LinearLayout
     private lateinit var recycler: RecyclerView
     private lateinit var emptyView: TextView
@@ -86,13 +94,17 @@ class WpPluginStickerWindow(
 
     private val adapter = object : RecyclerView.Adapter<StickerHolder>() {
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): StickerHolder {
-            val cols = if (parent.measuredWidth > dp(520)) 6 else 4
+            val cols = plugin.runtime?.columns ?: if (parent.measuredWidth > dp(520)) 6 else 4
             val size = (parent.measuredWidth / cols).coerceIn(dp(72), dp(104))
             val cell = FrameLayout(context).apply {
                 layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, size).apply {
                     setMargins(dp(3), dp(3), dp(3), dp(3))
                 }
-                setBackgroundColor(0xFF121212.toInt())
+                if (plugin.pickerTabs) {
+                    background = org.fcitx.fcitx5.android.input.keyboard.KeyPressDrawable(
+                        android.graphics.drawable.ColorDrawable(theme.keyBackgroundColor),
+                        android.graphics.drawable.ColorDrawable(theme.accentKeyBackgroundColor))
+                } else setBackgroundColor(0xFF121212.toInt())
                 setPadding(dp(4), dp(4), dp(4), dp(4))
             }
             val iv = ImageView(context).apply {
@@ -141,8 +153,8 @@ class WpPluginStickerWindow(
                 }
             }
 
-            if (plugin.manualShare) holder.itemView.setOnLongClickListener {
-                shareSticker(item)
+            if (plugin.manualShare || plugin.runtime?.preview != null) holder.itemView.setOnLongClickListener {
+                if (plugin.pickerTabs) showPreview(it, item) else shareSticker(item)
                 true
             }
             holder.itemView.setOnClickListener {
@@ -190,24 +202,51 @@ class WpPluginStickerWindow(
             setBackgroundColor(Color.BLACK)
         }
 
-        val tabScroll = HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
-            setBackgroundColor(0xFF0A0A0A.toInt())
-        }
-        tabRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(8), dp(6), dp(8), dp(6))
-        }
-        tabScroll.addView(tabRow)
-        root.addView(tabScroll, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ))
+        if (plugin.pickerTabs) {
+            root.setBackgroundColor(theme.keyboardColor)
+            pivot = PickerTabsUi(context, theme).apply {
+                this.root.setBackgroundColor(theme.backgroundColor)
+                if (plugin.runtime?.editableGroups == true) onAddGroup = { sheet?.create() }
+                canDelete = { plugin.runtime?.editableGroups == true && categories[it].custom }
+                onDeleteAt = { position ->
+                    val id = categories[position].id
+                    modify { StickerLibrary.deleteGroup(context, plugin.id, id); null }
+                }
+                if (plugin.runtime?.reorder == true) onMove = { from, to ->
+                    val ids = categories.map { it.id }.toMutableList()
+                    ids.add(to, ids.removeAt(from))
+                    modify { StickerLibrary.reorder(context, plugin.id, ids); null }
+                }
+                setOnTabClickListener { index ->
+                    sheet?.close()
+                    selectedCategoryId = categories[index].id
+                    activateTab(index)
+                    loadJob?.cancel()
+                    loadJob = service.lifecycleScope.launch { loadStickersForCategory(selectedCategoryId) }
+                }
+            }
+            root.addView(pivot!!.root, LinearLayout.LayoutParams(-1, dp(44)))
+        } else {
+            val tabScroll = HorizontalScrollView(context).apply {
+                isHorizontalScrollBarEnabled = false
+                setBackgroundColor(0xFF0A0A0A.toInt())
+            }
+            tabRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(dp(8), dp(6), dp(8), dp(6))
+            }
+            tabScroll.addView(tabRow)
+            root.addView(tabScroll, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
 
+        }
         val contentFrame = FrameLayout(context)
+        if (plugin.runtime?.editableGroups == true) sheet = GroupSheet(contentFrame)
         recycler = RecyclerView(context).apply {
             val isWide = context.resources.displayMetrics.widthPixels > dp(520)
-            layoutManager = GridLayoutManager(context, if (isWide) 6 else 4)
+            layoutManager = GridLayoutManager(context, plugin.runtime?.columns ?: if (isWide) 6 else 4)
             adapter = this@WpPluginStickerWindow.adapter
             setPadding(dp(4), dp(4), dp(4), dp(8))
             clipToPadding = false
@@ -243,6 +282,9 @@ class WpPluginStickerWindow(
     }
 
     override fun onDetached() {
+        preview?.dismiss()
+        pivot?.dismissMenu()
+        sheet?.close()
         loadJob?.cancel()
         loadJob = null
         nextOffset = null
@@ -308,7 +350,7 @@ class WpPluginStickerWindow(
         emptyView.text = tr("正在加载…", "Loading…")
         emptyView.visibility = View.VISIBLE
         if (plugin.isMkAddon) {
-            val rows = withContext(Dispatchers.IO) {
+            val rows = withContext(storage) {
                 MetroAddonManager.loadStickersForCategory(context, plugin.id, catId)
             }
             localRows = rows
@@ -322,7 +364,9 @@ class WpPluginStickerWindow(
         adapter.notifyDataSetChanged()
         if (items.isEmpty()) {
             emptyView.visibility = View.VISIBLE
-            emptyView.text = tr(
+            emptyView.text = if (plugin.isLibrary && catId == MetroAddonManager.CATEGORY_FREQUENT)
+                tr("使用过的表情会出现在这里", "Stickers you use will appear here.")
+            else tr(
                 "当前分组暂无图片，可点击右上角设置管理或添加",
                 "No stickers here. Tap Settings above to manage or add images."
             )
@@ -331,7 +375,52 @@ class WpPluginStickerWindow(
         }
     }
 
+    private val StickerCategory.custom get() = id != StickerLibrary.UNGROUPED && !id.startsWith("__")
+
+    private inner class GroupSheet(host: FrameLayout) : PickerSheet(host, this@WpPluginStickerWindow.theme) {
+        fun move(item: String) {
+            val groups = categories.filter { (it.custom || it.id == StickerLibrary.UNGROUPED) && it.id != selectedCategoryId }
+            val labels = groups.map { PickerData.Category(it.name) }
+            destinations(open(), labels, { create(item) }) { label ->
+                val id = groups[labels.indexOfFirst { it === label }].id
+                dismiss()
+                modify { StickerLibrary.assign(context, plugin.id, item, id) }
+            }
+        }
+
+        fun create(item: String? = null) = draft(tr("新分组名称", "New group name")) { name ->
+            when {
+                name.codePointCount(0, name.length) > 16 ->
+                    message(tr("分组名最多 16 个字符", "Use up to 16 characters"))
+                categories.any { it.name == name } -> message(tr("分组已存在", "Group already exists"))
+                else -> {
+                    modify { StickerLibrary.assign(context, plugin.id, item, null, name) }
+                    return@draft true
+                }
+            }
+            false
+        }
+    }
+
+    private fun modify(action: () -> String?) {
+        service.lifecycleScope.launch {
+            val result = withContext(storage) { runCatching(action) }
+            if (!recycler.isAttachedToWindow) return@launch
+            if (result.isFailure) {
+                Toast.makeText(context, tr("未能保存更改", "Could not save changes"), Toast.LENGTH_SHORT).show()
+            } else {
+                result.getOrNull()?.let { selectedCategoryId = it }
+                loadCategoriesAndStickers()
+            }
+        }
+    }
+
     private fun renderTabs() {
+        pivot?.let { tabs ->
+            tabs.setTabs(categories.map { PickerData.Category(it.name) })
+            tabs.activateTab(categories.indexOfFirst { it.id == selectedCategoryId })
+            return
+        }
         val accent = WpMetroStyle.currentAccent()
         tabRow.removeAllViews()
         for (cat in categories) {
@@ -448,30 +537,69 @@ class WpPluginStickerWindow(
         }
     }.getOrNull()
 
+    private fun showPreview(anchor: View, item: StickerItem) {
+        val file = item.localFile ?: return
+        preview?.dismiss()
+        preview = StickerPreview.show(anchor, file, theme, service.lifecycleScope,
+            config = plugin.runtime?.preview ?: return,
+            insert = { sendSticker(item) },
+            share = { shareSticker(item) },
+            group = { sheet?.move(item.id) },
+            front = {
+                modify {
+                    StickerLibrary.moveFirst(context, plugin.id, item.id)
+                    if (selectedCategoryId in listOf(MetroAddonManager.CATEGORY_FREQUENT, StickerLibrary.RECENT)) MetroAddonManager.CATEGORY_ALL else null
+                }
+            },
+            delete = {
+                modify {
+                    check(MetroAddonManager.removeStickerFromAddon(context, plugin.id, item.id))
+                    null
+                }
+            },
+            closed = { preview = null })
+    }
+
     private fun shareSticker(item: StickerItem) {
         val shared = runCatching {
             require(plugin.isMkAddon)
             val share = Intent(Intent.ACTION_SEND).apply {
                 type = item.mimeType
                 putExtra(Intent.EXTRA_STREAM, item.uri)
+                clipData = android.content.ClipData(item.label, arrayOf(item.mimeType), android.content.ClipData.Item(item.uri))
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             val chooser = Intent.createChooser(share, tr("发送表情", "Share sticker")).apply {
+                // The keyboard's own import activity rejects its own FileProvider URIs.
+                if (android.os.Build.VERSION.SDK_INT >= 24) {
+                    putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS,
+                        arrayOf(android.content.ComponentName(context, LibraryShareActivity::class.java)))
+                }
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(chooser)
-            if (!plugin.manualShare) MetroAddonManager.recordStickerUsage(context, plugin.id, item.id)
+            if (!plugin.isLibrary && !plugin.manualShare) MetroAddonManager.recordStickerUsage(context, plugin.id, item.id)
         }
         if (shared.isFailure) Toast.makeText(context, tr("无法分享这张图片", "Unable to share this image"),
             Toast.LENGTH_SHORT).show()
     }
 
+    private suspend fun recordUsage(item: StickerItem) {
+        MetroAddonManager.recordStickerUsage(context, plugin.id, item.id)
+        withContext(Dispatchers.Main) {
+            if (plugin.pickerTabs && recycler.isAttachedToWindow && selectedCategoryId == MetroAddonManager.CATEGORY_FREQUENT) {
+                loadJob?.cancel()
+                loadJob = service.lifecycleScope.launch { loadStickersForCategory(selectedCategoryId) }
+            }
+        }
+    }
+
     private fun sendSticker(item: StickerItem) {
         val committed = service.commitMediaContent(item.uri, item.mimeType, item.label)
         if (committed) {
-            service.lifecycleScope.launch(Dispatchers.IO) {
+            service.lifecycleScope.launch(storage) {
                 if (plugin.isMkAddon) {
-                    MetroAddonManager.recordStickerUsage(context, plugin.id, item.id)
+                    recordUsage(item)
                 } else {
                     val auth = plugin.providerAuthority ?: return@launch
                     runCatching {
@@ -495,7 +623,11 @@ class WpPluginStickerWindow(
                     checkNotNull(clipboard).setPrimaryClip(clip)
                 }.isSuccess
                 if (copied) {
-                    service.currentInputConnection?.performContextMenuAction(android.R.id.paste)
+                    if (service.currentInputConnection?.performContextMenuAction(android.R.id.paste) == true) {
+                        service.lifecycleScope.launch(storage) {
+                            recordUsage(item)
+                        }
+                    }
                     return
                 }
             }

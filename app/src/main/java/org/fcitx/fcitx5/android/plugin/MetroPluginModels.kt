@@ -75,10 +75,12 @@ data class MetroPluginDescriptor(
     val pasteFallback: Boolean = false,
     val shareOnTap: Boolean = false,
     val isLibrary: Boolean = false,
+    val runtime: AddonRuntime? = null,
     val customIconPath: String? = null,
     val directExecute: Boolean = false,
     val itemCount: Int = 0
 ) {
+    val pickerTabs get() = isLibrary && runtime != null
     val isMkAddon: Boolean get() = source == PluginSource.MKADDON
     val hasStickerPanel: Boolean get() = MetroPluginCapability.STICKER_PANEL in capabilities &&
         (isMkAddon || !providerAuthority.isNullOrBlank())

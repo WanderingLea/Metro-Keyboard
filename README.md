@@ -29,7 +29,7 @@
 
 基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 开发。
 
-- **当前版本**：`0.4.0-rc.12`（Release Candidate）
+- **当前版本**：`0.4.0-rc.13`（Release Candidate）
 - **代码仓库**：[WanderingLea/Metro-Keyboard](https://github.com/WanderingLea/Metro-Keyboard)
 - **开源协议**：**GNU GPL-3.0-or-later**（[LICENSE](LICENSE)），另附非法律约束的社区政策（[AI_POLICY.md](AI_POLICY.md)）
 - **应用包名**：`org.metrokeyboard.android`（调试版为 `org.metrokeyboard.android.debug`，可与原版 fcitx5-android 共存）
@@ -76,14 +76,35 @@
 - **自定义短语导入导出**：支持 Fcitx5 原生、小狼毫（Rime / Weasel）和讯飞输入法三种格式的自动识别导入与按格式导出，兼容 UTF-8 / GB18030 编码。
 - **中文全角标点、Emoji、颜文字与剪贴板拆词**：符号面板提供独立中文全角标点标签页；Emoji 与颜文字面板支持竖向滚动，内置标准 Emoji 分组（通过 `Paint.hasGlyph()` 过滤系统缺失字形）与 10 组代表颜文字标签的 A岛/X岛常用颜文字；剪贴板支持顶栏快捷粘贴、置顶、编辑以及长按条目进入键盘内「拆词」（按词/按字点选上屏或复制）。
 
-### 4. 插件管理、设置界面、字体、音效与更新检查
-- **图库插件与个人数据分离**：v2 图库支持仅导出插件、单独备份用户数据（`.mkdata`）或完整备份（`.mkbackup`）。卸载插件会保留图库。
-- **双轨功能扩展系统（`.mkaddon` + Fcitx5 引擎插件）**：提供独立一级「插件管理」入口，支持直接打开或导入零 APK 安装、无桌面图标的 **`.mkaddon` 功能扩展包**（[规范文档](docs/MKADDON_SPEC.md)，涵盖表情包/动图面板与快捷工具/文本处理面板，支持从本地文件夹一键生成表情包与导出 `.mkaddon`），同时兼容原版 `fcitx5-android` 引擎插件（Rime、日语、韩语、粤拼等）与外部 [MKP v1](docs/PLUGIN_PROTOCOL.md) 应用。
+### 4. 插件、设置、字体与音效
+
+- **插件管理**支持直接导入 `.mkaddon`，无需安装独立 APK。也可管理 Fcitx5 引擎插件和外部 [MKP v1 应用](docs/PLUGIN_PROTOCOL.md)。
+- **图库与插件分开保存**。v2 和 v3 图库可单独导出插件、备份个人数据（`.mkdata`）或完整备份（`.mkbackup`）。卸载插件会保留图库。
 - **统一设置结构**：将自定义 Metro 选项与 Fcitx5 原生设置整理为外观与排版、输入与手势（含剪贴板历史与输入自适应）、光标与小红点摇杆、拼音与词库、短语与表情（含三标签统一的「添加自定义短语与表情」）、Fcitx5 设置、插件管理与关于页，采用纯黑 AMOLED 界面、直角按钮与 41 枚纯白线框图标。
 - **字体与音效导入**：默认内置开源字体 [Microsoft Selawik](https://github.com/microsoft/Selawik)（`SIL OFL 1.1`）与 6 套开源实录机械轴/轻触音效（来自 [dusklinux/wayclick_soundpacks](https://github.com/dusklinux/wayclick_soundpacks)）；支持用户自行导入本地 `.ttf` / `.otf` 字体和外部 `.zip` 音效包或单个音频文件。
 - **零后台驻留更新检查**：关于页支持手动检查 GitHub Releases；自动检查通过 Android 原生 `JobScheduler` 每 48 小时按需调度（不常驻后台服务、无前台保活、无自启广播），发现新版本时以系统低优先级通知渠道（无声无震动）静默提醒，自动检查与通知均可随时关闭。网络权限仅用于单向查询 GitHub Releases 与用户主动下载在线开源词库，打字输入与本地词库完全离线。
 
 ---
+
+## 用 MKAddon 3 开发插件
+
+从 **0.4.0-rc.13** 起，插件可以在 `addon.json` 中引用键盘自带的 Metro 组件。例如，快捷回复工具和图片库都能用颜文字面板的标签栏。标签名称、按钮顺序和操作由插件定义，键盘负责绘制界面和处理手势。
+
+| 接口 | 用途 |
+| --- | --- |
+| `metro.actions@1` | 快捷工具母版，按页组织常用回复、日期时间和文本转换 |
+| `metro.gallery@1` | 图库母版，设置网格列数、图片顺序和常用筛选规则 |
+| `metro.tabs@1` | 两套母版共用的标签栏，可启用长按拖动排序 |
+| `metro.groups@1` | 新建和删除图库分组、移动图片 |
+| `metro.preview@1` | 长按预览图片或动图，指定点击行为及底部按钮 |
+
+从[快捷工具示例](docs/mkaddon/quick.json)或[图库示例](docs/mkaddon/gallery.json)复制一份清单，修改插件 ID 和内容。在仓库根目录运行以下命令，把修改后的示例打包，然后在「插件管理」中导入。
+
+```sh
+python docs/mkaddon/pack.py docs/mkaddon/quick.json Quick.mkaddon
+```
+
+修改已有组件的配置只需更新插件包。新增原生能力需要升级键盘。v3 不加载第三方可执行脚本，v1 和 v2 仍可使用。详见[组件开发指南](docs/mkaddon/README.md)和[格式规范](docs/MKADDON_SPEC.md)。
 
 ## 安装与启用
 

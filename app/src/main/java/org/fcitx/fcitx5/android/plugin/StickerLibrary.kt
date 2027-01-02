@@ -181,13 +181,71 @@ internal object StickerLibrary {
             val label = "$group " + (i + 1)
             input.groups[label] = mutableListOf(group)
             input.images.add(Source(null, label, 0) {
-                progress(i + 1, count)
+                progress(count - i, count)
                 android.os.ParcelFileDescriptor.AutoCloseInputStream(checkNotNull(service.openImage(i)))
             })
         }
+        // QQ scans newest first. The data index appends new rows in insertion order.
+        input.images.reverse()
         val result = save(ctx, key, input)
         if (result.failed == 0) prefs(ctx, key).edit().putLong("qq_since", start - 1000).apply()
         return result
+    }
+
+    private fun editIndex(ctx: Context, key: String, change: (JSONObject) -> Unit) =
+        synchronized(MetroAddonManager) {
+            val pkg = MetroAddonManager.addonDir(ctx, key)
+            require(LibraryPackage.program(pkg)?.runtime != null)
+            val file = File(LibraryPackage.data(pkg), "addon.json")
+            val index = JSONObject(file.readText())
+            change(index)
+            write(file, index)
+        }
+
+    fun moveFirst(ctx: Context, key: String, item: String) = editIndex(ctx, key) { index ->
+        val rows = index.getJSONArray("stickers")
+        val position = rows.rows().indexOfFirst { it.getString("id") == item }
+        require(position >= 0)
+        rows.put(rows.remove(position))
+    }
+
+    fun reorder(ctx: Context, key: String, ids: List<String>) = editIndex(ctx, key) {
+        it.put("tab_order", JSONArray(ids))
+    }
+
+    private fun JSONArray.rows() = List(length()) { getJSONObject(it) }
+
+    fun deleteGroup(ctx: Context, key: String, id: String) = editIndex(ctx, key) { index ->
+        val cats = index.getJSONArray("categories")
+        require(id != UNGROUPED)
+        cats.remove(cats.rows().indexOfFirst { it.getString("id") == id }.also { require(it >= 0) })
+        index.optJSONArray("tab_order")?.let { order ->
+            for (i in order.length() - 1 downTo 0) if (order.optString(i) == id) order.remove(i)
+        }
+        for (row in index.getJSONArray("stickers").rows()) {
+            val extra = row.optJSONArray("also_in") ?: JSONArray()
+            for (i in extra.length() - 1 downTo 0) if (extra.optString(i) == id) extra.remove(i)
+            if (row.getString("category") == id) {
+                row.put("category", if (extra.length() > 0) extra.remove(0) else UNGROUPED)
+            }
+        }
+    }
+
+    fun assign(ctx: Context, key: String, item: String?, target: String?, name: String? = null): String {
+        val id = target ?: "group_" + java.util.UUID.randomUUID()
+        editIndex(ctx, key) { index ->
+            val cats = index.getJSONArray("categories")
+            if (target == null) {
+                require(!name.isNullOrBlank() && cats.rows().none { it.getString("name") == name })
+                cats.put(JSONObject().put("id", id).put("name", name))
+                index.optJSONArray("tab_order")?.put(id)
+            } else require(cats.rows().any { it.getString("id") == id })
+            if (item != null) {
+                val row = index.getJSONArray("stickers").rows().single { it.getString("id") == item }
+                row.put("category", id).remove("also_in")
+            }
+        }
+        return id
     }
 
     private fun save(ctx: Context, key: String, input: Input): Report = synchronized(MetroAddonManager) {

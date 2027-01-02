@@ -172,6 +172,18 @@ class WpPluginStickerWindow(
     }
 
     private var pasteMode = false
+    private var dispatchJob: Job? = null
+    private var trialButton: ToolButton? = null
+
+    private companion object {
+        @Volatile
+        var c3ModeEnabled: Boolean = true
+    }
+
+    private fun setTrialEnabled(enabled: Boolean) {
+        c3ModeEnabled = enabled
+        trialButton?.isSelected = enabled
+    }
 
     override val title: String get() = plugin.name
 
@@ -179,6 +191,21 @@ class WpPluginStickerWindow(
         return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            val button = ToolButton(context, R.drawable.ic_c3_penguin, theme).apply {
+                val pressFeedback = background
+                background = android.graphics.drawable.StateListDrawable().apply {
+                    addState(intArrayOf(android.R.attr.state_selected),
+                        android.graphics.drawable.ColorDrawable(WpMetroStyle.currentAccent()))
+                    addState(intArrayOf(), pressFeedback)
+                }
+                isSelected = c3ModeEnabled
+                contentDescription = tr("C3 · 直发开关", "C3 · Direct send toggle")
+                setOnClickListener {
+                    setTrialEnabled(!c3ModeEnabled)
+                }
+            }
+            trialButton = button
+            addView(button, LinearLayout.LayoutParams(dp(40), dp(40)))
             addView(ToolButton(context, R.drawable.ic_baseline_expand_less_24, theme).apply {
                 fun updateIcon() {
                     iconRotation = if (expanded) 180f else 0f
@@ -309,6 +336,9 @@ class WpPluginStickerWindow(
     }
 
     override fun onDetached() {
+        dispatchJob?.cancel()
+        dispatchJob = null
+        trialButton = null
         if (expanded) {
             expanded = false
             service.setGalleryExpanded(false)
@@ -619,6 +649,30 @@ class WpPluginStickerWindow(
     }
 
     private fun sendSticker(item: StickerItem) {
+        if (dispatchJob?.isActive == true) return
+        val editor = service.currentInputEditorInfo
+        if (c3ModeEnabled && editor != null && editor.packageName == QqTrialProvider.QQ) {
+            val file = item.localFile
+            val app = context.applicationContext
+            val addon = plugin.id
+            val id = item.id
+            val original = service.currentInputConnection
+            if (file != null && original != null) {
+                dispatchJob = service.lifecycleScope.launch {
+                    val dispatched = QqTrialProvider.send(app, file, connection = {
+                        original.takeIf {
+                            c3ModeEnabled && editor === service.currentInputEditorInfo &&
+                                editor.packageName == QqTrialProvider.QQ &&
+                                service.currentInputConnection === original && service.isInputViewShown
+                        }
+                    }, read = { StickerUsage.record(app, addon, id) })
+                    val message = if (dispatched) tr("C3 · 已提交请求，请核对 QQ", "C3 · Request dispatched, check QQ")
+                        else tr("C3 · 未提交，请检查图片格式和输入框", "C3 · Not submitted. Check image and editor.")
+                    Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
+                }
+                return
+            }
+        }
         val committed = service.commitMediaContent(item.uri, item.mimeType, item.label)
         if (committed) {
             if (plugin.isMkAddon) {

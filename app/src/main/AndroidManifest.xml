@@ -20,6 +20,7 @@
     <queries tools:node="removeAll" />
 
     <queries>
+        <package android:name="com.tencent.mobileqq" />
         <intent>
             <action android:name="${applicationId}.plugin.MANIFEST" />
         </intent>
@@ -261,6 +262,16 @@
             android:multiprocess="false"
             android:exported="true"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <provider
+            android:name=".input.wp.QqTrialProvider"
+            android:authorities="${applicationId}.sticker.provider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/sticker_send_paths" />
+        </provider>
 
         <provider
             android:name="androidx.core.content.FileProvider"

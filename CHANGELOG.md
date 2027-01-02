@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.4.0-rc.15 (Release Candidate)
+
+### Changes since v0.4.0-rc.14
+- **C3 Penguin Toggle — Always Visible & Default On** (`WpPluginStickerWindow`):
+  - The penguin icon (C3 mode) in the sticker gallery toolbar is now shown regardless of the foreground app / input editor, instead of only inside QQ, and starts **enabled by default**.
+  - C3 no longer auto-cancels after sending a sticker. Only tapping the penguin button itself toggles C3 off or back on; switching input fields, detaching the window, or toggling paste mode no longer resets it.
+  - Removed all Toast prompts triggered by turning C3 on or off.
+- **QQ Sticker Direct Send & Dual Package Builds** (referencing [SuzuEmojy](https://github.com/IxinorTyan/SuzuEmojy_Android)):
+  - Referenced SuzuEmojy's private command submission approach (`Bundle` with `EXP_PATH_URI` plus `performPrivateCommand("com.sogou.inputmethod.exp.commit", data)` inside `beginBatchEdit()`/`endBatchEdit()`), and implemented QQ sticker direct send in the **`com.tencent.qqpinyin.metro`** package-name version.
+  - Added `QqTrialProvider` (`${applicationId}.sticker.provider`) and `StaticStickerGif`: static PNG/JPEG images are converted to single-frame GIFs, native GIFs are copied as-is, and QQ receives a 60-second read-only URI grant. Usage frequency is recorded only when QQ actually opens the file.
+  - Added `appApplicationId` Gradle property (`applicationId` defaults to `org.metrokeyboard.android`). Releases publish two `arm64-v8a` APKs signed with the same release key: `org.metrokeyboard.android` and `com.tencent.qqpinyin.metro`.
+
 ## v0.4.0-rc.8 (Release Candidate)
 
 ### Changes since v0.4.0-rc.7

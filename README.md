@@ -29,11 +29,11 @@
 
 基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 开发。
 
-- **当前版本**：`0.4.0-rc.14`（Release Candidate）
+- **当前版本**：`0.4.0-rc.15`（Release Candidate）
 - **代码仓库**：[WanderingLea/Metro-Keyboard](https://github.com/WanderingLea/Metro-Keyboard)
 - **开源协议**：**GNU GPL-3.0-or-later**（[LICENSE](LICENSE)），另附非法律约束的社区政策（[AI_POLICY.md](AI_POLICY.md)）
-- **应用包名**：`org.metrokeyboard.android`（调试版为 `org.metrokeyboard.android.debug`，可与原版 fcitx5-android 共存）
-- **开发者**：[鲤愚 (WanderingLea)](https://github.com/WanderingLea)、谷同光（Google Gemini 4 Neon）、橘皮糖（OpenAI GPT 6.3 Astra）
+- **应用包名**：Release 提供 `org.metrokeyboard.android`（标准包名版）与 `com.tencent.qqpinyin.metro`（QQ 直发包名版）两种版本，使用同一发布密钥签名，可并排安装或各自覆盖升级（调试版分别为对应包名加 `.debug`）
+- **开发者 / Contributors**：[鲤愚 (WanderingLea)](https://github.com/WanderingLea)、谷同光（Google Gemini 4 Neon）、橘皮糖（OpenAI GPT 6.3 Astra）、Kimi K3.2 Flash
 
 ---
 
@@ -75,6 +75,7 @@
 - **个人高频词与输入习惯导出**：通过原生 libime 接口读取本地自学习词典与词频历史（`user.dict` + `user.history`），支持按词频排序导出为通用 TSV、Rime `.dict.yaml` 或 Fcitx5 `.txt`，方便迁移至其他输入法。
 - **自定义短语导入导出**：支持 Fcitx5 原生、小狼毫（Rime / Weasel）和讯飞输入法三种格式的自动识别导入与按格式导出，兼容 UTF-8 / GB18030 编码。
 - **中文全角标点、Emoji、颜文字与剪贴板拆词**：符号面板提供独立中文全角标点标签页；Emoji 与颜文字面板支持竖向滚动，内置标准 Emoji 分组（通过 `Paint.hasGlyph()` 过滤系统缺失字形）与 10 组代表颜文字标签的 A岛/X岛常用颜文字；剪贴板支持顶栏快捷粘贴、置顶、编辑以及长按条目进入键盘内「拆词」（按词/按字点选上屏或复制）。
+- **C3 企鹅直发开关（常驻显示、默认开启）**：表情图库工具栏中的企鹅图标（C3 模式）在任意应用的输入环境下均常驻显示，且默认开启；开启后发送表情不再自动关闭，仅单点企鹅图标本身才会切换开/关，开启与关闭过程均不弹出 Toast 提示（详见下方「双包名版本与 QQ 表情直发」）。
 
 ### 4. 插件、设置、字体与音效
 
@@ -111,6 +112,14 @@ python docs/mkaddon/pack.py docs/mkaddon/quick.json Quick.mkaddon
 1. 从 [Releases](https://github.com/WanderingLea/Metro-Keyboard/releases) 下载对应架构的 APK（常见现代 Android 手机选择 `arm64-v8a`）。
 2. 安装后进入 **系统设置 → 系统 → 语言与输入法 → 屏幕键盘管理**，启用 **Metro Keyboard**。
 3. 在输入法切换列表中选择 **Metro Keyboard** 即可开始使用。
+
+### 双包名版本与 QQ 表情直发
+
+参考了 [SuzuEmojy](https://github.com/IxinorTyan/SuzuEmojy_Android)，在包名为 **`com.tencent.qqpinyin.metro`** 的版本下实现了针对 QQ 的表情直发。
+
+- **`com.tencent.qqpinyin.metro`（QQ 直发包名版）**：面向 QQ 表情直发场景构建的包名版本。在 QQ（`com.tencent.mobileqq`）会话中且企鹅图标处于开启状态时，点击图库中的表情会经 `QqTrialProvider` 处理为单帧 GIF（原生 GIF 原样复制），通过 authority 为 `com.tencent.qqpinyin.metro.sticker.provider` 的 FileProvider 授予 60 秒只读临时权限，并以 `EXP_PATH_URI` + `com.sogou.inputmethod.exp.commit` 批量编辑提交给当前输入连接，直接向 QQ 投递图片。
+- **`org.metrokeyboard.android`（标准包名版）**：沿用原标准包名的版本，同样包含常驻 C3 企鹅开关与全部常规功能，适合不需要切换包名的日常使用。
+- **C3 企鹅开关行为**：企鹅图标在任意应用/输入环境下都会显示在表情图库工具栏中，且默认开启；开启状态不会因发出一张表情而自动取消，只有单点企鹅图标本身才会关闭（再次单点重新开启）；开启与关闭均不再弹出 Toast 提示。非 QQ 环境下点图仍走常规直插/粘贴/分享流程。
 
 ### 导入外部音效包（`.zip`）
 进入 **外观与排版 → 声音与触感 → 导入外部音效包 (.zip) 或单文件**，选择包含 `.wav` / `.ogg` / `.mp3` 的压缩包后会自动按文件名映射：

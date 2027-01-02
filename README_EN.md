@@ -29,7 +29,7 @@ The Windows Phone pointing stick comes to Android. Keep your thumb on the keyboa
 
 Built on [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android).
 
-- **Current Version**: `0.4.0-rc.15` (Release Candidate)
+- **Current Version**: `0.4.0-rc.16` (Release Candidate)
 - **Repository**: [WanderingLea/Metro-Keyboard](https://github.com/WanderingLea/Metro-Keyboard)
 - **License**: **GNU GPL-3.0-or-later** ([LICENSE](LICENSE)) with a separate non-binding community policy ([AI_POLICY.md](AI_POLICY.md))
 - **Package Name**: Releases ship in two package variants signed with the same release key: `org.metrokeyboard.android` (standard package) and `com.tencent.qqpinyin.metro` (QQ-targeted package). They can be installed side by side or updated in place (debug builds append `.debug`).
@@ -124,7 +124,7 @@ Referencing [SuzuEmojy](https://github.com/IxinorTyan/SuzuEmojy_Android), this r
 
 - **`com.tencent.qqpinyin.metro` (QQ-targeted package)**: Use this build for QQ sticker direct-send testing. Inside a QQ (`com.tencent.mobileqq`) chat with the penguin toggle on, tapping a sticker converts static PNG/JPEG to a single-frame GIF (native GIFs are copied as-is), grants a 60-second read-only URI permission through `com.tencent.qqpinyin.metro.sticker.provider`, and submits it via `EXP_PATH_URI` + `com.sogou.inputmethod.exp.commit` to the active `InputConnection`.
 - **`org.metrokeyboard.android` (standard package)**: The original package name with the same C3 toggle behavior and standard feature set.
-- **C3 penguin toggle behavior**: The penguin icon is always visible in the sticker gallery toolbar regardless of app or input field, and defaults to ON. It stays enabled after sending stickers and only changes state when you single-tap the penguin button itself, with no Toast prompts on enable or disable. Outside QQ, tapping a sticker falls back to the normal commit/paste/share path.
+- **C3 penguin toggle behavior**: The penguin icon is always visible in the sticker gallery toolbar regardless of app or input field, and defaults to ON. It stays enabled after sending stickers and only changes state when you single-tap the penguin button itself, with no Toast prompts on enable, disable, or successful send. Outside QQ, tapping a sticker falls back to the normal commit/paste/share path. Static-to-GIF conversion uses an adaptive 255-color palette with Floyd–Steinberg dithering, and keeps full resolution for stickers like 1024×1024 / 1080×1080 (smooth scaling only above 2048px max side).
 
 ---
 

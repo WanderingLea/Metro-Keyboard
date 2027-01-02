@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.4.0-rc.16 (Release Candidate)
+
+### Changes since v0.4.0-rc.15
+- **Fix C3 Converted Sticker Desaturation and Color Banding (`StaticStickerGif`)**:
+  - Replaced the fixed 6×6×6 color cube + grey-ramp quantizer (which forced any pixel with channel spread < 17 into pure grey) with a median-cut adaptive palette (up to 255 colors fitted to the image's own histogram centroids) plus Floyd–Steinberg error-diffusion dithering. Pastel/skin tones and gradients now keep their chroma instead of collapsing to black-and-white.
+  - Images with ≤255 distinct opaque colors continue to use exact lossless palette storage without dithering.
+  - Verified lossless index round-trips across both Java ImageIO and Pillow decoders, including LZW dictionary full-table resets.
+- **Keep Native Resolution for HD Stickers (`QqTrialProvider`)**:
+  - Raised the pixel budget from 1,000,000 to 4,194,304 (max side 2048, matching the raised encoder limit) so 1024×1024 and 1080×1080 stickers are no longer halved to 512×512 / 540×540.
+  - Oversized images are decoded with `inScaled = false` (using `inSampleSize` only when it never undershoots target size) and scaled with bilinear filtering (`Bitmap.createScaledBitmap`) instead of integer subsampling.
+- **Remove C3 Send-Success Toast (`WpPluginStickerWindow`)**:
+  - Removed the `C3 · 已提交请求，请核对 QQ` / `C3 · Request dispatched, check QQ` Toast after a successful C3 dispatch. The failure Toast is retained for diagnostics.
+
 ## v0.4.0-rc.15 (Release Candidate)
 
 ### Changes since v0.4.0-rc.14

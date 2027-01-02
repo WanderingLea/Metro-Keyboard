@@ -666,9 +666,10 @@ class WpPluginStickerWindow(
                                 service.currentInputConnection === original && service.isInputViewShown
                         }
                     }, read = { StickerUsage.record(app, addon, id) })
-                    val message = if (dispatched) tr("C3 · 已提交请求，请核对 QQ", "C3 · Request dispatched, check QQ")
-                        else tr("C3 · 未提交，请检查图片格式和输入框", "C3 · Not submitted. Check image and editor.")
-                    Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
+                    if (!dispatched) {
+                        Toast.makeText(app, tr("C3 · 未提交，请检查图片格式和输入框",
+                            "C3 · Not submitted. Check image and editor."), Toast.LENGTH_SHORT).show()
+                    }
                 }
                 return
             }

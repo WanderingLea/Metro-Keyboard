@@ -29,7 +29,7 @@
 
 基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 开发。
 
-- **当前版本**：`0.4.0-rc.15`（Release Candidate）
+- **当前版本**：`0.4.0-rc.16`（Release Candidate）
 - **代码仓库**：[WanderingLea/Metro-Keyboard](https://github.com/WanderingLea/Metro-Keyboard)
 - **开源协议**：**GNU GPL-3.0-or-later**（[LICENSE](LICENSE)），另附非法律约束的社区政策（[AI_POLICY.md](AI_POLICY.md)）
 - **应用包名**：Release 提供 `org.metrokeyboard.android`（标准包名版）与 `com.tencent.qqpinyin.metro`（QQ 直发包名版）两种版本，使用同一发布密钥签名，可并排安装或各自覆盖升级（调试版分别为对应包名加 `.debug`）
@@ -119,7 +119,7 @@ python docs/mkaddon/pack.py docs/mkaddon/quick.json Quick.mkaddon
 
 - **`com.tencent.qqpinyin.metro`（QQ 直发包名版）**：面向 QQ 表情直发场景构建的包名版本。在 QQ（`com.tencent.mobileqq`）会话中且企鹅图标处于开启状态时，点击图库中的表情会经 `QqTrialProvider` 处理为单帧 GIF（原生 GIF 原样复制），通过 authority 为 `com.tencent.qqpinyin.metro.sticker.provider` 的 FileProvider 授予 60 秒只读临时权限，并以 `EXP_PATH_URI` + `com.sogou.inputmethod.exp.commit` 批量编辑提交给当前输入连接，直接向 QQ 投递图片。
 - **`org.metrokeyboard.android`（标准包名版）**：沿用原标准包名的版本，同样包含常驻 C3 企鹅开关与全部常规功能，适合不需要切换包名的日常使用。
-- **C3 企鹅开关行为**：企鹅图标在任意应用/输入环境下都会显示在表情图库工具栏中，且默认开启；开启状态不会因发出一张表情而自动取消，只有单点企鹅图标本身才会关闭（再次单点重新开启）；开启与关闭均不再弹出 Toast 提示。非 QQ 环境下点图仍走常规直插/粘贴/分享流程。
+- **C3 企鹅开关行为**：企鹅图标在任意应用/输入环境下都会显示在表情图库工具栏中，且默认开启；开启状态不会因发出一张表情而自动取消，只有单点企鹅图标本身才会关闭（再次单点重新开启）；开启、关闭及成功发送时均不弹出 Toast 提示。非 QQ 环境下点图仍走常规直插/粘贴/分享流程。静态图转单帧 GIF 采用自适应 255 色调色板与 Floyd–Steinberg 抖动保色编码，1024×1024 / 1080×1080 等高清表情保持原分辨率（最大边超过 2048px 时才平滑缩放）。
 
 ### 导入外部音效包（`.zip`）
 进入 **外观与排版 → 声音与触感 → 导入外部音效包 (.zip) 或单文件**，选择包含 `.wav` / `.ogg` / `.mp3` 的压缩包后会自动按文件名映射：

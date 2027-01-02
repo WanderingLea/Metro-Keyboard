@@ -4,6 +4,7 @@ package org.fcitx.fcitx5.android.input.wp
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Binder
@@ -50,13 +51,26 @@ class QqTrialProvider : FileProvider() {
             if (bounds.outMimeType !in listOf("image/jpeg", "image/png")) {
                 error("Unsupported input")
             }
-            val opts = BitmapFactory.Options().apply { inSampleSize = 1 }
-            while (bounds.outWidth.toLong() * bounds.outHeight /
-                    opts.inSampleSize / opts.inSampleSize > 1_000_000L ||
-                    maxOf(bounds.outWidth, bounds.outHeight) / opts.inSampleSize > 2048) {
-                opts.inSampleSize *= 2
+            val origW = bounds.outWidth
+            val origH = bounds.outHeight
+            // Keep common HD stickers (e.g. 1024x1024, 1080x1080) at full resolution; only cap >2048px.
+            val maxPixels = 4_194_304.0
+            val scale = minOf(1.0, 2048.0 / maxOf(origW, origH),
+                kotlin.math.sqrt(maxPixels / (origW.toDouble() * origH.toDouble())))
+            val targetW = (origW * scale).toInt().coerceAtLeast(1)
+            val targetH = (origH * scale).toInt().coerceAtLeast(1)
+            var sample = 1
+            while (origW / (sample * 2) >= targetW && origH / (sample * 2) >= targetH) sample *= 2
+            val opts = BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inScaled = false
             }
-            val bitmap = checkNotNull(BitmapFactory.decodeFile(src.path, opts))
+            val raw = checkNotNull(BitmapFactory.decodeFile(src.path, opts))
+            val bitmap = if (raw.width == targetW && raw.height == targetH) raw else {
+                val scaled = Bitmap.createScaledBitmap(raw, targetW, targetH, true)
+                if (scaled !== raw) raw.recycle()
+                scaled
+            }
             try {
                 val width = bitmap.width
                 val height = bitmap.height

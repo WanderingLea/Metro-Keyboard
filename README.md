@@ -29,11 +29,15 @@
 
 基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 开发。
 
-- **当前版本**：`0.4.0-rc.16`（Release Candidate）
+> [!IMPORTANT]
+> **配套表情包插件仓库：[WanderingLea/emotelib-mkaddon](https://github.com/WanderingLea/emotelib-mkaddon)（EmoteLib for Metro Keyboard）**
+> 表情包插件 `.mkaddon` 的下载与更新说明均发布在该仓库：[前往下载插件最新版本](https://github.com/WanderingLea/emotelib-mkaddon/releases/latest)。需配合支持 MKAddon 3 的 Metro Keyboard（`0.4.0-rc.13` 及以上），下载插件包后在输入法 **「插件管理」** 中导入即可使用，无需安装独立 App 或开启悬浮窗。
+
+- **当前版本**：`0.4.0-rc.17`（Release Candidate）
 - **代码仓库**：[WanderingLea/Metro-Keyboard](https://github.com/WanderingLea/Metro-Keyboard)
 - **开源协议**：**GNU GPL-3.0-or-later**（[LICENSE](LICENSE)），另附非法律约束的社区政策（[AI_POLICY.md](AI_POLICY.md)）
 - **应用包名**：Release 提供 `org.metrokeyboard.android`（标准包名版）与 `com.tencent.qqpinyin.metro`（QQ 直发包名版）两种版本，使用同一发布密钥签名，可并排安装或各自覆盖升级（调试版分别为对应包名加 `.debug`）
-- **开发者 / Contributors**：[鲤愚 (WanderingLea)](https://github.com/WanderingLea)、谷同光（Google Gemini 4 Neon）、橘皮糖（OpenAI GPT 6.3 Astra）、[MoonshotAI](https://github.com/MoonshotAI)、Codex
+- **开发者 / Contributors**：[鲤愚 (WanderingLea)](https://github.com/WanderingLea)、谷同光（Google Gemini 4 Neon）、橘皮糖（OpenAI GPT 6.3 Astra）、[MoonshotAI](https://github.com/MoonshotAI)
 
 ---
 

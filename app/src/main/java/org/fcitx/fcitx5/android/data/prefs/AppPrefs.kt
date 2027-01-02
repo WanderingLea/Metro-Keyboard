@@ -249,27 +249,27 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val wpJoystickArrowSize = int(
             R.string.wp_joystick_arrow_size,
             "wp_joystick_arrow_size",
-            12,
+            15,
             6,
             24,
             "dp",
             1
         ) { wpCaretJoystick.getValue() }
-        // Stored in tenths of dp (10..60 => 1.0..6.0 dp; W10M CaretStickDragIndicatorWidth = 2.67dp)
+        // Stored in tenths of dp (10..60 => 1.0..6.0 dp); default 10 = 1.0 dp
         val wpJoystickArrowStroke = int(
             R.string.wp_joystick_arrow_stroke,
             "wp_joystick_arrow_stroke",
-            27,
+            10,
             10,
             60,
             "",
             1
         ) { wpCaretJoystick.getValue() }
-        // Stored in tenths of dp (0..40 => 0.0..4.0 dp; 0 = razor-sharp WP angle)
+        // Stored in tenths of dp (0..40 => 0.0..4.0 dp); default 0 = razor-sharp WP angle
         val wpJoystickArrowCornerRadius = int(
             R.string.wp_joystick_arrow_corner_radius,
             "wp_joystick_arrow_corner_radius",
-            12,
+            0,
             0,
             40,
             "",
@@ -285,7 +285,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val wpJoystickStage2Extra = int(
             R.string.wp_joystick_stage2_extra,
             "wp_joystick_stage2_extra",
-            18,
+            9,
             4,
             44,
             "dp",

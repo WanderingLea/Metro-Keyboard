@@ -29,11 +29,15 @@ The Windows Phone pointing stick comes to Android. Keep your thumb on the keyboa
 
 Built on [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android).
 
-- **Current Version**: `0.4.0-rc.16` (Release Candidate)
+> [!IMPORTANT]
+> **Companion sticker plugin repository: [WanderingLea/emotelib-mkaddon](https://github.com/WanderingLea/emotelib-mkaddon) (EmoteLib for Metro Keyboard)**
+> Sticker plugin (`.mkaddon`) downloads and updates are published there: [Get the latest plugin release](https://github.com/WanderingLea/emotelib-mkaddon/releases/latest). Requires Metro Keyboard `0.4.0-rc.13` or newer with MKAddon 3 support — download the package and import it in **Plugins (插件管理)**. No standalone app or floating window needed.
+
+- **Current Version**: `0.4.0-rc.17` (Release Candidate)
 - **Repository**: [WanderingLea/Metro-Keyboard](https://github.com/WanderingLea/Metro-Keyboard)
 - **License**: **GNU GPL-3.0-or-later** ([LICENSE](LICENSE)) with a separate non-binding community policy ([AI_POLICY.md](AI_POLICY.md))
 - **Package Name**: Releases ship in two package variants signed with the same release key: `org.metrokeyboard.android` (standard package) and `com.tencent.qqpinyin.metro` (QQ-targeted package). They can be installed side by side or updated in place (debug builds append `.debug`).
-- **Developers / Contributors**: [WanderingLea (鲤愚)](https://github.com/WanderingLea), Google Gemini 4 Neon (谷同光), 橘皮糖 (OpenAI GPT 6.3 Astra), [MoonshotAI](https://github.com/MoonshotAI), Codex
+- **Developers / Contributors**: [WanderingLea (鲤愚)](https://github.com/WanderingLea), Google Gemini 4 Neon (谷同光), 橘皮糖 (OpenAI GPT 6.3 Astra), [MoonshotAI](https://github.com/MoonshotAI)
 
 ---
 

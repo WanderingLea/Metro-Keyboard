@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.4.0-rc.17 (Release Candidate)
+
+### Changes since v0.4.0-rc.16
+- **Tuned Default Arrow Geometry & Stage-2 Threshold** (`AppPrefs`, `JoystickTuningActivity`):
+  - Default ring distance remains `40 dp`; default stage-2 double-arrow extra threshold changed from `18 dp` to `+9 dp`.
+  - Default arrow size changed from `12 dp` to `15 dp`, stroke width from `2.7 dp` to `1.0 dp`, and corner radius from `1.2 dp` to `0.0 dp` (sharp).
+  - Updated both `AppPrefs` defaults and the Tuning page's Reset (`恢复默认`) button so they stay consistent. Applies to fresh installs and Reset; previously saved slider values are left untouched.
+- **README Updates**:
+  - Cleaned up the redundant standalone contributor entry in the Developers list (already covered by 橘皮糖).
+  - Added a prominent top callout linking the companion sticker plugin repository [WanderingLea/emotelib-mkaddon](https://github.com/WanderingLea/emotelib-mkaddon).
+
 ## v0.4.0-rc.16 (Release Candidate)
 
 ### Changes since v0.4.0-rc.15

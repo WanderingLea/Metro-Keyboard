@@ -33,7 +33,7 @@
 - **代码仓库**：[WanderingLea/Metro-Keyboard](https://github.com/WanderingLea/Metro-Keyboard)
 - **开源协议**：**GNU GPL-3.0-or-later**（[LICENSE](LICENSE)），另附非法律约束的社区政策（[AI_POLICY.md](AI_POLICY.md)）
 - **应用包名**：Release 提供 `org.metrokeyboard.android`（标准包名版）与 `com.tencent.qqpinyin.metro`（QQ 直发包名版）两种版本，使用同一发布密钥签名，可并排安装或各自覆盖升级（调试版分别为对应包名加 `.debug`）
-- **开发者 / Contributors**：[鲤愚 (WanderingLea)](https://github.com/WanderingLea)、谷同光（Google Gemini 4 Neon）、橘皮糖（OpenAI GPT 6.3 Astra）、Kimi K3.2 Flash
+- **开发者 / Contributors**：[鲤愚 (WanderingLea)](https://github.com/WanderingLea)、谷同光（Google Gemini 4 Neon）、橘皮糖（OpenAI GPT 6.3 Astra）、[MoonshotAI](https://github.com/MoonshotAI)
 
 ---
 

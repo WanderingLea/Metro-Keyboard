@@ -33,7 +33,7 @@ Built on [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android).
 - **Repository**: [WanderingLea/Metro-Keyboard](https://github.com/WanderingLea/Metro-Keyboard)
 - **License**: **GNU GPL-3.0-or-later** ([LICENSE](LICENSE)) with a separate non-binding community policy ([AI_POLICY.md](AI_POLICY.md))
 - **Package Name**: Releases ship in two package variants signed with the same release key: `org.metrokeyboard.android` (standard package) and `com.tencent.qqpinyin.metro` (QQ-targeted package). They can be installed side by side or updated in place (debug builds append `.debug`).
-- **Developers / Contributors**: [WanderingLea (鲤愚)](https://github.com/WanderingLea), Google Gemini 4 Neon (谷同光), 橘皮糖 (OpenAI GPT 6.3 Astra), Kimi K3.2 Flash
+- **Developers / Contributors**: [WanderingLea (鲤愚)](https://github.com/WanderingLea), Google Gemini 4 Neon (谷同光), 橘皮糖 (OpenAI GPT 6.3 Astra), [MoonshotAI](https://github.com/MoonshotAI)
 
 ---
 
